@@ -8,23 +8,21 @@ kotlin { jvmToolchain(17) }
 
 application {
     mainClass.set("dev.ccpocket.daemon.MainKt")
-    applicationName = "cc-pocket-daemon"
+    applicationName = "v77-remote-daemon"
 }
 
 // The release version: -PappVersion in CI, fallback for local builds. Baked into the
-// cc-pocket-version.properties resource so the daemon knows its own version at runtime —
-// the self-update check compares it against GitHub releases/latest.
-val appVersion = (findProperty("appVersion") as String?) ?: "2.6.6"
+// v77-remote-version.properties resource so the daemon knows its own version at runtime.
+val appVersion = (findProperty("appVersion") as String?) ?: "0.1.0"
 
 tasks.processResources {
     inputs.property("appVersion", appVersion)
-    filesMatching("cc-pocket-version.properties") { expand("appVersion" to appVersion) }
+    filesMatching("v77-remote-version.properties") { expand("appVersion" to appVersion) }
 }
 
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":observability"))
-    implementation(project(":observability-sentry"))
 
     // Windows-only external-process cwd read (issue #302). Already on the runtime classpath transitively
     // via mordant; declared explicitly so it's visible at compile time. Pinned to the transitive version
@@ -74,7 +72,7 @@ tasks.test {
     systemProperty("user.home", home.absolutePath)
     // CC_POCKET_IDENTITY repoints Identity.defaultPath() — and with it every store beside identity.json —
     // past user.home; a developer shell that exports it must not drag the tests back to the real files.
-    environment.remove("CC_POCKET_IDENTITY")
+    environment.remove("V77_REMOTE_IDENTITY")
     doFirst {
         home.deleteRecursively()
         home.mkdirs()
@@ -108,9 +106,9 @@ tasks.register<Exec>("packageDaemon") {
     val jpackageArgs = buildList {
         add(jpackageBin)
         add("--type"); add("app-image")
-        add("--name"); add("cc-pocket-daemon")
+        add("--name"); add("v77-remote-daemon")
         add("--app-version"); add(appVersion)
-        add("--input"); add(layout.buildDirectory.dir("install/cc-pocket-daemon/lib").get().asFile.absolutePath)
+        add("--input"); add(layout.buildDirectory.dir("install/v77-remote-daemon/lib").get().asFile.absolutePath)
         add("--main-jar"); add("daemon-${project.version}.jar")
         add("--main-class"); add("dev.ccpocket.daemon.MainKt")
         add("--dest"); add(out.get().asFile.absolutePath)

@@ -129,7 +129,7 @@ class LegacyLoopbackGuardTest {
             val body = r.bodyAsText()
             assertEquals(LegacyLoopbackGuard.CLI_OUTDATED, errorOf(body), body)
             // the old CLI prints this body verbatim — it has to say what to do in plain words
-            assertTrue("older than the running daemon" in body && "pairlet update" in body, body)
+            assertTrue("older than the running daemon" in body && "v77-remote update" in body, body)
         }
         assertEquals(0, s.hits.get(), "no tokenless request may reach a handler")
     }

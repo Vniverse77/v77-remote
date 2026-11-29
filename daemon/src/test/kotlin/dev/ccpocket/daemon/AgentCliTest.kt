@@ -129,7 +129,7 @@ class AgentCliTest {
         val res = agent("targets", "--pair-port", "1")
         assertEquals(1, res.statusCode)
         assertTrue(
-            "no cc-pocket daemon" in res.output || "local control token" in res.output,
+            "no V77 Remote daemon" in res.output || "local control token" in res.output,
             "expected an honest 'daemon not reachable' message: ${res.output}",
         )
     }

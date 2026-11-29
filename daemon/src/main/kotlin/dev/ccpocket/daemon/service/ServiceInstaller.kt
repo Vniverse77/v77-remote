@@ -8,7 +8,7 @@ import kotlin.io.path.writeText
 /** Generates (and optionally installs) a background-service definition for the current OS. */
 object ServiceInstaller {
 
-    const val WINDOWS_TASK = "cc-pocket-daemon" // per-user logon Scheduled Task name (issue #16 self-heal + service-install)
+    const val WINDOWS_TASK = "v77-remote-daemon" // per-user logon Scheduled Task name (issue #16 self-heal + service-install)
 
     fun install(exec: String, runArgs: List<String>, apply: Boolean): String {
         val os = System.getProperty("os.name").lowercase()
@@ -40,11 +40,11 @@ object ServiceInstaller {
         if (isWindowsTaskInstalled()) return null
         if (exec.isBlank() || !File(exec).canExecute()) {
             return "note: can't auto-register the background service (launcher not found) — the daemon stops " +
-                "when this window closes. Fix: cc-pocket-daemon service-install --apply"
+                "when this window closes. Fix: v77-remote-daemon service-install --apply"
         }
         val msg = runCatching { windows(exec, runArgs, apply = true, startNow = false) }.getOrElse {
             return "note: couldn't auto-register the background service (${it.message}) — the daemon stops " +
-                "when this window closes. Fix: cc-pocket-daemon service-install --apply"
+                "when this window closes. Fix: v77-remote-daemon service-install --apply"
         }
         return if (msg.startsWith("could not register")) {
             "note: $msg"
@@ -57,7 +57,7 @@ object ServiceInstaller {
     private fun mac(exec: String, args: List<String>, apply: Boolean): String {
         val home = System.getProperty("user.home")
         val plistPath = Path.of(home, "Library", "LaunchAgents", "dev.ccpocket.daemon.plist")
-        val logDir = Path.of(home, "Library", "Logs", "cc-pocket")
+        val logDir = Path.of(home, "Library", "Logs", "v77-remote")
         val outLog = logDir.resolve("daemon.out.log")
         val errLog = logDir.resolve("daemon.err.log")
 
@@ -102,7 +102,7 @@ object ServiceInstaller {
         // Refuse to install a plist whose launcher is missing — that's the classic
         // "/usr/local/bin on Apple Silicon" footgun that fails at every boot with EX_CONFIG (78).
         require(File(exec).canExecute()) {
-            "launcher not executable: $exec — pass --exec with the real cc-pocket-daemon path"
+            "launcher not executable: $exec — pass --exec with the real v77-remote-daemon path"
         }
         Files.createDirectories(logDir)
         Files.createDirectories(plistPath.parent)
@@ -145,7 +145,7 @@ object ServiceInstaller {
 
     private fun linux(exec: String, args: List<String>, apply: Boolean): String {
         val home = System.getProperty("user.home")
-        val unitPath = Path.of(home, ".config", "systemd", "user", "cc-pocket-daemon.service")
+        val unitPath = Path.of(home, ".config", "systemd", "user", "v77-remote-daemon.service")
 
         // A systemd --user service inherits the user manager's environment, which often lacks the
         // Homebrew/node bin dirs the daemon needs to find `claude`. Seed PATH from ours, union in the
@@ -156,7 +156,7 @@ object ServiceInstaller {
 
         val unit = """
             |[Unit]
-            |Description=cc-pocket daemon
+            |Description=V77 Remote daemon
             |After=network-online.target
             |
             |[Service]
@@ -171,22 +171,22 @@ object ServiceInstaller {
 
         if (!apply) {
             return "Linux systemd --user unit — write to $unitPath then " +
-                "`systemctl --user daemon-reload && systemctl --user enable --now cc-pocket-daemon` " +
+                "`systemctl --user daemon-reload && systemctl --user enable --now v77-remote-daemon` " +
                 "(or re-run with --apply):\n\n$unit"
         }
         // Same guard as macOS: refuse to install a unit whose launcher is missing — it would just
         // fail at every (re)start with status=203/EXEC.
         require(File(exec).canExecute()) {
-            "launcher not executable: $exec — pass --exec with the real cc-pocket-daemon path"
+            "launcher not executable: $exec — pass --exec with the real v77-remote-daemon path"
         }
         Files.createDirectories(unitPath.parent)
         unitPath.writeText(unit)
         ProcessBuilder("systemctl", "--user", "daemon-reload").start().waitFor()
-        ProcessBuilder("systemctl", "--user", "enable", "--now", "cc-pocket-daemon").start().waitFor()
+        ProcessBuilder("systemctl", "--user", "enable", "--now", "v77-remote-daemon").start().waitFor()
         // Best-effort: let the --user service keep running after logout (no-op if already enabled).
         runCatching { ProcessBuilder("loginctl", "enable-linger", System.getenv("USER") ?: "").start().waitFor() }
         return "installed + started systemd --user unit: $unitPath\n" +
-            "  logs: journalctl --user -u cc-pocket-daemon -f"
+            "  logs: journalctl --user -u v77-remote-daemon -f"
     }
 
     // Windows has no launchd/systemd; the closest no-admin, no-extra-deps equivalent is a per-user
@@ -202,8 +202,8 @@ object ServiceInstaller {
     internal fun windows(exec: String, args: List<String>, apply: Boolean, startNow: Boolean = true): String {
         val home = System.getProperty("user.home")
         val taskName = WINDOWS_TASK
-        val ccDir = Path.of(home, ".cc-pocket")
-        val vbs = ccDir.resolve("cc-pocket-daemon-service.vbs")
+        val ccDir = Path.of(home, ".v77-remote")
+        val vbs = ccDir.resolve("v77-remote-daemon-service.vbs")
         val logFile = ccDir.resolve("logs").resolve("daemon.log")
 
         // VBScript escapes a double-quote by doubling it. Quote every token so spaces in the exe path
@@ -231,7 +231,7 @@ object ServiceInstaller {
         }
         // Same guard as macOS/Linux: refuse to register a task whose launcher is missing.
         require(File(exec).canExecute()) {
-            "launcher not executable: $exec — pass --exec with the real cc-pocket-daemon.exe path"
+            "launcher not executable: $exec — pass --exec with the real v77-remote-daemon.exe path"
         }
         Files.createDirectories(logFile.parent) // also creates ccDir; the redirect fails silently without it
         vbs.writeText(vbsBody)

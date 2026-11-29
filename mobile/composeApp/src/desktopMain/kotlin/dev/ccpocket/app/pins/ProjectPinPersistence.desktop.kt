@@ -25,7 +25,7 @@ internal fun defaultProjectPinDirectory(): File {
     System.getProperty("ccpocket.secureStore.file")?.takeIf { it.isNotBlank() }?.let {
         return File(File(it).absoluteFile.parentFile, "project-pins")
     }
-    return File(System.getProperty("user.home"), ".cc-pocket-app/project-pins")
+    return File(System.getProperty("user.home"), ".v77-remote-app/project-pins")
 }
 
 actual class PinLock actual constructor() {

@@ -38,16 +38,16 @@ import java.util.concurrent.atomic.AtomicReference
  * Compose Desktop client adds nothing the daemon didn't already carry.
  */
 object ReleaseClient {
-    const val DEFAULT_REPO = "heypandax/cc-pocket"
-
     /**
-     * Release mirror on the relay box (deploy/mirror-sync.sh) — tried before GitHub, because GitHub's
-     * CDN crawls from mainland China. Its `latest.json` carries the release's COMPLETE asset map
-     * (mirrored artifacts point at the mirror, everything else keeps its GitHub URL), so a [Release]
-     * from either source is interchangeable — including for assets the mirror doesn't host (desktop
-     * dmg/msi). Env `CC_POCKET_MIRROR=off` disables it; any other value overrides the base URL.
+     * V77 Remote has NO automatic update channel: no upstream repository and no download mirror are
+     * configured, and [latest] answers null for a blank repo without touching the network. Updates are
+     * manual (the owner installs a new build by hand). Wire a repository here only together with a
+     * release signing key of this project.
      */
-    const val DEFAULT_MIRROR = "https://pocket.ark-nexus.cc/dl"
+    const val DEFAULT_REPO = ""
+
+    /** No release mirror (the upstream one is gone from this fork). A blank value means "none". */
+    const val DEFAULT_MIRROR = ""
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val http: HttpClient = HttpClient.newBuilder()
@@ -60,17 +60,20 @@ object ReleaseClient {
 
     /** The newest published release — mirror first (our repo only), GitHub as fallback and authority.
      *  Null when both are unreachable / return nothing usable. */
-    fun latest(repo: String = DEFAULT_REPO): Release? =
-        (if (repo == DEFAULT_REPO) mirrorLatest() else null) ?: githubLatest(repo)
+    fun latest(repo: String = DEFAULT_REPO): Release? {
+        if (repo.isBlank()) return null // self-update disabled: nothing is ever fetched
+        return (if (repo == DEFAULT_REPO) mirrorLatest() else null) ?: githubLatest(repo)
+    }
 
     private fun mirrorLatest(): Release? = try {
-        val base = when (val m = System.getenv("CC_POCKET_MIRROR")?.trim()) {
+        val base = when (val m = System.getenv("V77_REMOTE_MIRROR")?.trim()) {
             null, "" -> DEFAULT_MIRROR
             "off", "0", "false" -> return null
             else -> m.trimEnd('/')
         }
+        if (base.isBlank()) return null
         val req = HttpRequest.newBuilder(URI("$base/latest.json"))
-            .header("User-Agent", "cc-pocket")
+            .header("User-Agent", "v77-remote")
             .timeout(Duration.ofSeconds(5)) // a dead mirror may only ever cost 5s before GitHub takes over
             .build()
         val res = http.send(req, HttpResponse.BodyHandlers.ofString())
@@ -98,7 +101,7 @@ object ReleaseClient {
     private fun githubLatest(repo: String): Release? = try {
         val req = HttpRequest.newBuilder(URI("https://api.github.com/repos/$repo/releases/latest"))
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "cc-pocket")
+            .header("User-Agent", "v77-remote")
             .timeout(Duration.ofSeconds(20))
             .build()
         val res = http.send(req, HttpResponse.BodyHandlers.ofString())
@@ -163,7 +166,7 @@ object ReleaseClient {
         val startNs = System.nanoTime()
         // Bound the wait for headers below, independently of the body. A request-wide deadline would
         // cut off healthy downloads on slow links (large artifacts can take 1500s or longer).
-        val req = HttpRequest.newBuilder(URI(url)).header("User-Agent", "cc-pocket").build()
+        val req = HttpRequest.newBuilder(URI(url)).header("User-Agent", "v77-remote").build()
         val sinkRef = AtomicReference<FileSink?>() // set on an HttpClient thread, read by this one
         val aborted = AtomicBoolean(false)
         val handler = HttpResponse.BodyHandler<Unit> { info ->
@@ -317,7 +320,7 @@ object ReleaseClient {
         val sumsUrl = release.assetUrls["SHA256SUMS"] ?: run {
             onSkip("release has no SHA256SUMS — skipping checksum verification"); return false
         }
-        val req = HttpRequest.newBuilder(URI(sumsUrl)).header("User-Agent", "cc-pocket")
+        val req = HttpRequest.newBuilder(URI(sumsUrl)).header("User-Agent", "v77-remote")
             .timeout(Duration.ofSeconds(30)).build()
         val body = http.send(req, HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == 200 }?.body()
             ?: run { onSkip("could not fetch SHA256SUMS — skipping checksum verification"); return false }
@@ -370,7 +373,7 @@ object ReleaseClient {
     /** GET [url] into memory, at most [limit] bytes. Null on a non-200, an oversized body or any I/O error:
      *  in ENFORCED mode "could not fetch" and "not published" both refuse the update. */
     private fun fetchBounded(url: String, limit: Int): ByteArray? = try {
-        val req = HttpRequest.newBuilder(URI(url)).header("User-Agent", "cc-pocket")
+        val req = HttpRequest.newBuilder(URI(url)).header("User-Agent", "v77-remote")
             .timeout(Duration.ofSeconds(30)).build()
         val res = http.send(req, HttpResponse.BodyHandlers.ofInputStream())
         res.body().use { body ->

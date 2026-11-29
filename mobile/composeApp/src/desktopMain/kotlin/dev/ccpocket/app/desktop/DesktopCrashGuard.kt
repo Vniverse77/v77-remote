@@ -1,7 +1,6 @@
 package dev.ccpocket.app.desktop
 
 import dev.ccpocket.observability.*
-import dev.ccpocket.observability.sentry.SentryRuntime
 
 import java.io.File
 import java.time.Instant
@@ -60,15 +59,15 @@ object DesktopCrashGuard {
     internal fun defaultLogFile(osName: String, home: String, localAppData: String?, xdgState: String?): File {
         val os = osName.lowercase()
         return when {
-            // alongside the daemon's own logs — one place to look when a report says "cc-pocket died"
-            os.contains("mac") -> File(home, "Library/Logs/cc-pocket/desktop.err.log")
+            // alongside the daemon's own logs — one place to look when a report says "v77-remote died"
+            os.contains("mac") -> File(home, "Library/Logs/v77-remote/desktop.err.log")
             os.contains("win") -> File(
                 localAppData?.takeIf { it.isNotBlank() } ?: File(home, "AppData/Local").path,
-                "cc-pocket/logs/desktop.err.log",
+                "v77-remote/logs/desktop.err.log",
             )
             else -> File(
                 xdgState?.takeIf { it.isNotBlank() } ?: File(home, ".local/state").path,
-                "cc-pocket/desktop.err.log",
+                "v77-remote/desktop.err.log",
             )
         }
     }
@@ -150,7 +149,6 @@ object DesktopCrashGuard {
      */
     fun exitCrashed(code: String, t: Throwable): Nothing {
         runCatching { System.err.println(oneLineSummary(code, t)) }
-        runCatching { SentryRuntime.flush() }
         exitProcess(EXIT_CRASH)
     }
 

@@ -8,7 +8,7 @@ import java.util.Properties
 object DaemonVersion {
     val CURRENT: String by lazy {
         runCatching {
-            DaemonVersion::class.java.getResourceAsStream("/cc-pocket-version.properties")?.use { s ->
+            DaemonVersion::class.java.getResourceAsStream("/v77-remote-version.properties")?.use { s ->
                 Properties().apply { load(s) }.getProperty("version")
             }
         }.getOrNull()

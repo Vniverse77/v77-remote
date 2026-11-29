@@ -663,9 +663,10 @@ class PocketRepository(
     /** Task-complete push toggle (persisted, default on); the single source of truth the Settings switch binds to. */
     val notificationsOn = mutableStateOf(SecureStore.getString(K_NOTIFY) != "0")
 
-    /** One-time data-disclosure acceptance (App Review 5.1.2(i)); false gates the ENTIRE UI behind
-     *  [dev.ccpocket.app.ui.PrivacyConsentScreen]. Existing installs see the gate once after updating. */
-    val privacyConsented = mutableStateOf(SecureStore.getString(K_PRIVACY_CONSENT) == "1")
+    /** V77 Remote collects no data and sends no telemetry, so the first-launch data-disclosure gate is
+     *  bypassed: this starts `true` and [dev.ccpocket.app.ui.PrivacyConsentScreen] never shows. The flag and
+     *  the gate stay in the code (tests flip it) so the launch effects keep one code path. */
+    val privacyConsented = mutableStateOf(true)
     fun acceptPrivacyConsent() {
         SecureStore.putString(K_PRIVACY_CONSENT, "1")
         privacyConsented.value = true
@@ -4591,7 +4592,7 @@ class PocketRepository(
                     val preview = f.error ?: (messages.lastOrNull { it is ChatItem.Assistant } as? ChatItem.Assistant)
                         ?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(140)
                     onTurnFinished?.invoke(
-                        chatTitle.value ?: workdir.value?.substringAfterLast('/') ?: "Pairlet",
+                        chatTitle.value ?: workdir.value?.substringAfterLast('/') ?: "V77 Remote",
                         preview,
                         sessionKey.value, // click→jump target for the desktop banner (issue #99)
                     )
@@ -7101,7 +7102,7 @@ class PocketRepository(
             failFileUpload(
                 capId,
                 if (uploadProgressSeen) "upload stalled — check the connection and retry"
-                else "no reply from the computer — its cc-pocket may be too old for file upload",
+                else "no reply from the computer — its V77 Remote daemon may be too old for file upload",
             )
         }
     }

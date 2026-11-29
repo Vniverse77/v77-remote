@@ -1,3 +1,5 @@
+> V77 Remote 是 Pairlet 的分支；本分支的主文档是英文版 [README.md](README.md)，以下为上游 Pairlet 的中文说明。
+
 # Pairlet
 
 **Pairlet 原名 CC Pocket（`cc-pocket`），是同一个项目的延续；历史记录和旧下载入口继续保留。**

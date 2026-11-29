@@ -2,9 +2,9 @@
 <resources>
     <!-- ── 连接 / 配对 ───────────────────────────────────────────── -->
     <string name="connect">连接</string>
-    <string name="paste_pair_link">粘贴 ccpocket://pair 链接</string>
+    <string name="paste_pair_link">粘贴 v77remote://pair 链接</string>
     <string name="pairing_title">连接你的电脑</string>
-    <string name="pairing_subtitle">将这台手机与电脑上的 Pairlet 守护进程配对。</string>
+    <string name="pairing_subtitle">将这台手机与电脑上的 V77 Remote 守护进程配对。</string>
     <string name="scanning">扫描中…</string>
     <string name="run_code_prefix">在电脑上运行</string>
     <string name="run_code_suffix">获取配对码。</string>
@@ -33,7 +33,7 @@
     <string name="conn_retry">重试</string>
     <string name="conn_repair">重新配对</string>
     <string name="conn_computer_offline_title">你的电脑已离线</string>
-    <string name="conn_computer_offline_body">Pairlet 找不到你的电脑。请确认电脑已唤醒，且 Pairlet 正在运行。</string>
+    <string name="conn_computer_offline_body">V77 Remote 找不到你的电脑。请确认电脑已唤醒，且 V77 Remote 正在运行。</string>
     <string name="conn_computer_offline_hint">电脑恢复后会自动重新连接。</string>
     <string name="conn_computer_offline_banner">电脑已离线，正在等待恢复…</string>
     <string name="conn_connecting_banner">正在连接电脑…</string>
@@ -258,7 +258,7 @@
     <string name="transcribing">转写中…</string>
     <string name="done">完成</string>
     <string name="mic_title">需要麦克风权限</string>
-    <string name="mic_body">Pairlet 使用麦克风进行语音输入。音频仅用于转写本条消息，不会被录制或存储。</string>
+    <string name="mic_body">V77 Remote 使用麦克风进行语音输入。音频仅用于转写本条消息，不会被录制或存储。</string>
     <string name="open_settings">打开设置</string>
     <string name="not_now">暂不</string>
     <string name="voice_section">语音输入</string>
@@ -279,7 +279,7 @@
     <string name="voice_setup_converter_missing">这台电脑缺少语音输入所需的音频转换器。</string>
     <string name="voice_setup_ask_agent">让 Agent 处理</string>
     <string name="voice_setup_complete_hint">一次检查并补齐程序、模型和音频转换器。</string>
-    <string name="voice_setup_request">请一次性配置好当前电脑上的 Pairlet 本地语音输入环境。下面的报错只代表最先发现的缺项，请完整检查以下三项，补齐所有缺失项后再结束，不要只修复报错里提到的一项，也不要让我再次点击安装。\n\n1. 语音识别程序：检查 whisper-cli 是否可用；macOS 缺失时使用 Homebrew 安装 whisper-cpp（brew install whisper-cpp），其他系统使用适合该系统的安装方式。\n2. 语音模型：检查 ~/.cache/cc-pocket/models 和 ~/.cache/whisper 中是否有可用的 ggml 模型，优先复用已有模型或本地备份。没有时将 ggml-large-v3-turbo-q5_0.bin 安装到 ~/.cache/cc-pocket/models/，下载地址为 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin。先下载到临时文件，确认完整性并核对来源提供的校验值后再启用；已有可用模型无需重复下载。\n3. 音频转换器：检查 afconvert 或 ffmpeg；macOS 优先使用自带的 afconvert，确实缺少可用转换器时再安装 ffmpeg。\n\n三项都就绪后，做一次包含音频转换和本地语音转写的验证，确认 Pairlet 能找到程序和模型，再告诉我如何重试语音输入。\n\nPairlet 首次诊断信息：\n%1$s</string>
+    <string name="voice_setup_request">请一次性配置好当前电脑上的 V77 Remote 本地语音输入环境。下面的报错只代表最先发现的缺项，请完整检查以下三项，补齐所有缺失项后再结束，不要只修复报错里提到的一项，也不要让我再次点击安装。\n\n1. 语音识别程序：检查 whisper-cli 是否可用；macOS 缺失时使用 Homebrew 安装 whisper-cpp（brew install whisper-cpp），其他系统使用适合该系统的安装方式。\n2. 语音模型：检查 ~/.cache/cc-pocket/models 和 ~/.cache/whisper 中是否有可用的 ggml 模型，优先复用已有模型或本地备份。没有时将 ggml-large-v3-turbo-q5_0.bin 安装到 ~/.cache/cc-pocket/models/，下载地址为 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin。先下载到临时文件，确认完整性并核对来源提供的校验值后再启用；已有可用模型无需重复下载。\n3. 音频转换器：检查 afconvert 或 ffmpeg；macOS 优先使用自带的 afconvert，确实缺少可用转换器时再安装 ffmpeg。\n\n三项都就绪后，做一次包含音频转换和本地语音转写的验证，确认 V77 Remote 能找到程序和模型，再告诉我如何重试语音输入。\n\nV77 Remote 首次诊断信息：\n%1$s</string>
     <!-- 语音输入 v2：发送条与等待状态 -->
     <string name="voice_finish_edit">完成并编辑</string>
     <string name="voice_finish_send">完成并发送</string>
@@ -346,7 +346,7 @@
     <string name="about_connection">连接</string>
     <string name="about_device_fingerprint">本机指纹</string>
     <string name="about_computer_fingerprint">电脑指纹</string>
-    <string name="about_fingerprint_hint">与电脑上 `pairlet devices` 显示的指纹核对，五组都要一致。轻点指纹可复制。</string>
+    <string name="about_fingerprint_hint">与电脑上 `v77-remote devices` 显示的指纹核对，五组都要一致。轻点指纹可复制。</string>
     <string name="about_fingerprint_copy">复制指纹</string>
     <string name="settings_open">设置</string>
     <string name="settings_help_section">帮助与客服</string>
@@ -401,10 +401,10 @@
     <string name="help_read_guide">阅读完整指南</string>
     <string name="help_source">来源：公开用户手册 · %1$s 核验</string>
     <string name="help_all_guides">浏览全部已核验指南</string>
-    <string name="help_content_note">内容来源：Pairlet 公开用户手册，核验于 %1$s。这里仅提供静态说明，App 不会记录你的学习进度。</string>
+    <string name="help_content_note">内容来源：V77 Remote 公开用户手册，核验于 %1$s。这里仅提供静态说明，App 不会记录你的学习进度。</string>
     <string name="settings_help_copy_ai">复制链接给 AI</string>
     <string name="settings_help_copied">手册链接已复制</string>
-    <string name="settings_help_ai_prompt">打开这份公开的 Pairlet 用户手册，并依据其中已核验的步骤回答我的问题。</string>
+    <string name="settings_help_ai_prompt">打开这份公开的 V77 Remote 用户手册，并依据其中已核验的步骤回答我的问题。</string>
 
     <!-- ── 通知 ──────────────────────────────────────────────────── -->
     <string name="notifications_section">通知</string>
@@ -461,7 +461,7 @@
     <!-- ── 强调色（issue #204）────────────────────────────────────── -->
     <string name="settings_accent">强调色</string>
     <string name="settings_accent_sub">全局强调色，用于按钮、选中态与高亮。</string>
-    <string name="accent_pocket">Pairlet</string>
+    <string name="accent_pocket">V77 Remote</string>
     <string name="accent_codex">Codex</string>
     <!-- ── 会话流对齐（issue #213）────────────────────────────────── -->
     <string name="settings_chat_align">消息布局</string>
@@ -471,13 +471,13 @@
     <!-- ── 应用锁 / 安全（issue #109）─────────────────────────────── -->
     <string name="security_section">安全</string>
     <string name="app_lock_require">需要 %1$s</string>
-    <string name="app_lock_require_sub">打开 Pairlet 时用 %1$s 解锁。</string>
+    <string name="app_lock_require_sub">打开 V77 Remote 时用 %1$s 解锁。</string>
     <string name="app_lock_autolock">自动锁定</string>
     <string name="app_lock_immediately">立即</string>
     <string name="app_lock_after_1min">离开 1 分钟后</string>
-    <string name="app_lock_autolock_hint">离开 Pairlet 多久后重新锁定。</string>
+    <string name="app_lock_autolock_hint">离开 V77 Remote 多久后重新锁定。</string>
     <string name="app_lock_verifying">正在用 %1$s 验证以开启……</string>
-    <string name="app_lock_reason">解锁 Pairlet</string>
+    <string name="app_lock_reason">解锁 V77 Remote</string>
     <string name="app_lock_enable_reason">验证身份以开启应用锁</string>
     <string name="biometry_face">Face ID</string>
     <string name="biometry_touch">Touch ID</string>
@@ -507,12 +507,12 @@
     <string name="dir_picker_remote_title">选择远程电脑上的目录</string>
     <string name="dir_picker_choose_here">选择此目录</string>
     <string name="dir_picker_remote_only">远程电脑 — 请在此手动输入路径</string>
-    <string name="ob_open">还没在电脑上安装 Pairlet？</string>
+    <string name="ob_open">还没在电脑上安装 V77 Remote？</string>
     <string name="ob_title">连接你的电脑</string>
     <string name="ob_sub">手机负责发号施令，干活的 AI 编程助手跑在你自己的电脑上。</string>
     <!-- ── 首启 · 连接你的电脑（issue #278 批次 2） ──── -->
-    <string name="fr_step_install">在电脑上装好 Pairlet</string>
-    <string name="fr_step_pair_body">在电脑上跑 pairlet pair，它会给出一个 6 位验证码和一个二维码。</string>
+    <string name="fr_step_install">在电脑上装好 V77 Remote</string>
+    <string name="fr_step_pair_body">在电脑上跑 v77-remote pair，它会给出一个 6 位验证码和一个二维码。</string>
     <string name="fr_prereq">那台电脑上要先有 Claude Code CLI</string>
     <string name="fr_prereq_what">那是什么？</string>
     <string name="fr_prereq_win_body">Windows 上这个 CLI 得单独装，装在 Windows 里或 WSL 里都行。没有它，配对根本起不来。</string>
@@ -901,7 +901,7 @@
     <string name="schedule_tasks_title">定时任务</string>
     <string name="schedule_empty">暂无定时任务</string>
     <string name="schedule_empty_hint">在任意会话长按发送键，即可把消息排到以后自动发送。</string>
-    <string name="schedule_stale_title">请更新电脑上的 Pairlet</string>
+    <string name="schedule_stale_title">请更新电脑上的 V77 Remote</string>
     <string name="schedule_stale_body">电脑端版本过旧，无法执行定时任务；现有任务已暂停。</string>
     <string name="schedule_next_run">%1$s 后</string>
     <string name="schedule_next_at">下次 %1$s</string>
@@ -991,7 +991,7 @@
     <string name="term_app_system">系统终端</string>
     <string name="settings_menu_bar">菜单栏</string>
     <string name="settings_menu_bar_sub">常驻状态图标——不用唤起窗口，也能一眼看到审批与运行中的会话。</string>
-    <string name="settings_menu_bar_toggle">在菜单栏显示 Pairlet</string>
+    <string name="settings_menu_bar_toggle">在菜单栏显示 V77 Remote</string>
     <string name="settings_menu_bar_win">托盘图标与悬浮面板</string>
     <string name="settings_menu_bar_sub_win">通知区状态图标＋悬浮面板——一眼看到审批与运行中的会话。不需要可以在这里整个关掉。</string>
     <string name="settings_menu_bar_toggle_win">显示托盘图标和悬浮面板</string>
@@ -1078,7 +1078,7 @@
     <!-- 设置：电脑 / 定时任务 / 共享 / 快捷键 / 关于 -->
     <string name="settings_paired_computers">已配对的电脑</string>
     <string name="settings_no_computers">还没有配对的电脑。</string>
-    <string name="settings_schedules_stale">更新电脑上的 Pairlet 后才能使用定时任务。</string>
+    <string name="settings_schedules_stale">更新电脑上的 V77 Remote 后才能使用定时任务。</string>
     <string name="settings_schedules_empty">暂无定时任务。在手机端长按发送键即可创建。</string>
     <string name="schedule_repeats">重复</string>
     <string name="settings_shortcuts_title">键盘快捷键</string>
@@ -1152,7 +1152,7 @@
     <string name="st_unknown">未知</string>
     <string name="st_waiting_external">需在别处输入</string>
     <string name="import_observe_toggle">以只读方式关联为 Dot 子会话</string>
-    <string name="import_observe_hint">Pairlet 只查看它：不发送任何内容，也不会接管。关联只是你的标注，Dot 并不验证。</string>
+    <string name="import_observe_hint">V77 Remote 只查看它：不发送任何内容，也不会接管。关联只是你的标注，Dot 并不验证。</string>
     <string name="import_observe_on">开</string>
     <string name="import_observe_off">关</string>
     <string name="session_observation_label">观察</string>
@@ -1228,9 +1228,9 @@
     <string name="tray_all_clear">没有需要你处理的事</string>
     <string name="tray_no_running">没有运行中的会话</string>
     <string name="tray_more_sessions">还有 %1$d 个会话</string>
-    <string name="tray_open_app">打开 Pairlet</string>
-    <string name="tray_exit_app">退出 Pairlet</string>
-    <string name="tray_more_waiting">还有 %1$d 个待处理——打开 Pairlet</string>
+    <string name="tray_open_app">打开 V77 Remote</string>
+    <string name="tray_exit_app">退出 V77 Remote</string>
+    <string name="tray_more_waiting">还有 %1$d 个待处理——打开 V77 Remote</string>
     <string name="tray_answer_in_session">到会话里回答 ↗</string>
     <string name="tray_computers_one">%1$d 台电脑</string>
     <string name="tray_computers_many">%1$d 台电脑</string>
@@ -1252,7 +1252,7 @@
     <string name="skills_title">技能与插件</string>
     <string name="skills_count">%1$d 个技能 · %2$d 个插件</string>
     <string name="skills_stale_title">无法浏览技能</string>
-    <string name="skills_stale_body">这台电脑上的 Pairlet daemon 版本过旧。升级后才能读取已安装的技能与插件。</string>
+    <string name="skills_stale_body">这台电脑上的 V77 Remote daemon 版本过旧。升级后才能读取已安装的技能与插件。</string>
     <string name="skills_empty_title">什么都还没装</string>
     <string name="skills_empty_body">这台电脑上没有找到技能或插件。在 .claude/skills 下添加 SKILL.md，或从市场安装一个插件。</string>
     <string name="skills_section">技能</string>
@@ -1404,16 +1404,16 @@
     <string name="pair_err_net_title">连不上配对服务</string>
     <string name="pair_err_net_body">看看手机的网络——VPN 或代理有可能把它挡了——然后重试。</string>
     <string name="pair_err_link_title">这不是一条配对链接</string>
-    <string name="pair_err_link_body">扫 pairlet pair 打出来的那个二维码，或者把完整的 ccpocket:// 链接粘进来。</string>
+    <string name="pair_err_link_body">扫 v77-remote pair 打出来的那个二维码，或者把完整的 v77remote:// 链接粘进来。</string>
     <string name="pair_err_other_title">配对没走完</string>
     <string name="pair_err_other_body">这次尝试被拒了，但原因不在已知的几种里。下面是它自己报出来的信息。</string>
-    <string name="pair_install_first">电脑上还没装 Pairlet？先去装</string>
+    <string name="pair_install_first">电脑上还没装 V77 Remote？先去装</string>
     <string name="pair_help_sub">在线客服，不用登录</string>
 
     <!-- ── 显式进入的扫码页（唯一会开摄像头的界面） ────────────────── -->
     <string name="scan_title">扫描二维码</string>
     <string name="scan_unavailable_title">摄像头不可用</string>
-    <string name="scan_unavailable_body">Pairlet 无法在这台设备上使用摄像头。配对本来就不需要它。</string>
+    <string name="scan_unavailable_body">V77 Remote 无法在这台设备上使用摄像头。配对本来就不需要它。</string>
     <string name="scan_open_settings">打开系统设置</string>
     <string name="scan_without_camera">不用摄像头也能配对</string>
     <string name="scan_without_camera_body">扫码只是其中一条路，不是唯一一条。下面两种方式都能独立完成配对。</string>
@@ -1483,9 +1483,9 @@
 
     <!-- ── 六种连接状态：六句话，六组动作 ─────────── -->
     <string name="conn_relay_title">连不上中转</string>
-    <string name="conn_relay_body">Pairlet 没能连上中转服务器。这说明不了电脑本身有没有问题。</string>
+    <string name="conn_relay_body">V77 Remote 没能连上中转服务器。这说明不了电脑本身有没有问题。</string>
     <string name="conn_offline_title">电脑离线</string>
-    <string name="conn_offline_body">中转回应了，但那台电脑上的 daemon 没在跑。去启动 Pairlet，或者把电脑唤醒后重试。</string>
+    <string name="conn_offline_body">中转回应了，但那台电脑上的 daemon 没在跑。去启动 V77 Remote，或者把电脑唤醒后重试。</string>
     <string name="conn_invalid_title">配对已失效</string>
     <string name="conn_invalid_body">这台电脑拒绝了已保存的凭据，重试也没有用。</string>
 
@@ -1549,7 +1549,7 @@
     <string name="cfg_codex_note">审批 × 沙箱的组合来自 CODEX_PRESETS</string>
     <string name="cfg_kimi_note">Kimi 没有对应「自动改文件」的档位。</string>
     <string name="cfg_opencode_title">全自动运行</string>
-    <string name="cfg_opencode_body">OpenCode 不支持审批。它会在这个目录里直接读写文件、执行命令，中途不会停，Pairlet 也无法为了要权限打断它。</string>
+    <string name="cfg_opencode_body">OpenCode 不支持审批。它会在这个目录里直接读写文件、执行命令，中途不会停，V77 Remote 也无法为了要权限打断它。</string>
     <string name="cfg_opencode_body2">这里没有模式可选。想被询问，就换一个 Agent。</string>
     <string name="cfg_opencode_note">审批请求、审批队列和安全审批面板，在 OpenCode 会话里都不起作用。</string>
 
@@ -1729,13 +1729,13 @@
 
     <!-- 一次性数据披露门（App Review 5.1.2(i)） -->
     <string name="privacy_gate_title">开始之前</string>
-    <string name="privacy_gate_intro">Pairlet 用于遥控运行在你自己电脑上的编程 Agent。你的数据去向如下。</string>
+    <string name="privacy_gate_intro">V77 Remote 用于遥控运行在你自己电脑上的编程 Agent。你的数据去向如下。</string>
     <string name="privacy_gate_what_title">发送什么</string>
     <string name="privacy_gate_what_body">你输入的提示词、附加的图片、口述的语音。</string>
     <string name="privacy_gate_where_title">去往哪里</string>
     <string name="privacy_gate_where_body">端到端加密，只发往你自己配对的电脑，别无他处。中继服务器只转发密文，无法读取内容。</string>
     <string name="privacy_gate_who_title">由谁处理</string>
-    <string name="privacy_gate_who_body">你在电脑上自行安装并登录的 Agent CLI（例如 Claude Code）。它以你自己的账号和条款与其模型提供方通信。Pairlet 不内置任何第三方 AI 服务，也不持有任何 AI 凭证。</string>
+    <string name="privacy_gate_who_body">你在电脑上自行安装并登录的 Agent CLI（例如 Claude Code）。它以你自己的账号和条款与其模型提供方通信。V77 Remote 不内置任何第三方 AI 服务，也不持有任何 AI 凭证。</string>
     <string name="privacy_gate_voice_title">语音口述</string>
     <string name="privacy_gate_voice_body">默认由 Apple 语音服务转写，或可选发往你自己的电脑转写——绝不经由我们的任何云端 AI 服务。</string>
     <string name="privacy_gate_demo">演示模式完全在本机运行，使用示例数据。</string>
@@ -1756,9 +1756,9 @@
     <string name="menu_computer">电脑</string>
     <string name="menu_window">窗口</string>
     <string name="menu_help">帮助</string>
-    <string name="menu_about">关于 Pairlet</string>
+    <string name="menu_about">关于 V77 Remote</string>
     <string name="menu_settings">设置…</string>
-    <string name="menu_quit">退出 Pairlet</string>
+    <string name="menu_quit">退出 V77 Remote</string>
     <string name="menu_new_session">新建会话…</string>
     <string name="menu_open_folder">打开文件夹…</string>
     <string name="menu_all_projects">全部项目…</string>
@@ -1795,17 +1795,17 @@
     <string name="menu_minimize">最小化</string>
     <string name="menu_zoom">缩放</string>
     <string name="menu_show_main_window">显示主窗口</string>
-    <string name="menu_help_manual">Pairlet 帮助</string>
+    <string name="menu_help_manual">V77 Remote 帮助</string>
     <string name="menu_help_shortcuts">键盘快捷键</string>
     <string name="menu_check_updates">检查更新…</string>
     <string name="menu_report_issue">反馈问题…</string>
-    <string name="brand_former_name">Pairlet，原 CC Pocket</string>
-    <string name="brand_renamed">CC Pocket 现已更名为 Pairlet。</string>
+    <string name="brand_former_name">Fork of V77 Remote (MIT)</string>
+    <string name="brand_renamed">V77 Remote 是 V77 Remote (MIT) 的分支。</string>
     <string name="brand_dismiss">知道了</string>
     <string name="legacy_app_found">这台 Mac 上还有旧的 CC Pocket 应用（%1$s）。两者共用同一份数据，可以把旧的移到废纸篓。</string>
     <string name="diagnostic_sharing_title">共享使用与诊断数据</string>
     <string name="diagnostic_sharing_save_failed">未能保存此设置供下次启动使用，请重试。</string>
-    <string name="diagnostic_sharing_description">Firebase 接收使用事件和崩溃报告，Sentry 接收诊断错误与日志，用于改善稳定性和功能。诊断不包含会话正文、提示词和文件内容。关闭后停止新采集，并清理平台支持清理的待发报告；已送达的数据仍会保留。此设置仅控制当前 App，电脑端诊断单独设置。</string>
+    <string name="diagnostic_sharing_description">V77 Remote 不会向任何地方发送使用、崩溃或诊断数据。</string>
     <string name="diagnostic_copy_id">复制最近诊断编号</string>
     <string name="pin_issue_retained_locally">之前的部分置顶改动只保留在这台设备上。重新置顶或取消置顶这些项目，所有设备才会同步。</string>
     <string name="pin_issue_refused">这台电脑没有接受最近的置顶改动，改动仍保存在这台设备上。</string>
@@ -1883,7 +1883,7 @@
     <string name="managed_sessions_partial_truncated">结果过多，只显示了部分历史，请缩小搜索范围。</string>
     <string name="managed_sessions_partial_permission">这台电脑上有部分历史无权读取，列表可能不完整。</string>
     <string name="managed_sessions_partial_unknown">列表可能不完整。</string>
-    <string name="managed_sessions_error_unsupported">这台电脑上的 Pairlet 还不支持导入，请先在该电脑上更新。</string>
+    <string name="managed_sessions_error_unsupported">这台电脑上的 V77 Remote 还不支持导入，请先在该电脑上更新。</string>
     <string name="managed_sessions_error_denied">只有这台电脑的所有者可以导入会话。</string>
     <string name="managed_sessions_error_invalid_workdir">这台电脑上找不到该项目目录。</string>
     <string name="managed_sessions_error_not_found">本机历史中已找不到这个会话。</string>
@@ -1896,7 +1896,7 @@
     <string name="managed_sessions_error_cursor_expired">结果已变化，正在从头重新加载。</string>
     <string name="managed_sessions_unavailable">原始记录暂不可用</string>
     <string name="managed_sessions_enable_title">保持清单稳定</string>
-    <string name="managed_sessions_enable_body">当前会话会保留。为某个 Agent 开启后，在 Pairlet 之外新建的会话不会再自动加入或打乱这份清单，需要时在这里导入。旧版 Pairlet App 仍会显示全部原生历史。</string>
+    <string name="managed_sessions_enable_body">当前会话会保留。为某个 Agent 开启后，在 V77 Remote 之外新建的会话不会再自动加入或打乱这份清单，需要时在这里导入。旧版 V77 Remote App 仍会显示全部原生历史。</string>
     <string name="managed_sessions_enable_for">为 %1$s 开启</string>
     <string name="managed_sessions_enabling">正在开启…</string>
     <string name="managed_sessions_list_loading">正在读取会话清单…</string>
@@ -1938,7 +1938,7 @@
     <string name="memo_list_unreadable_title">无法读取备忘</string>
     <string name="memo_list_unreadable_body">这台手机上的备忘文件读取失败。已保存的内容没有改动，也不会被当作空列表。</string>
     <string name="memo_list_empty_title">还没有语音备忘</string>
-    <string name="memo_list_empty_body">录一段话，Pairlet 会在 %1$s 上转写并整理成待办，由你核对后派发到会话。</string>
+    <string name="memo_list_empty_body">录一段话，V77 Remote 会在 %1$s 上转写并整理成待办，由你核对后派发到会话。</string>
     <string name="memo_untitled">未命名备忘</string>
     <string name="memo_row_open_cd">%1$s，%2$s，打开</string>
     <string name="memo_delete">删除</string>
@@ -1986,7 +1986,7 @@
     <string name="memo_rec_saving">正在保存录音…</string>
     <string name="memo_rec_saving_body">录音保存到手机上之后才会上传。</string>
     <string name="memo_rec_denied_title">没有麦克风权限</string>
-    <string name="memo_rec_denied_body">Pairlet 需要麦克风来录制备忘。请在系统设置中允许麦克风，再回到这里重试。没有录下任何内容，也不会在后台录音。</string>
+    <string name="memo_rec_denied_body">V77 Remote 需要麦克风来录制备忘。请在系统设置中允许麦克风，再回到这里重试。没有录下任何内容，也不会在后台录音。</string>
     <string name="memo_rec_open_settings">打开系统设置</string>
     <string name="memo_rec_retry">重试</string>
     <string name="memo_back_to_list">返回备忘列表</string>
@@ -2164,7 +2164,7 @@
     <string name="memo_notice_stop_save">发送记录没有保存成功，已停止继续投递。请返回备忘核对。</string>
     <string name="memo_return">返回备忘</string>
     <string name="memo_exp_toggle">语音备忘转任务</string>
-    <string name="memo_exp_toggle_sub">口述几件事，在电脑上转写并整理成待办，由你核对后派发到会话。开启后，手机会话列表的更多菜单会出现“语音备忘”；电脑上的 Pairlet 不显示这个入口。</string>
+    <string name="memo_exp_toggle_sub">口述几件事，在电脑上转写并整理成待办，由你核对后派发到会话。开启后，手机会话列表的更多菜单会出现“语音备忘”；电脑上的 V77 Remote 不显示这个入口。</string>
     <string name="memo_exp_off_note">默认关闭。开启后不会自动录音、上传或派发任何内容。</string>
     <string name="memo_exp_readiness">准备情况</string>
     <string name="memo_exp_row_computer">绑定电脑</string>
@@ -2189,10 +2189,10 @@
     <string name="memo_rd_not_owner_next">在配对这台电脑的手机上使用语音备忘。</string>
     <string name="memo_rd_offline_title">%1$s 离线</string>
     <string name="memo_rd_offline_body">现在无法新建录音；已保存的备忘仍可查看。</string>
-    <string name="memo_rd_offline_next">让电脑保持开机联网并运行 Pairlet，恢复后这里会自动更新。</string>
+    <string name="memo_rd_offline_next">让电脑保持开机联网并运行 V77 Remote，恢复后这里会自动更新。</string>
     <string name="memo_rd_outdated_title">电脑端版本过旧</string>
-    <string name="memo_rd_outdated_body">%1$s 上的 Pairlet 电脑端还不支持语音备忘。</string>
-    <string name="memo_rd_outdated_next">在电脑上手动更新 Pairlet；手机不会代为更新。</string>
+    <string name="memo_rd_outdated_body">%1$s 上的 V77 Remote 电脑端还不支持语音备忘。</string>
+    <string name="memo_rd_outdated_next">在电脑上手动更新 V77 Remote；手机不会代为更新。</string>
     <string name="memo_rd_whisper_title">电脑尚未配置本地转写</string>
     <string name="memo_rd_whisper_body">%1$s 上还没有安装 Whisper，录音无法在本地转写。</string>
     <string name="memo_rd_whisper_next">在电脑上安装并配置 Whisper 转写器；手机不会代为下载。</string>

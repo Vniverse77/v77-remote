@@ -28,7 +28,7 @@ import kotlin.system.exitProcess
  * detached-helper shell-out because a process can't overwrite its own running image and then relaunch it.
  */
 object DesktopUpdater {
-    const val RELEASES_URL = "https://github.com/heypandax/cc-pocket/releases/latest"
+    const val RELEASES_URL = "https://github.com/Vniverse77/v77-remote/releases/latest"
     private const val REPO = ReleaseClient.DEFAULT_REPO
 
     private val osName = System.getProperty("os.name").lowercase()
@@ -161,7 +161,7 @@ object DesktopUpdater {
 
     /** ENFORCED mode's anti-rollback mark, in the desktop app's own state dir. */
     private fun defaultHighWaterFile(): Path =
-        Path.of(System.getProperty("user.home"), ".cc-pocket-app", ReleaseHighWater.FILE_NAME)
+        Path.of(System.getProperty("user.home"), ".v77-remote-app", ReleaseHighWater.FILE_NAME)
 
     // macOS: mount the dmg, copy the new .app OUT of the read-only image, detach, then hand a detached
     // helper the swap — a process can't replace its own running bundle, so the helper waits for this PID to

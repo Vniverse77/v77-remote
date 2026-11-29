@@ -121,7 +121,7 @@ fun TrayPopover(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CcGlyphMark(Tok.tx, 16.dp)
-                Text("Pairlet", color = Tok.tx, fontFamily = Dk.ui, fontSize = 13.5.sp, style = tightCenter(13.5.sp), fontWeight = FontWeight.Bold)
+                Text("V77 Remote", color = Tok.tx, fontFamily = Dk.ui, fontSize = 13.5.sp, style = tightCenter(13.5.sp), fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text(trayStatsLine(computers, sessions), color = Tok.muted, fontFamily = Dk.mono, fontSize = 10.5.sp, style = tightCenter(10.5.sp))
                 Icon(

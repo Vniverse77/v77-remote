@@ -176,7 +176,7 @@ class RetiredFeaturesTest {
             // a well-formed connect ticket and a corrupt one: the host decides, the payload is never read
             collabInvite.legacyUri() to RetiredFeature.COLLABORATOR,
             "ccpocket://collab#!!!not-base64!!!" to RetiredFeature.COLLABORATOR,
-            "pairlet://collab#whatever" to RetiredFeature.COLLABORATOR,
+            "v77remote://collab#whatever" to RetiredFeature.COLLABORATOR,
             // an offer link with an id, with a garbage id, and with none at all
             "ccpocket://handoff?id=ho_123" to RetiredFeature.HANDOFF,
             "ccpocket://handoff?id=%%%" to RetiredFeature.HANDOFF,
@@ -208,7 +208,7 @@ class RetiredFeaturesTest {
             shareInvite.legacyUri(),
             "ccpocket://share#!!!not-base64!!!",
             "ccpocket://share",
-            "pairlet://share#whatever",
+            "v77remote://share#whatever",
         )
         for (raw in cases) {
             synchronized(seen) { seen.clear() }

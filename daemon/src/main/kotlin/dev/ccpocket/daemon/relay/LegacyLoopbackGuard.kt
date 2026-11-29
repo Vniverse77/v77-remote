@@ -51,18 +51,18 @@ internal object LegacyLoopbackGuard {
         presented == null -> TokenRefusal(HttpStatusCode.Unauthorized, CLI_OUTDATED, CLI_OUTDATED_MESSAGE)
         !LocalControlToken.matches(expected, presented) -> TokenRefusal(
             HttpStatusCode.Unauthorized, "unauthorized",
-            "wrong local control token — run pairlet as the same OS user as the daemon " +
-                "(and with the same CC_POCKET_IDENTITY, if you set one)",
+            "wrong local control token — run v77-remote as the same OS user as the daemon " +
+                "(and with the same V77_REMOTE_IDENTITY, if you set one)",
         )
         else -> null
     }
 
-    /** What a tokenless caller is told — in practice a `pairlet` older than the running daemon. */
+    /** What a tokenless caller is told — in practice a `v77-remote` older than the running daemon. */
     const val CLI_OUTDATED = "cli_outdated"
     const val CLI_OUTDATED_MESSAGE =
-        "this pairlet CLI is older than the running daemon and cannot use its loopback API any more " +
-            "(it now needs the local control token). Use the pairlet that came with the daemon: open a new " +
-            "terminal, or update it (pairlet update, brew upgrade, scoop update), then run the command again."
+        "this v77-remote CLI is older than the running daemon and cannot use its loopback API any more " +
+            "(it now needs the local control token). Use the v77-remote that came with the daemon: open a new " +
+            "terminal, or reinstall it (v77-remote update shows how), then run the command again."
 
     // An HTTP client omits the port from Host only when it is the scheme default (80) — accept the bare
     // form exactly then, so a `--pair-port 80` CLI keeps working while any other port must match.
@@ -86,7 +86,7 @@ internal object LegacyLoopbackGuard {
                 localPort = call.request.local.localPort,
             )?.let { why ->
                 call.respondText(
-                    """{"error":"$why","message":"this loopback API only answers the local pairlet CLI"}""",
+                    """{"error":"$why","message":"this loopback API only answers the local v77-remote CLI"}""",
                     ContentType.Application.Json, HttpStatusCode.Forbidden,
                 )
                 return@onCall

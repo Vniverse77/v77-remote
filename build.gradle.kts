@@ -6,15 +6,13 @@ plugins {
     alias(libs.plugins.composeCompiler) apply false
     alias(libs.plugins.androidApplication) apply false
     alias(libs.plugins.androidMultiplatformLibrary) apply false
-    alias(libs.plugins.googleServices) apply false
-    alias(libs.plugins.firebaseCrashlytics) apply false
 }
 
 allprojects {
     group = "dev.ccpocket"
     version = "0.0.1-SNAPSHOT"
     tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-        // Synthetic repository failures must not become production Analytics/Sentry traffic.
+        // Synthetic repository failures must not become production telemetry traffic.
         systemProperty("ccpocket.test", "true")
     }
 }

@@ -53,7 +53,7 @@ class SecondInstanceNoSideEffectsTest {
         // Every store below resolves under user.home unless CC_POCKET_IDENTITY redirects it — then this test
         // could reach a real ~/.cc-pocket, so it refuses to run rather than risk it. Windows is skipped too: a
         // regression there would also self-register a logon task for the test JVM.
-        assumeTrue(System.getenv("CC_POCKET_IDENTITY") == null, "CC_POCKET_IDENTITY set — not sandboxable")
+        assumeTrue(System.getenv("V77_REMOTE_IDENTITY") == null, "V77_REMOTE_IDENTITY set — not sandboxable")
         assumeTrue(!System.getProperty("os.name").lowercase().contains("win"), "POSIX-only sandbox")
         home = kotlin.io.path.createTempDirectory("second-instance-home").toFile()
         savedHome = System.getProperty("user.home")
@@ -69,7 +69,7 @@ class SecondInstanceNoSideEffectsTest {
 
     @Test
     fun rejected_second_run_has_no_side_effects() {
-        val store = File(home, ".cc-pocket").apply { mkdirs() }
+        val store = File(home, ".v77-remote").apply { mkdirs() }
 
         // the running daemon: something already accepts on the pair port
         val pairHolder = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also(closeables::add)
@@ -160,7 +160,7 @@ class SecondInstanceNoSideEffectsTest {
     }
 
     private fun diagnosticsWatcherRunning(): Boolean =
-        Thread.getAllStackTraces().keys.any { it.name == "cc-pocket-diagnostic-preference" && it.isAlive }
+        Thread.getAllStackTraces().keys.any { it.name == "v77-remote-diagnostic-preference" && it.isAlive }
 
     /** path → content hash (directories map to "dir"), for every entry under [root]. JNA's native-library
      *  cache is left out: Clikt's terminal layer (Mordant) extracts it for ANY `pairlet` command's first

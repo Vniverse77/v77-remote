@@ -14,7 +14,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "cc-pocket"
+rootProject.name = "v77-remote"
 
 dependencyResolutionManagement {
     repositories {
@@ -31,7 +31,6 @@ dependencyResolutionManagement {
 
 include(":protocol")
 include(":observability")
-include(":observability-sentry")
 include(":daemon")
 include(":relay")
 include(":mobile:composeApp")

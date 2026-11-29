@@ -64,7 +64,7 @@ class LocalControlClient(
             } catch (e: CliktError) {
                 throw e
             } catch (_: Throwable) {
-                fail("daemon_unreachable", "no cc-pocket daemon on 127.0.0.1:$port — $startHint")
+                fail("daemon_unreachable", "no V77 Remote daemon on 127.0.0.1:$port — $startHint")
             }
             val text = res.bodyAsText()
             if (res.status != HttpStatusCode.OK) {

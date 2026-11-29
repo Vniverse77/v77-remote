@@ -164,7 +164,7 @@ class HelpLearningUiTest {
             assertEquals("${USER_MANUAL_URL}?q=${task.query}", helpGuideUrl(task))
         }
         assertEquals("2026-07-25", HELP_CONTENT_VERIFIED_AT)
-        assertEquals("https://pocket.ark-nexus.cc/support/?mode=chat&source=app", SUPPORT_CHAT_URL)
+        assertEquals("https://github.com/Vniverse77/v77-remote/issues?mode=chat&source=app", SUPPORT_CHAT_URL)
     }
 
     @Test

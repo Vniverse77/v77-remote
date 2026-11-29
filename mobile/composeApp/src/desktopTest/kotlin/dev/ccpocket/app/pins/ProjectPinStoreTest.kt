@@ -315,7 +315,7 @@ class ProjectPinStoreTest {
     @Test
     fun desktop_tests_never_resolve_the_developers_real_pin_directory() {
         val resolved = defaultProjectPinDirectory().absolutePath
-        assertFalse(resolved.startsWith(File(System.getProperty("user.home"), ".cc-pocket-app").absolutePath), resolved)
+        assertFalse(resolved.startsWith(File(System.getProperty("user.home"), ".v77-remote-app").absolutePath), resolved)
     }
 
     @Test

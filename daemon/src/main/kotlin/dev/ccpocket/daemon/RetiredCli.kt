@@ -19,7 +19,7 @@ private class RetiredCmd(name: String, private val what: String) : CliktCommand(
     override fun help(context: Context) = "$what (retired)"
 
     override fun run() {
-        throw CliktError("pairlet $commandName: $what has been retired and is no longer available.", statusCode = 1)
+        throw CliktError("v77-remote $commandName: $what has been retired and is no longer available.", statusCode = 1)
     }
 }
 

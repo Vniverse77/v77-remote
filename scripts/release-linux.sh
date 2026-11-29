@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build → jpackage (bundled JRE) → tarball for Linux.
-# Produces a self-contained cc-pocket-daemon app-image (runs with no system Java).
+# Produces a self-contained v77-remote-daemon app-image (runs with no system Java).
 #
 # Unlike macOS there is no codesigning / notarization on Linux, so this is the whole pipeline.
 #
@@ -27,11 +27,11 @@ echo "==> gradle build + jpackage (bundled JRE)"
 # which doesn't exist on Linux. Override it from JAVA_HOME when set (CI / a Linux user's JDK);
 # fall back to the committed pin when JAVA_HOME is unset (the Mac dev's local convenience).
 ./gradlew :daemon:packageDaemon -q -PappVersion="$VERSION" ${JAVA_HOME:+-Dorg.gradle.java.home="$JAVA_HOME"}
-APP="$ROOT/daemon/build/jpackage/cc-pocket-daemon"
+APP="$ROOT/daemon/build/jpackage/v77-remote-daemon"
 [ -d "$APP" ] || { echo "ERROR: jpackage output not found at $APP"; exit 1; }
 
 echo "==> tarball + checksum"
-OUT="cc-pocket-daemon-${VERSION}-linux-${ARCH}.tar.gz"
+OUT="v77-remote-daemon-${VERSION}-linux-${ARCH}.tar.gz"
 tar -C "$(dirname "$APP")" -czf "$OUT" "$(basename "$APP")"
 echo ""
 echo "    artifact : $OUT"
@@ -39,5 +39,5 @@ echo "    sha256   : $(sha256sum "$OUT" | awk '{print $1}')"
 echo ""
 echo "Install on the target machine:"
 echo "  tar -xzf $OUT -C ~/.local/opt/"
-echo "  ln -sf ~/.local/opt/cc-pocket-daemon/bin/cc-pocket-daemon ~/.local/bin/cc-pocket-daemon"
-echo "  cc-pocket-daemon service-install --apply   # writes a systemd --user unit"
+echo "  ln -sf ~/.local/opt/v77-remote-daemon/bin/v77-remote-daemon ~/.local/bin/v77-remote-daemon"
+echo "  v77-remote-daemon service-install --apply   # writes a systemd --user unit"

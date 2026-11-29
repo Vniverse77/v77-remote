@@ -68,7 +68,7 @@ object ExecutionSandbox {
     )
 
     /** Directories whose contents configure or extend an agent — settings, hooks, skills, MCP servers. */
-    private val AGENT_CONFIG_DIRS = setOf(".claude", ".codex", ".opencode", ".cc-pocket", ".pairlet")
+    private val AGENT_CONFIG_DIRS = setOf(".claude", ".codex", ".opencode", ".v77-remote", ".cc-pocket", ".pairlet")
 
     /** Files that configure an agent or the daemon wherever they sit. */
     private val AGENT_CONFIG_FILES = setOf("settings.json", "settings.local.json", ".mcp.json", ".claude.json")
@@ -99,7 +99,7 @@ object ExecutionSandbox {
             val target = PathScope.canonical(canonicalTarget) ?: canonicalTarget
             if (PathScope.underRoot(target, root)) return DENY_DAEMON_STATE
         }
-        if (parts.any { it == ".cc-pocket" || it == ".pairlet" }) return DENY_DAEMON_STATE
+        if (parts.any { it == ".v77-remote" || it == ".cc-pocket" || it == ".pairlet" }) return DENY_DAEMON_STATE
         if (parts.any { it in AGENT_CONFIG_DIRS }) return DENY_AGENT_CONFIG
         if (parts.lastOrNull() in AGENT_CONFIG_FILES) return DENY_AGENT_CONFIG
         for (i in 0 until parts.size - 1) if (parts[i] == ".git" && parts[i + 1] == "hooks") return DENY_AGENT_CONFIG
@@ -115,7 +115,7 @@ object ExecutionSandbox {
      */
     fun bashMentionsDaemonState(command: String?, stateDir: String? = defaultStateDir()): Boolean {
         val c = command?.lowercase() ?: return false
-        if (c.contains(".cc-pocket") || c.contains("local-control-token")) return true
+        if (c.contains(".v77-remote") || c.contains(".cc-pocket") || c.contains("local-control-token")) return true
         val dir = stateDir?.lowercase() ?: return false
         return dir.isNotEmpty() && c.contains(dir)
     }
@@ -132,7 +132,7 @@ object ExecutionSandbox {
     fun stripChildEnv(env: MutableMap<String, String>) {
         env.keys.removeAll { key ->
             val k = key.uppercase()
-            k.startsWith("CC_POCKET_") || k.startsWith("CCPOCKET_") || k.startsWith("PAIRLET_")
+            k.startsWith("V77_REMOTE_") || k.startsWith("CC_POCKET_") || k.startsWith("CCPOCKET_") || k.startsWith("PAIRLET_")
         }
     }
 

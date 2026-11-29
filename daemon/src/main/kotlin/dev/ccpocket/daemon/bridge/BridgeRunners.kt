@@ -43,8 +43,8 @@ private data class RunnerEntry(val name: String, val spec: BridgeRunnerSpec, val
  *    stays here. That split is what lets state live outside the repo without touching the adapter.
  */
 class BridgeRunners(
-    private val rootDir: File = File(System.getProperty("user.home"), ".cc-pocket/runners"),
-    private val store: File = File(System.getProperty("user.home"), ".cc-pocket/runners.json"),
+    private val rootDir: File = File(System.getProperty("user.home"), ".v77-remote/runners"),
+    private val store: File = File(System.getProperty("user.home"), ".v77-remote/runners.json"),
 ) {
     private val log = logger("BridgeRunners")
     private val entries = ConcurrentHashMap<String, RunnerEntry>()

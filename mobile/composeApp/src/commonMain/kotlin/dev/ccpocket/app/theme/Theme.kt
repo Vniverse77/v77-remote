@@ -66,12 +66,12 @@ val DarkPalette = Palette(
     tx = Color(0xFFECEDEE),
     tx2 = Color(0xFF9BA1A6),
     muted = Color(0xFF6B7177),
-    accent = Color(0xFFD97757),
-    accentPressed = Color(0xFFC4633F), // primary pressed/active (desktop hover-press)
+    accent = Color(0xFF378ADD),        // V77 Remote primary (dark theme) #378add
+    accentPressed = Color(0xFF2A6FB8), // primary pressed/active (desktop hover-press)
     codex = Color(0xFF3FB5AC),         // Codex agent identity — calm teal that sits on the dark palette
     codexPressed = Color(0xFF339B93),  // Codex accent pressed/active (issue #204 — parity with accentPressed)
     opencode = Color(0xFF9B72CF),      // OpenCode agent identity — soft purple
-    kimi = Color(0xFF4D8DFF),          // Kimi Code agent identity — Moonshot blue, distinct from teal/purple
+    kimi = Color(0xFFE8863F),          // Kimi Code agent identity — warm orange (was blue; blue now belongs to the primary)
     zcode = Color(0xFFE07A9D),         // ZCode agent identity — restrained rose, distinct from the existing four
     dsh = Color(0xFF9B7BFF),           // DSH agent identity (issue #255) — vivid periwinkle violet. DeepSeek's brand
                                        // is indigo, but a true blue would collide with Kimi; this leans violet and
@@ -79,7 +79,7 @@ val DarkPalette = Palette(
     ok = Color(0xFF4FB477),
     warn = Color(0xFFE0A93B),
     danger = Color(0xFFE5604D),
-    info = Color(0xFF5B9BD5),           // neutral info / links / "plan" mode
+    info = Color(0xFF8FA6C9),           // neutral info / links / "plan" mode — desaturated slate so it stays apart from the blue primary
     dark = true,
 )
 
@@ -93,18 +93,18 @@ val LightPalette = Palette(
     tx = Color(0xFF1C1D1F),
     tx2 = Color(0xFF5B6066),
     muted = Color(0xFF878C92),
-    accent = Color(0xFFC15F3C),
-    accentPressed = Color(0xFFA94E30),
+    accent = Color(0xFF1A6BBF),        // V77 Remote primary (light theme) #1a6bbf
+    accentPressed = Color(0xFF145599),
     codex = Color(0xFF1C8B82),
     codexPressed = Color(0xFF16706A),  // Codex accent pressed/active (issue #204)
     opencode = Color(0xFF7B52AB),      // OpenCode agent identity — deeper purple for light mode
-    kimi = Color(0xFF2E6FD6),          // Kimi Code agent identity — deeper Moonshot blue for light mode
+    kimi = Color(0xFFC4651F),          // Kimi Code agent identity — deeper warm orange for light mode
     zcode = Color(0xFFB4496E),         // ZCode agent identity — deeper rose for light-mode contrast
     dsh = Color(0xFF6E4AD9),           // DSH agent identity (issue #255) — deeper violet for light-mode contrast
     ok = Color(0xFF2E9E5B),
     warn = Color(0xFFB07D1C),
     danger = Color(0xFFC53D2B),
-    info = Color(0xFF3B7DC4),
+    info = Color(0xFF5F7494),
     dark = false,
 )
 
@@ -199,7 +199,10 @@ fun PocketTheme(dark: Boolean = true, accent: AccentTheme = AccentTheme.POCKET, 
     // defaults (identical to spelling both schemes out), so a token add/rename stays in a single place.
     // primary rides Tok.accent so M3 components (buttons/sliders) follow the accent source too.
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = Tok.accent, onPrimary = Color.White,
+        primary = Tok.accent, onPrimary = if (dark) Color(0xFF050D26) else Color.White, // navy on #378add, white on #1a6bbf
+        // matching containers for the blue primary (#378add dark / #1a6bbf light)
+        primaryContainer = if (dark) Color(0xFF16375C) else Color(0xFFD5E5F6),
+        onPrimaryContainer = if (dark) Color(0xFFD5E5F6) else Color(0xFF0C3A6B),
         background = palette.base, onBackground = palette.tx,
         surface = palette.surface, onSurface = palette.tx,
         surfaceVariant = palette.raised, onSurfaceVariant = palette.tx2,

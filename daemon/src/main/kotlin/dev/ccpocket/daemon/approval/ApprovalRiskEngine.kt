@@ -110,7 +110,7 @@ class ApprovalRiskEngine {
         const val HOME_VAR = "\$HOME"
 
         val SENSITIVE_PATH = Regex(
-            """(^|/)(\.ssh|\.aws|\.gnupg|\.netrc|\.npmrc|\.pypirc|\.docker/config\.json|\.kube|\.cc-pocket|\.env(\.[A-Za-z0-9]+)?$|credentials|id_rsa|id_ed25519|keychain)""",
+            """(^|/)(\.ssh|\.aws|\.gnupg|\.netrc|\.npmrc|\.pypirc|\.docker/config\.json|\.kube|\.v77-remote|\.cc-pocket|\.env(\.[A-Za-z0-9]+)?$|credentials|id_rsa|id_ed25519|keychain)""",
             RegexOption.IGNORE_CASE,
         )
         val PERSISTENCE_PATH = Regex(

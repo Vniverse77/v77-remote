@@ -95,7 +95,7 @@ internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java
         null
     }
 
-private class Root : CliktCommand(name = "pairlet") {
+private class Root : CliktCommand(name = "v77-remote") {
     // `--version` is where everyone reaches first when asked "which build are you on?" (issue #200);
     // `version` below answers the same question with the install layout and the upgrade command.
     init {
@@ -105,13 +105,13 @@ private class Root : CliktCommand(name = "pairlet") {
     override fun run() {
         runCatching { CliAliases.ensureForManagedInstall() }.onFailure {
             // An optional CLI alias must never prevent the existing daemon from starting.
-            System.err.println("pairlet alias: ${it.message}")
+            System.err.println("v77-remote alias: ${it.message}")
         }
     }
 }
 
 /**
- * `pairlet version` — what's running, how it was installed, and the one command that updates
+ * `v77-remote version` — what's running, how it was installed, and the one command that updates
  * it (issue #200). Deliberately offline and daemon-independent: `status` needs the loopback port (and
  * exits 1 when the daemon is down), `update` needs GitHub — but "which version am I on?" must answer
  * on a plane, with the service stopped. `--check` opts into the network round-trip.
@@ -122,7 +122,7 @@ private class VersionCmd : CliktCommand(name = "version") {
     override fun run() {
         val exe = dev.ccpocket.daemon.update.UpdateService.selfExe()
         val kind = dev.ccpocket.daemon.update.UpdateService.installKind(exe)
-        echo("pairlet ${dev.ccpocket.daemon.update.UpdateState.current} (cc-pocket-daemon)")
+        echo("v77-remote ${dev.ccpocket.daemon.update.UpdateState.current} (v77-remote-daemon)")
         echo("  install:  ${installLabel(kind)}")
         exe?.let { echo("  path:     $it") }
         echo("  update:   ${dev.ccpocket.daemon.update.UpdateService.updateCommand(kind)}")
@@ -144,7 +144,7 @@ private class VersionCmd : CliktCommand(name = "version") {
 }
 
 private fun installLabel(kind: dev.ccpocket.daemon.update.UpdateService.InstallKind): String = when (kind) {
-    dev.ccpocket.daemon.update.UpdateService.InstallKind.MANAGED -> "cc-pocket installer (self-update enabled)"
+    dev.ccpocket.daemon.update.UpdateService.InstallKind.MANAGED -> "V77 Remote installer (self-update disabled; update manually)"
     dev.ccpocket.daemon.update.UpdateService.InstallKind.HOMEBREW -> "Homebrew cask"
     dev.ccpocket.daemon.update.UpdateService.InstallKind.SCOOP -> "Scoop"
     dev.ccpocket.daemon.update.UpdateService.InstallKind.UNKNOWN -> "unrecognized (dev build or manual copy)"
@@ -173,24 +173,24 @@ internal class RunCmd(
     private val directBindFlag by option(
         "--direct-bind",
         help = "relay mode: also listen for E2E direct connections on this interface (paired devices skip the relay). " +
-            "Default: the `pairlet config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
+            "Default: the `v77-remote config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
             "Pass 0.0.0.0 to open it to your LAN (still Noise-gated), or 'none' to disable; overrides the setting",
     )
     private val pairPort by option("--pair-port", help = "loopback port for the `pair` command").int().default(8799)
-    private val takeover by option("--takeover", help = "if another cc-pocket daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
+    private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
     private val autoUpdate by option(
         "--auto-update",
         help = "force automatic daemon updates on — already the default for installer-managed macOS/Linux " +
             "installs (Homebrew/Scoop/dev builds and Windows always just get a notification). " +
-            "Opt out with `pairlet config --auto-update off`",
+            "Opt out with `v77-remote config --auto-update off`",
     ).flag()
 
     override fun run() {
         // Before the single-instance check, so a refused `--local` never probes or takes over a running daemon.
         if (removedLocal) throw com.github.ajalt.clikt.core.CliktError(
             "`run --local` (unencrypted LAN mode) has been removed: it had no pairing, no authentication and no encryption.\n" +
-                "Use `pairlet run` (relay mode) and pair with `pairlet pair`. Paired devices on the same network still connect " +
-                "directly, end-to-end encrypted — open that to your LAN with `pairlet config --direct-connect lan` " +
+                "Use `v77-remote run` (relay mode) and pair with `v77-remote pair`. Paired devices on the same network still connect " +
+                "directly, end-to-end encrypted — open that to your LAN with `v77-remote config --direct-connect lan` " +
                 "(or `--direct-bind 0.0.0.0` on the command line) and restart the daemon.",
         )
         if (removedHost != null) {
@@ -225,7 +225,7 @@ internal class RunCmd(
         // credential isolation (issue #69, opt-in via `config --isolated-claude-auth on` or the env
         // toggle): the daemon's claude gets its own CLAUDE_CONFIG_DIR — its OAuth token refreshes can't
         // log out a terminal claude sharing the machine. History/settings stay shared (symlinks).
-        val wantIsolation = prefs.isolatedClaudeAuth || System.getenv("CC_POCKET_ISOLATED_CLAUDE_AUTH") == "1"
+        val wantIsolation = prefs.isolatedClaudeAuth || System.getenv("V77_REMOTE_ISOLATED_CLAUDE_AUTH") == "1"
         val claudeHome = if (wantIsolation) dev.ccpocket.daemon.claude.ClaudeHome.prepare() else null
         if (wantIsolation && claudeHome == null) {
             echo("⚠ claude credential isolation requested but claude-home setup failed — running WITHOUT isolation (see daemon log)")
@@ -272,7 +272,7 @@ internal class RunCmd(
         // per handshake, so a DHCP move heals itself); none/no usable interface → null (devices clear
         // any stored address and stay on the relay).
         val directUrl: () -> String? = { DirectConnect.advertisedUrl(directBind, port, ::lanIp) }
-        var directListening = false // set once the bind below succeeds; reported by `pairlet status`
+        var directListening = false // set once the bind below succeeds; reported by `v77-remote status`
         // the OS computer name — advertised in DaemonInfo so a paired client shows "Pandas-MacBook-Pro"
         // as the default binding name instead of a truncated account-id hash (issue #62). A provider
         // like [directUrl], resolved lazily at the first handshake: getLocalHost() can stall seconds
@@ -295,9 +295,9 @@ internal class RunCmd(
         // credentials are cleared by the credential registry the relay client builds next (BridgeRegistry).
         RetiredPeerLinks.clear(Identity.defaultPath().parentFile)
         val relayClient = RelayClient(relay, identity, core, lanUrl = directUrl, hostname = hostName, gatewayBaseUrl = gatewayUrl)
-        echo("Pairlet daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — opencode=${opencodeExe ?: "(not found)"} — zcode=${zcodeExe ?: "(not found)"} — relay=$relay")
+        echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — opencode=${opencodeExe ?: "(not found)"} — zcode=${zcodeExe ?: "(not found)"} — relay=$relay")
         echo("account id: ${identity.accountId}")
-        echo("(run `pairlet pair` in another terminal to add a phone)")
+        echo("(run `v77-remote pair` in another terminal to add a phone)")
         // E2E-gated direct listener beside the relay: paired devices on this machine/LAN connect
         // straight to us (no proxy/relay leg — the fix for flaky-uplink send/receive). It REQUIRES the
         // Noise handshake, so a wide bind stays safe. A bind failure (port taken) degrades to relay-only
@@ -346,7 +346,7 @@ internal class RunCmd(
         // env toggle / `config --auto-update off` override, see UpdateChecker.resolveAutoApply.
         val auto = dev.ccpocket.daemon.update.UpdateChecker.resolveAutoApply(
             flag = autoUpdate,
-            env = System.getenv("CC_POCKET_AUTO_UPDATE"),
+            env = System.getenv("V77_REMOTE_AUTO_UPDATE"),
             pref = prefs.autoUpdate,
         )
         dev.ccpocket.daemon.update.UpdateChecker.start(relayClient, auto) {
@@ -371,9 +371,9 @@ private class TestClientCmd : CliktCommand(name = "test-client") {
 private fun daemonStartHint(): String {
     val os = System.getProperty("os.name").lowercase()
     return when {
-        os.contains("win") -> "start it:  schtasks /Run /TN ${ServiceInstaller.WINDOWS_TASK}    (or run it by hand: pairlet run)"
-        os.contains("mac") -> "start it:  launchctl kickstart -k gui/$(id -u)/dev.ccpocket.daemon    (or run it by hand: pairlet run)"
-        else -> "start it:  systemctl --user start cc-pocket-daemon    (or run it by hand: pairlet run)"
+        os.contains("win") -> "start it:  schtasks /Run /TN ${ServiceInstaller.WINDOWS_TASK}    (or run it by hand: v77-remote run)"
+        os.contains("mac") -> "start it:  launchctl kickstart -k gui/$(id -u)/dev.ccpocket.daemon    (or run it by hand: v77-remote run)"
+        else -> "start it:  systemctl --user start v77-remote-daemon    (or run it by hand: v77-remote run)"
     }
 }
 
@@ -419,9 +419,9 @@ internal class PairCmd : CliktCommand(name = "pair") {
                 val info = runCatching { PocketJson.decodeFromString<LoopbackPair>(body) }.getOrNull()
                 if (info != null) {
                     echo("")
-                    echo("  Open Pairlet on your phone and scan this — or type the code (valid ${info.ttlSec}s):")
+                    echo("  Open V77 Remote on your phone and scan this — or type the code (valid ${info.ttlSec}s):")
                     echo("")
-                    echo(QrTerminal.render("ccpocket://pair?code=${info.code}"))
+                    echo(QrTerminal.render("v77remote://pair?code=${info.code}"))
                     echo("        code:  ${info.code.chunked(3).joinToString(" ")}")
                     echo("")
                     awaitPairing(info)
@@ -437,7 +437,7 @@ internal class PairCmd : CliktCommand(name = "pair") {
             }
             echo("✗ pairing failed — the daemon can't reach the relay ($lastBody)")
             echo("  likely: no internet, or a proxy/firewall blocking $DEFAULT_RELAY, or the relay is down.")
-            echo("  inspect: pairlet status")
+            echo("  inspect: v77-remote status")
             throw com.github.ajalt.clikt.core.ProgramResult(1)
         } finally {
             client.close()
@@ -454,7 +454,7 @@ internal class PairCmd : CliktCommand(name = "pair") {
         val pairingId = info.pairingId
         if (pairingId == null) {
             echo("  (the running daemon is older than this CLI, so it can't report which device pairs —")
-            echo("   restart the daemon, then check what paired with: pairlet devices)")
+            echo("   restart the daemon, then check what paired with: v77-remote devices)")
             return
         }
         echo("  Waiting for a device to pair… (Ctrl-C stops waiting; the code stays valid until it expires)")
@@ -479,16 +479,16 @@ internal class PairCmd : CliktCommand(name = "pair") {
                     res.computerFingerprint?.let { echo("      computer fingerprint:  $it") }
                     echo("    In the app (Settings → Support & about → About; desktop App: Settings → About) check that")
                     echo("    \"This device's fingerprint\" and \"Computer fingerprint\" show these SAME values — all five groups.")
-                    echo("    Device value differs: that is not your device — pairlet devices revoke ${id.take(8)}")
+                    echo("    Device value differs: that is not your device — v77-remote devices revoke ${id.take(8)}")
                     echo("    Computer value differs: the app is not talking to this computer — delete it in the app and pair again.")
                     return
                 }
-                "expired" -> fail("no device paired before the code expired — run `pairlet pair` again")
-                "refused" -> fail("a device redeemed this code but was refused (another pairing or bridge was in progress) — run `pairlet pair` again")
-                else -> fail("the daemon no longer knows this pairing (was it restarted?) — run `pairlet pair` again; `pairlet devices` shows what is paired")
+                "expired" -> fail("no device paired before the code expired — run `v77-remote pair` again")
+                "refused" -> fail("a device redeemed this code but was refused (another pairing or bridge was in progress) — run `v77-remote pair` again")
+                else -> fail("the daemon no longer knows this pairing (was it restarted?) — run `v77-remote pair` again; `v77-remote devices` shows what is paired")
             }
         }
-        fail("no answer from the daemon about this pairing — check with: pairlet devices")
+        fail("no answer from the daemon about this pairing — check with: v77-remote devices")
     }
 
     /** Print a `✗` line and exit non-zero — the interactive pair's failures (headless keeps its own style). */
@@ -571,7 +571,7 @@ internal class PairCmd : CliktCommand(name = "pair") {
                 else -> "  Tier: $tier — file edits under those roots apply WITHOUT prompting you; shell still prompts."
             },
         )
-        echo("  Manage it later:  pairlet bridges   |   pairlet bridges --revoke ${cred.name}")
+        echo("  Manage it later:  v77-remote bridges   |   v77-remote bridges --revoke ${cred.name}")
     }
 
     private companion object { const val PAIR_RETRY_WINDOW_MS = 60_000L }
@@ -604,7 +604,7 @@ private class BridgesCmd : CliktCommand(name = "bridges") {
             val rows = runCatching { PocketJson.decodeFromString<List<LoopbackBridge>>(body) }.getOrNull()
             when {
                 rows == null -> echo("✗ unexpected reply: $body")
-                rows.isEmpty() -> echo("no bridge credentials — mint one with: pairlet pair --headless --name <n> --workdir <dir>")
+                rows.isEmpty() -> echo("no bridge credentials — mint one with: v77-remote pair --headless --name <n> --workdir <dir>")
                 else -> {
                     echo("")
                     rows.forEach { b ->
@@ -614,7 +614,7 @@ private class BridgesCmd : CliktCommand(name = "bridges") {
                         echo("    limits:    ${b.maxSessions} concurrent · ${b.opensPerMin} opens/min · ${b.promptsPerMin} prompts/min")
                     }
                     echo("")
-                    echo("  revoke one:  pairlet bridges --revoke <name|deviceId>")
+                    echo("  revoke one:  v77-remote bridges --revoke <name|deviceId>")
                 }
             }
         } finally {
@@ -633,6 +633,10 @@ private class UpdateCmd : CliktCommand(name = "update") {
     override fun run() {
         val current = dev.ccpocket.daemon.update.UpdateService.currentVersion()
         echo("current: $current")
+        if (dev.ccpocket.daemon.update.UpdateChecker.SELF_UPDATE_DISABLED) {
+            echo("self-update is disabled in V77 Remote: install new builds manually.")
+            return
+        }
         val latest = dev.ccpocket.daemon.update.UpdateService.latestRelease()
             ?: throw com.github.ajalt.clikt.core.CliktError("could not reach GitHub releases — check network/proxy")
         if (!dev.ccpocket.daemon.update.UpdateService.isNewer(latest.version, current)) {
@@ -699,14 +703,14 @@ private class StatusCmd : CliktCommand(name = "status") {
             // 2. background service registered?
             val os = System.getProperty("os.name").lowercase()
             val service = when {
-                os.contains("win") -> if (ServiceInstaller.isWindowsTaskInstalled()) "✓ logon Scheduled Task '${ServiceInstaller.WINDOWS_TASK}'" else "✗ no Scheduled Task — pairlet service-install --apply"
+                os.contains("win") -> if (ServiceInstaller.isWindowsTaskInstalled()) "✓ logon Scheduled Task '${ServiceInstaller.WINDOWS_TASK}'" else "✗ no Scheduled Task — v77-remote service-install --apply"
                 os.contains("mac") -> {
                     val plist = java.io.File(System.getProperty("user.home"), "Library/LaunchAgents/dev.ccpocket.daemon.plist")
-                    if (plist.exists()) "✓ launchd agent (${plist.path})" else "✗ no launchd agent — pairlet service-install --apply"
+                    if (plist.exists()) "✓ launchd agent (${plist.path})" else "✗ no launchd agent — v77-remote service-install --apply"
                 }
                 else -> {
-                    val unit = java.io.File(System.getProperty("user.home"), ".config/systemd/user/cc-pocket-daemon.service")
-                    if (unit.exists()) "✓ systemd user unit (${unit.path})" else "✗ no systemd unit — pairlet service-install --apply"
+                    val unit = java.io.File(System.getProperty("user.home"), ".config/systemd/user/v77-remote-daemon.service")
+                    if (unit.exists()) "✓ systemd user unit (${unit.path})" else "✗ no systemd unit — v77-remote service-install --apply"
                 }
             }
             echo("  service:  $service")
@@ -799,7 +803,7 @@ internal class ConfigCmd(
         echo("isolated-claude-auth: ${if (prefs.isolatedClaudeAuth) "on" else "off"}")
         val autoEffective = dev.ccpocket.daemon.update.UpdateChecker.resolveAutoApply(
             flag = false, // the `run` flag isn't in scope here; show what a plain `run` would resolve to
-            env = System.getenv("CC_POCKET_AUTO_UPDATE"),
+            env = System.getenv("V77_REMOTE_AUTO_UPDATE"),
             pref = prefs.autoUpdate,
         )
         echo("auto-update: ${if (autoEffective) "on" else "off"}${if (prefs.autoUpdate == null) " (default)" else ""}")
@@ -815,7 +819,7 @@ internal class ConfigCmd(
         }
         if (isolatedClaudeAuth != null || autoUpdate != null || dshBin != null || clearDshBin || directConnect != null) {
             // The background service has to be RESTARTED (not just started — it is already running), and never
-            // replaced by a hand-run `pairlet run` next to it: that makes two daemons fight over one account.
+            // replaced by a hand-run `v77-remote run` next to it: that makes two daemons fight over one account.
             echo("restart the daemon for this to take effect:")
             echo("  ${DirectConnect.restartCommand(osName)}")
             if (directConnect != null) echo("  (a daemon started with `run --direct-bind` keeps that value instead)")
@@ -824,7 +828,7 @@ internal class ConfigCmd(
 }
 
 internal class ServiceInstallCmd : CliktCommand(name = "service-install") {
-    private val exec by option("--exec", help = "path to the cc-pocket-daemon launcher (default: auto-detect)")
+    private val exec by option("--exec", help = "path to the v77-remote-daemon launcher (default: auto-detect)")
     private val pairPort by option("--pair-port", help = "loopback control port; choose a different port for each OS user").int()
     private val port by option("--port", help = "encrypted direct-listener port; choose a different port for each OS user").int()
     private val relay by option("--relay").default(DEFAULT_RELAY)
@@ -866,12 +870,12 @@ internal class ServiceInstallCmd : CliktCommand(name = "service-install") {
      */
     private fun resolveLauncher(): String {
         listOf(
-            "/opt/homebrew/bin/cc-pocket-daemon",            // Homebrew on Apple Silicon
-            "/home/linuxbrew/.linuxbrew/bin/cc-pocket-daemon", // Homebrew on Linux
-            "/usr/local/bin/cc-pocket-daemon",               // Homebrew on Intel / manual installs
-            "/usr/bin/cc-pocket-daemon",                     // distro package / manual install on Linux
+            "/opt/homebrew/bin/v77-remote-daemon",            // Homebrew on Apple Silicon
+            "/home/linuxbrew/.linuxbrew/bin/v77-remote-daemon", // Homebrew on Linux
+            "/usr/local/bin/v77-remote-daemon",               // manual installs
+            "/usr/bin/v77-remote-daemon",                     // distro package / manual install on Linux
         ).firstOrNull { java.io.File(it).canExecute() }?.let { return it }
-        return ProcessHandle.current().info().command().orElse("/usr/local/bin/cc-pocket-daemon")
+        return ProcessHandle.current().info().command().orElse("/usr/local/bin/v77-remote-daemon")
     }
 }
 

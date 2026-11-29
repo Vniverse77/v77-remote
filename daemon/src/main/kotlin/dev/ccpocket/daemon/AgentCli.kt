@@ -28,7 +28,7 @@ import kotlinx.serialization.KSerializer
 import java.io.File
 
 /**
- * `pairlet agent …` (#367) — the CLI an AGENT on THIS machine uses to make an already-authorised OTHER
+ * `v77-remote agent …` (#367) — the CLI an AGENT on THIS machine uses to make an already-authorised OTHER
  * machine run one task, plus the owner commands that create such an authorisation here.
  *
  * Contract, chosen for a machine caller rather than a human reader:
@@ -89,7 +89,7 @@ private class AgentTargetsCmd : AgentSubCmd("targets", "list the computers that 
     override fun run() = runBlocking {
         val res = client.get("/execution/targets", LocalExecTargetsRes.serializer())
         out(LocalExecTargetsRes.serializer(), res)
-        if (res.items.isEmpty()) note("no active execution targets — the other computer runs: pairlet agent grant approve …")
+        if (res.items.isEmpty()) note("no active execution targets — the other computer runs: v77-remote agent grant approve …")
     }
 }
 
@@ -103,13 +103,13 @@ private class AgentRunCmd : AgentSubCmd("run", "submit one task to an authorised
     private val requestId by option("--request-id", help = "reuse the SAME id to retry safely — it returns the original run")
 
     override fun run() = runBlocking {
-        if (target.isBlank()) throw CliktError("--target <grant-id> is required — see: pairlet agent targets")
+        if (target.isBlank()) throw CliktError("--target <grant-id> is required — see: v77-remote agent targets")
         if (workspace.isBlank()) throw CliktError("--workspace <alias> is required — the target only accepts an alias it granted")
         if (promptFile.isBlank()) throw CliktError("--prompt-file <path|-> is required (the prompt never goes on the command line)")
         // never inferred, even when the grant allows exactly one backend: the day the owner widens the
         // grant, an inferring caller would silently move to a different backend (see ExecutionRunSubmit.agent)
         val chosen = agent?.takeIf { it.isNotBlank() }
-            ?: throw CliktError("--agent <claude|codex> is required — see: pairlet agent targets")
+            ?: throw CliktError("--agent <claude|codex> is required — see: v77-remote agent targets")
         val prompt = readInput(promptFile, "prompt")
         val res = client.post(
             "/execution/run", LocalExecRunReq.serializer(),
@@ -121,7 +121,7 @@ private class AgentRunCmd : AgentSubCmd("run", "submit one task to an authorised
         )
         out(LocalExecRunRes.serializer(), res)
         if (res.duplicate) note("this request id was already accepted — same run, not a second one.")
-        note("poll it:  pairlet agent status ${res.runId}")
+        note("poll it:  v77-remote agent status ${res.runId}")
     }
 }
 
@@ -145,7 +145,7 @@ private class AgentResultCmd : AgentSubCmd("result", "fetch one page of a run's 
         val res = client.get("/execution/runs/$runId/result", LocalExecResultRes.serializer(), query)
         out(LocalExecResultRes.serializer(), res)
         if (res.truncated) note("the target capped this run's stored output — the tail was never written.")
-        if (res.nextCursor != null) note("more to read:  pairlet agent result $runId --cursor ${res.nextCursor}")
+        if (res.nextCursor != null) note("more to read:  v77-remote agent result $runId --cursor ${res.nextCursor}")
     }
 }
 
@@ -216,9 +216,9 @@ private class AgentGrantApproveCmd : AgentSubCmd("approve", "authorise ANOTHER c
         note("")
         note("  The `invite` field above works ONCE and expires in ${res.ttlSec}s. Hand it over out of band.")
         note("  Read them this fingerprint of THIS computer:  ${res.targetFingerprint}")
-        note("  They run:  pairlet agent grant join --invite-file <file> --target-fingerprint '<the line above>'")
+        note("  They run:  v77-remote agent grant join --invite-file <file> --target-fingerprint '<the line above>'")
         note("  Then they read you back a LINK fingerprint, and you finish with:")
-        note("      pairlet agent grant confirm ${res.grantId} --fingerprint '<what they read>'")
+        note("      v77-remote agent grant confirm ${res.grantId} --fingerprint '<what they read>'")
         note("  Until you confirm, the authorisation grants NO run authority.")
     }
 }

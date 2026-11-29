@@ -23,7 +23,7 @@ internal fun defaultMemoDirectory(): File {
     System.getProperty("ccpocket.secureStore.file")?.takeIf { it.isNotBlank() }?.let {
         return File(File(it).absoluteFile.parentFile, "voice-memos")
     }
-    return File(System.getProperty("user.home"), ".cc-pocket-app/voice-memos")
+    return File(System.getProperty("user.home"), ".v77-remote-app/voice-memos")
 }
 
 /**

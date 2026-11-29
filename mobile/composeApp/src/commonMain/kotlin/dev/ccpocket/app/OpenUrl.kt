@@ -6,11 +6,11 @@ import kotlinx.serialization.Serializable
 
 // Operational help is mirrored on the relay origin so an Actions/Pages deployment incident cannot
 // strand the in-app help buttons on a stale manual. The marketing site remains on GitHub Pages.
-const val USER_MANUAL_URL = "https://pocket.ark-nexus.cc/manual/"
+const val USER_MANUAL_URL = "https://github.com/Vniverse77/v77-remote/blob/main/README.md"
 const val USER_MANUAL_TROUBLESHOOTING_URL = "${USER_MANUAL_URL}?q=offline"
 // Public browser-based support; it must never require membership in a messaging team.
-const val SUPPORT_URL = "https://pocket.ark-nexus.cc/support/"
-const val WEBSITE_URL = "https://pairlet.org/"
+const val SUPPORT_URL = "https://github.com/Vniverse77/v77-remote/issues"
+const val WEBSITE_URL = "https://github.com/Vniverse77/v77-remote"
 // App support opens the same public surface in ready-to-type chat mode. The query is deliberately
 // stable and non-sensitive; optional App context rides in the URL fragment so it never reaches the
 // static-site request, proxy logs, or Referer headers.
@@ -23,24 +23,24 @@ const val CLAUDE_CLI_SETUP_URL = "https://code.claude.com/docs/en/setup"
 
 // The long-form setup guide the first-run screen links out to — the marketing/docs site the onboarding
 // screen has always pointed at, named here instead of inlined at the call site.
-const val SETUP_GUIDE_URL = "https://heypandax.github.io/cc-pocket/"
+const val SETUP_GUIDE_URL = "https://github.com/Vniverse77/v77-remote#readme"
 
 // Where a phone goes for a newer app build (issue #200). Both are the EXISTING distribution surfaces —
 // the release page that already carries the APK, and the store listing — so the nudge never becomes a
 // second update channel of its own.
-const val RELEASES_URL = "https://github.com/heypandax/cc-pocket/releases/latest"
+const val RELEASES_URL = "https://github.com/Vniverse77/v77-remote/releases/latest"
 // Where "Report an Issue" goes (issue #350's Help menu). The PUBLIC tracker — the same one the README
 // points at — so a bug report never depends on the reporter knowing a support address.
-const val ISSUES_URL = "https://github.com/heypandax/cc-pocket/issues"
+const val ISSUES_URL = "https://github.com/Vniverse77/v77-remote/issues"
 const val APP_STORE_URL = "https://apps.apple.com/app/id6778773969"
 
 // Linked from the first-run data-disclosure gate and from Settings — guideline 5.1.1(i) requires the
 // policy to be reachable from inside the app, not only from the store listing.
-const val PRIVACY_POLICY_URL = "https://heypandax.github.io/cc-pocket/privacy.html"
+const val PRIVACY_POLICY_URL = "https://github.com/Vniverse77/v77-remote#privacy"
 
 // The source itself. "Open source" is a claim; a link the user can open on the spot is the proof, and the
 // first-run trust block makes it before asking anyone to run an install command (issue #342).
-const val GITHUB_REPO_URL = "https://github.com/heypandax/cc-pocket"
+const val GITHUB_REPO_URL = "https://github.com/Vniverse77/v77-remote"
 
 /**
  * Small, user-visible environment snapshot that lets public support tailor button/location guidance.

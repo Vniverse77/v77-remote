@@ -32,7 +32,7 @@ internal object WindowsServiceArgs {
 
     /** The run args (exec stripped) of the currently installed task, if readable. */
     fun installedRunArgs(
-        vbs: Path = Path.of(System.getProperty("user.home"), ".cc-pocket", "cc-pocket-daemon-service.vbs"),
+        vbs: Path = Path.of(System.getProperty("user.home"), ".v77-remote", "v77-remote-daemon-service.vbs"),
     ): List<String>? {
         val text = runCatching { Files.readString(vbs) }.getOrNull() ?: return null
         return parseVbsTokens(text)?.drop(1)?.takeIf { it.firstOrNull() == "run" }

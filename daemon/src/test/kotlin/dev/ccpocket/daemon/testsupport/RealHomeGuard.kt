@@ -70,7 +70,7 @@ class RealHomeGuard : BeforeAllCallback, BeforeEachCallback {
             }
         }
 
-        private val DAEMON_DIRS = listOf(".cc-pocket", ".pairlet")
+        private val DAEMON_DIRS = listOf(".v77-remote", ".cc-pocket", ".pairlet")
 
         private fun normalize(f: File): Path = f.toPath().toAbsolutePath().normalize()
     }

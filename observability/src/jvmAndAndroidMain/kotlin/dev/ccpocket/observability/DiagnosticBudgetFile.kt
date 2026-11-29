@@ -11,7 +11,7 @@ import java.nio.file.StandardOpenOption
 actual fun diagnosticBudgetStore(component: Component, environment: Environment, directory: String?, counters: Boolean): DiagnosticBudgetStore {
     // Android must supply its Context.filesDir; a JVM user.home fallback is not app-private on Android.
     if (component == Component.ANDROID && directory == null) return DiagnosticBudgetStore { false }
-    val root = directory ?: Paths.get(System.getProperty("user.home"), ".cc-pocket", if (counters) "diagnostic-counters" else "diagnostic-budgets").toString()
+    val root = directory ?: Paths.get(System.getProperty("user.home"), ".v77-remote", if (counters) "diagnostic-counters" else "diagnostic-budgets").toString()
     return FileDiagnosticBudgetStore(Paths.get(root, "${component.name.lowercase()}-${environment.name.lowercase()}.json"))
 }
 

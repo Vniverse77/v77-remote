@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /** Call once from Application/Activity onCreate before any SecureStore use. */
 fun initSecureStore(context: Context) {
-    AndroidSecureStore.prefs = context.applicationContext.getSharedPreferences("cc-pocket", Context.MODE_PRIVATE)
+    AndroidSecureStore.prefs = context.applicationContext.getSharedPreferences("v77-remote", Context.MODE_PRIVATE)
 }
 
 internal object AndroidSecureStore {
