@@ -18,12 +18,10 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 if [[ -z "${ANDROID_HOME:-}" && -d /opt/homebrew/share/android-commandlinetools ]]; then
   export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 fi
-python3 scripts/check-firebase-placeholders.py
-python3 scripts/check-brand-compatibility.py
 # :protocol:allTests 含 iOS Simulator target，本机 Xcode 缺对应 SDK 时在**配置期**即失败
 # （Xcode does not support simulator tests for ios_simulator_arm64）——与代码无关。默认只跑
 # JVM 侧；iOS 侧统一归 CHECK_IOS=1 开关（下面会一并追加 protocol 的模拟器测试）。
-tasks=(:observability:jvmTest :observability-sentry:jvmTest :protocol:jvmTest :daemon:test :relay:test :mobile:composeApp:desktopTest)
+tasks=(:observability:jvmTest :protocol:jvmTest :daemon:test :relay:test :mobile:composeApp:desktopTest)
 
 # --affected [基线]：按 git 改动（工作区+暂存+基线以来的提交）圈定受影响模块。
 # protocol 是所有模块的依赖，动它 = 全量；脚本/文档等模块外改动不触发任何测试模块。
@@ -32,7 +30,7 @@ if [[ "${1:-}" == "--affected" ]]; then
   base="HEAD"
   if [[ $# -gt 0 && "$1" != -* && "$1" != :* ]]; then base="$1"; shift; fi
   changed="$( { git diff --name-only "$base" 2>/dev/null; git diff --name-only --cached; git status --porcelain | awk '{print $2}'; } | sort -u )"
-  if echo "$changed" | grep -Eq '^(protocol/|observability/|observability-sentry/|gradle/|settings.gradle.kts|build.gradle.kts)' ; then
+  if echo "$changed" | grep -Eq '^(protocol/|observability/|gradle/|settings.gradle.kts|build.gradle.kts)' ; then
     echo "── --affected：公共模块或依赖有改动 → 全量 ──"
   else
     tasks=()

@@ -37,8 +37,8 @@ object PairedDevices {
     val epochChanges: StateFlow<Long> = epochState.asStateFlow()
 
     fun file(): File {
-        val dir = System.getenv("CC_POCKET_IDENTITY")?.let { File(it).parentFile }
-            ?: File(System.getProperty("user.home"), ".cc-pocket")
+        val dir = System.getenv("V77_REMOTE_IDENTITY")?.let { File(it).parentFile }
+            ?: File(System.getProperty("user.home"), ".v77-remote")
         return File(dir, "devices.json")
     }
 

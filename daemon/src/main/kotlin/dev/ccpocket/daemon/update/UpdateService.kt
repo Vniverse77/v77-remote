@@ -35,6 +35,8 @@ private typealias Release = ReleaseClient.Release
  * is separated out for unit tests; the effectful parts are thin wrappers over tar/zip + Files.move.
  */
 object UpdateService {
+    // Only used in hint TEXT now (self-update is disabled, see UpdateChecker.SELF_UPDATE_DISABLED); no request
+    // is ever made to it. TODO(phase 3): point at the V77 Remote repository together with a release signing key.
     private const val REPO = "heypandax/cc-pocket"
     private val log = logger("Update")
 
@@ -161,7 +163,8 @@ object UpdateService {
         }
     }
 
-    fun latestRelease(): Release? = ReleaseClient.latest(REPO)
+    fun latestRelease(): Release? =
+        if (UpdateChecker.SELF_UPDATE_DISABLED) null else ReleaseClient.latest(REPO)
 
     /** Where ENFORCED mode keeps its anti-rollback mark — the daemon's state dir, next to update-notice. */
     fun defaultHighWaterFile(): Path =

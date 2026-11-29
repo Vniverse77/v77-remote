@@ -19,7 +19,7 @@ class DesktopCrashGuardTest {
     @Test
     fun macLogsAlongsideTheDaemonLogs() {
         assertEquals(
-            File("/Users/x/Library/Logs/cc-pocket/desktop.err.log"),
+            File("/Users/x/Library/Logs/v77-remote/desktop.err.log"),
             DesktopCrashGuard.defaultLogFile("Mac OS X", "/Users/x", localAppData = null, xdgState = null),
         )
     }
@@ -28,14 +28,14 @@ class DesktopCrashGuardTest {
     fun windowsPrefersLocalAppData() {
         // the platform the crash was reported on, and the one nobody here can run — pin it by construction
         assertEquals(
-            File("C:\\Users\\x\\AppData\\Local", "cc-pocket/logs/desktop.err.log"),
+            File("C:\\Users\\x\\AppData\\Local", "v77-remote/logs/desktop.err.log"),
             DesktopCrashGuard.defaultLogFile("Windows 11", "C:\\Users\\x", "C:\\Users\\x\\AppData\\Local", null),
         )
     }
 
     @Test
     fun windowsFallsBackWhenLocalAppDataIsMissingOrBlank() {
-        val expected = File(File("C:\\Users\\x", "AppData/Local").path, "cc-pocket/logs/desktop.err.log")
+        val expected = File(File("C:\\Users\\x", "AppData/Local").path, "v77-remote/logs/desktop.err.log")
         assertEquals(expected, DesktopCrashGuard.defaultLogFile("Windows 11", "C:\\Users\\x", null, null))
         assertEquals(expected, DesktopCrashGuard.defaultLogFile("Windows 11", "C:\\Users\\x", "  ", null))
     }
@@ -43,11 +43,11 @@ class DesktopCrashGuardTest {
     @Test
     fun linuxHonorsXdgStateHome() {
         assertEquals(
-            File("/home/x/.state", "cc-pocket/desktop.err.log"),
+            File("/home/x/.state", "v77-remote/desktop.err.log"),
             DesktopCrashGuard.defaultLogFile("Linux", "/home/x", null, "/home/x/.state"),
         )
         assertEquals(
-            File(File("/home/x", ".local/state").path, "cc-pocket/desktop.err.log"),
+            File(File("/home/x", ".local/state").path, "v77-remote/desktop.err.log"),
             DesktopCrashGuard.defaultLogFile("Linux", "/home/x", null, null),
         )
     }

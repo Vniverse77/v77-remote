@@ -75,7 +75,7 @@ class DevicesCliTest {
             assertEquals(0, res.statusCode, res.output)
             assertTrue(PairingFingerprint.of(plane.computer) in res.output, res.output)
             plane.rows.forEach { assertTrue(PairingFingerprint.of(it.pub) in res.output && it.deviceId.take(8) in res.output, res.output) }
-            assertTrue("pairlet devices revoke" in res.output)
+            assertTrue("v77-remote devices revoke" in res.output)
             // `devices list` is the same listing
             assertTrue(PairingFingerprint.of(plane.computer) in devicesCommand().test(listOf("list", "--pair-port", "$port")).output)
         }

@@ -18,10 +18,6 @@ androidxWindow = "1.4.0"
 androidMinSdk = "26"
 androidCompileSdk = "37"
 androidTargetSdk = "35"
-googleServices = "4.5.0"
-firebaseCrashlyticsPlugin = "3.0.8"
-firebaseBom = "33.7.0"
-sentryJava = "8.41.0"
 # Embedded terminal libraries remain pinned during the build-toolchain migration.
 jediterm = "3.72"
 pty4j = "0.13.12"
@@ -34,7 +30,6 @@ compose-resources = { module = "org.jetbrains.compose.components:components-reso
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version = "1.7.3" }
-sentry-java = { module = "io.sentry:sentry", version.ref = "sentryJava" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
@@ -95,11 +90,6 @@ cryptography-provider-apple = { module = "dev.whyoleg.cryptography:cryptography-
 # Apple/CryptoKit provider lacks ECDH at 0.4.0; OpenSSL3 (prebuilt, bundles OpenSSL) covers P-256 on iOS.
 cryptography-provider-openssl3-prebuilt = { module = "dev.whyoleg.cryptography:cryptography-provider-openssl3-prebuilt", version.ref = "cryptographyKotlin" }
 
-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
-firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
-firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
-firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
-
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -108,5 +98,3 @@ composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMul
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }
-firebaseCrashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

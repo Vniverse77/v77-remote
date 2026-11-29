@@ -18,7 +18,7 @@ val packagingExec = objects.newInstance<PackagingServices>().execOperations
 // Single source of truth for the app version: the Android versionName AND the in-app "About" version both
 // derive from this (the latter via the generated constant below, so it can never drift — which is how it
 // got stuck at 0.1.0). Keep in lockstep with the iOS CFBundleShortVersionString in iosApp/iosApp/Info.plist.
-val appVersionName = "2.6.6"
+val appVersionName = "0.1.0"
 extra["appVersionName"] = appVersionName
 
 // Emit a commonMain constant from [appVersionName] so the displayed version always matches the build.
@@ -72,21 +72,15 @@ kotlin {
             implementation(libs.highlights) // syntax highlighting for chat code blocks (issue #51); Android consumes its jvm variant
         }
         androidMain.dependencies {
-            implementation(project(":observability-sentry"))
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.biometric) // App Lock (issue #109): BiometricPrompt + FragmentActivity
             implementation(libs.androidx.window) // fold-aware device class (issue #378): an unfolded foldable stays a phone
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.cryptography.provider.jdk) // E2E crypto provider (registers on this target)
-            implementation(project.dependencies.platform(libs.firebase.bom))
-            implementation(libs.firebase.analytics)
-            implementation(libs.firebase.crashlytics)
-            implementation(libs.firebase.messaging) // FCM push (task-complete notifications)
             implementation(libs.peekaboo) // image picker + resize (android variant)
         }
         desktopMain.dependencies {
-            implementation(project(":observability-sentry"))
             implementation(compose.desktop.currentOs)
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.swing)
@@ -141,12 +135,8 @@ compose.resources {
     packageOfResClass = "dev.ccpocket.app.resources"
 }
 
-// The jpackage identity: the .app directory, launcher and Windows install path. "CC Pocket" is the
-// compatibility default every existing install self-updates in place (docs/PAIRLET-COMPATIBILITY.md).
-// The macOS release ALSO builds a second image with -PdesktopPackageName=Pairlet for new installs
-// (same bundle id and data, published under pairlet-desktop-* asset names) — see docs/PAIRLET-ROLLOUT.md.
-val desktopPackageName = (findProperty("desktopPackageName") as String?)?.takeIf { it.isNotBlank() } ?: "CC Pocket"
-require(desktopPackageName == "CC Pocket" || desktopPackageName == "Pairlet") { "Unknown desktopPackageName: $desktopPackageName" }
+// The jpackage identity: the .app directory, launcher and Windows install path.
+val desktopPackageName = (findProperty("desktopPackageName") as String?)?.takeIf { it.isNotBlank() } ?: "V77 Remote"
 
 compose.desktop {
     application {
@@ -175,7 +165,7 @@ compose.desktop {
             // Compatibility identity: also controls the .app directory, executable and Windows install path.
             // Keep this stable; Pairlet's device name is separate metadata (see docs/PAIRLET-COMPATIBILITY.md).
             packageName = desktopPackageName
-            packageVersion = "2.6.6"
+            packageVersion = "0.1.0"
             windows {
                 // From the verified v1.9.8 MSI. Changing the displayed name must not create a second product.
                 upgradeUuid = "230d5f5e-4c7a-3de9-98ee-6e492cccb7d0"
@@ -185,17 +175,14 @@ compose.desktop {
             }
             linux {
                 // jpackage derives the deb/rpm package name from --name when --linux-package-name is
-                // absent, and "CC Pocket" is not a legal dpkg name (space + uppercase). Pin the historic
-                // CLI/service spelling instead — it is what `cc-pocket-daemon`, the systemd unit and
-                // ~/.cc-pocket already use, so nothing new appears in a Linux user's namespace.
-                // The app image directory / launcher stay "CC Pocket" (driven by the global packageName),
-                // which is what scripts/smoke-desktop-image.sh and the brand contract expect.
-                packageName = "cc-pocket"
-                // Debian Section / RPM Group. Pairlet is a developer tool, not a general utility.
+                // absent, and "V77 Remote" is not a legal dpkg name (space + uppercase). Pin the
+                // CLI/service spelling instead (`v77-remote-daemon`, ~/.v77-remote).
+                packageName = "v77-remote"
+                // Debian Section / RPM Group. V77 Remote is a developer tool, not a general utility.
                 appCategory = "devel"
                 // Debian control file requires a maintainer; jpackage writes a bare "Unknown" otherwise
-                // and lintian rejects that. Deliberately a GitHub noreply address, never a personal one.
-                debMaintainer = "heypandax <heypandax@users.noreply.github.com>"
+                // and lintian rejects that. Deliberately a generic project address, never a personal one.
+                debMaintainer = "V77 Remote <noreply@users.noreply.github.com>"
                 // rpmbuild refuses to build without a License tag; the repository is MIT.
                 rpmLicenseType = "MIT"
                 // Desktop entry: freedesktop main category, and shortcut=true is what makes jpackage emit
@@ -208,7 +195,7 @@ compose.desktop {
             }
             macOS {
                 bundleID = "dev.ccpocket.app"
-                dockName = "Pairlet"
+                dockName = "V77 Remote"
                 iconFile.set(project.file("desktop-icons/cc-pocket.icns"))
                 // Developer ID signing — pass -PccpocketSignId="Developer ID Application: … (TEAMID)".
                 // Off by default so unsigned dev builds still work. Notarization is done after packaging

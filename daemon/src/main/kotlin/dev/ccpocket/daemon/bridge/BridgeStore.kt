@@ -276,8 +276,8 @@ object ExecutionCredentialStore {
 }
 
 private fun credentialFile(name: String): File {
-    val dir = System.getenv("CC_POCKET_IDENTITY")?.let { File(it).parentFile }
-        ?: File(System.getProperty("user.home"), ".cc-pocket")
+    val dir = System.getenv("V77_REMOTE_IDENTITY")?.let { File(it).parentFile }
+        ?: File(System.getProperty("user.home"), ".v77-remote")
     return File(dir, name)
 }
 

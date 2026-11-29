@@ -22,9 +22,13 @@ import dev.ccpocket.app.resources.brand_renamed
 import dev.ccpocket.app.theme.Tok
 import org.jetbrains.compose.resources.stringResource
 
+private const val SHOW_RENAME_NOTICE = false
+
 /** In-flow, dismissible notice. It does not interrupt pairing, approvals or navigation. */
 @Composable
 fun BrandNotice(transition: BrandTransition) {
+    // V77 Remote is a fork, not a rename of an installed app: the upstream "CC Pocket is now Pairlet" banner never shows.
+    if (!SHOW_RENAME_NOTICE) return
     var visible by remember(transition) { mutableStateOf(transition.pending) }
     if (!visible) return
     Surface(color = Tok.surface, modifier = Modifier.fillMaxWidth()) {

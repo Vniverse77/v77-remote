@@ -85,7 +85,7 @@ object DirectConnect {
                     "Start-Sleep 2; Start-ScheduledTask -TaskName ${dev.ccpocket.daemon.service.ServiceInstaller.WINDOWS_TASK}" +
                     "    (in PowerShell)"
             os.contains("mac") -> "launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon"
-            else -> "systemctl --user restart cc-pocket-daemon"
+            else -> "systemctl --user restart v77-remote-daemon"
         }
     }
 
@@ -98,7 +98,7 @@ object DirectConnect {
         "  anything else (an unpaired device, a scanner, a bridge credential) is refused during the handshake",
         "  and never reaches a session. Paired devices' traffic stays end-to-end encrypted, as over the relay.",
         "  macOS may ask once whether to allow incoming connections; if they are blocked, devices keep using the relay.",
-        "  Turn it off:  pairlet config --direct-connect local   (this computer only)   or   --direct-connect off",
+        "  Turn it off:  v77-remote config --direct-connect local   (this computer only)   or   --direct-connect off",
     )
 
     /**

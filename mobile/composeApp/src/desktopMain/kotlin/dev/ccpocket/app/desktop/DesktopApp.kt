@@ -97,10 +97,7 @@ fun DesktopApp(
     // Settings ▸ About. Delayed so it can't compete with connect/first paint, and guarded on Idle so a
     // check the user already started isn't stomped. Seed/preview models no-op checkForUpdates(), so
     // screenshots and UI tests stay offline.
-    LaunchedEffect(Unit) {
-        delay(STARTUP_UPDATE_CHECK_DELAY_MS)
-        if (model.updateState is DkUpdateState.Idle) model.checkForUpdates()
-    }
+    // V77 Remote: no automatic update check (no upstream release channel exists). Updates are manual.
     // Whether the pointer sits in the left-edge band that peeks a hidden sidebar. Observed on the ROOT
     // container's pointer moves rather than a hit-test Box at the edge: the outermost pixels of an
     // undecorated window belong to AWT's resize border (events there never reach Compose — the first

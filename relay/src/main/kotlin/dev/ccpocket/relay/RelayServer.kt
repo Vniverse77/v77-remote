@@ -34,12 +34,6 @@ import dev.ccpocket.protocol.Role
 import dev.ccpocket.protocol.Route
 import dev.ccpocket.protocol.WIRE_MAX_FRAME_BYTES
 import dev.ccpocket.protocol.e2e.Wire
-import dev.ccpocket.relay.analytics.AnalyticsConfig
-import dev.ccpocket.relay.analytics.AnalyticsIngress
-import dev.ccpocket.relay.analytics.Ga4Forwarder
-import dev.ccpocket.relay.analytics.HttpGa4Forwarder
-import dev.ccpocket.relay.analytics.IngressReply
-import dev.ccpocket.observability.AnalyticsCatalog
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.receiveChannel
 import io.ktor.utils.io.readRemaining
@@ -104,8 +98,6 @@ class RelayServer(
     private val store: RelayStore,
     private val pushService: PushService = LoggingPushService(),
     private val clock: () -> Long = System::currentTimeMillis,
-    analyticsConfig: AnalyticsConfig = AnalyticsConfig.disabled(),
-    ga4Forwarder: Ga4Forwarder = HttpGa4Forwarder(),
     // pre-auth deadline per handshake frame; matches the daemon's and the phone's own 15 s handshake timeout
     private val handshakeTimeoutMs: Long = 15_000,
     // relay-wide ceiling on bytes owed to peers (see MAX_RELAY_OUTBOUND_BYTES); injectable for tests
@@ -117,9 +109,6 @@ class RelayServer(
     // internal: control-plane tests attach their socket first, exactly as handleDevice does
     internal val broker = Broker()
     private val limiter = RateLimiter(clock)
-    // Desktop analytics ingress (docs/observability/DESKTOP-GA4-INGRESS.md): shares the limiter instance
-    // (own key namespace) but nothing else — no broker, no store, no frames.
-    internal val analytics = AnalyticsIngress(analyticsConfig, limiter, ga4Forwarder, clock)
     // off-loop fan-out: a slow APNs/FCM round-trip must not block the daemon socket's control loop
     private val pushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pushSlots = Semaphore(MAX_PUSH_IN_FLIGHT)
@@ -150,7 +139,6 @@ class RelayServer(
                     delay(60_000)
                     daemonAuth.sweep(); limiter.sweep(); codeStore.sweep(); runCatching { store.sweepExpired(clock()) }
                     // one fixed-size counters line every 5 min; never bodies, tokens or addresses
-                    if (++tick % 5 == 0 && analytics.config.active) println("analytics ${analytics.stats.summaryLine()}")
                 }
             }
 
@@ -215,15 +203,6 @@ class RelayServer(
                         }
                         else -> call.respondText(PocketJson.encodeToString(payload), ContentType.Application.Json)
                     }
-                }
-                post("/v1/analytics/register") {
-                    val body = call.receiveBounded() ?: return@post call.reply(IngressReply.error(413, "too_large"))
-                    call.reply(analytics.register(call.clientIp(), body))
-                }
-                post("/v1/analytics/collect") {
-                    val body = call.receiveBounded() ?: return@post call.reply(IngressReply.error(413, "too_large"))
-                    val bearer = call.request.headers["Authorization"]?.trim()?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")?.trim()
-                    call.reply(analytics.collect(call.clientIp(), bearer, body))
                 }
                 webSocket("/v1/daemon") { handleDaemon() }
                 webSocket("/v1/device") { handleDevice() }
@@ -652,20 +631,6 @@ class RelayServer(
 
     private suspend fun ApplicationCall.respondError(status: HttpStatusCode, code: String) =
         respondText("""{"error":"$code"}""", ContentType.Application.Json, status)
-
-    /** Analytics bodies are capped BEFORE they are read (Caddy caps them too); null = too large. */
-    private suspend fun ApplicationCall.receiveBounded(): String? {
-        if ((request.contentLength() ?: 0) > AnalyticsCatalog.MAX_BODY_BYTES) return null
-        // Chunked bodies carry no Content-Length, so read at most cap+1 bytes from the channel instead of
-        // buffering whatever arrives: one byte over the cap is enough to reject without holding the rest.
-        val bytes = runCatching { receiveChannel().readRemaining(AnalyticsCatalog.MAX_BODY_BYTES + 1L).readByteArray() }
-            .getOrNull() ?: return ""
-        return if (bytes.size > AnalyticsCatalog.MAX_BODY_BYTES) null else String(bytes)
-    }
-
-    private suspend fun ApplicationCall.reply(r: IngressReply) =
-        if (r.status == 204) respond(HttpStatusCode.NoContent)
-        else respondText(r.body, ContentType.Application.Json, HttpStatusCode.fromValue(r.status))
 
     private suspend fun DefaultWebSocketServerSession.sendControl(frame: PocketFrame) =
         outgoing.send(Frame.Text(controlText(frame)))

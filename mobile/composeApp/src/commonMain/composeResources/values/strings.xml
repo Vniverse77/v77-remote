@@ -2,9 +2,9 @@
 <resources>
     <!-- ── connect / pairing ─────────────────────────────────────── -->
     <string name="connect">Connect</string>
-    <string name="paste_pair_link">paste ccpocket://pair link</string>
+    <string name="paste_pair_link">paste v77remote://pair link</string>
     <string name="pairing_title">Connect your computer</string>
-    <string name="pairing_subtitle">Pair this phone with the Pairlet daemon on your computer.</string>
+    <string name="pairing_subtitle">Pair this phone with the V77 Remote daemon on your computer.</string>
     <string name="scanning">scanning…</string>
     <string name="run_code_prefix">Run</string>
     <string name="run_code_suffix">to get a code.</string>
@@ -33,7 +33,7 @@
     <string name="conn_retry">Try again</string>
     <string name="conn_repair">Pair again</string>
     <string name="conn_computer_offline_title">Your computer is offline</string>
-    <string name="conn_computer_offline_body">Pairlet can\'t see your computer. Make sure it\'s awake and the Pairlet app is running.</string>
+    <string name="conn_computer_offline_body">V77 Remote can\'t see your computer. Make sure it\'s awake and the V77 Remote app is running.</string>
     <string name="conn_computer_offline_hint">We\'ll reconnect automatically as soon as it\'s back.</string>
     <string name="conn_computer_offline_banner">Computer offline — waiting for it to come back…</string>
     <string name="conn_connecting_banner">Connecting to your computer…</string>
@@ -258,7 +258,7 @@
     <string name="transcribing">Transcribing…</string>
     <string name="done">Done</string>
     <string name="mic_title">Microphone access needed</string>
-    <string name="mic_body">Pairlet uses the mic to dictate prompts. Audio is transcribed for this message only — nothing is recorded or stored.</string>
+    <string name="mic_body">V77 Remote uses the mic to dictate prompts. Audio is transcribed for this message only — nothing is recorded or stored.</string>
     <string name="open_settings">Open Settings</string>
     <string name="not_now">Not now</string>
     <string name="voice_section">VOICE INPUT</string>
@@ -279,7 +279,7 @@
     <string name="voice_setup_converter_missing">This computer needs an audio converter for voice input.</string>
     <string name="voice_setup_ask_agent">Ask Agent to set up</string>
     <string name="voice_setup_complete_hint">Check and set up the software, model, and audio converter together.</string>
-    <string name="voice_setup_request">Set up the complete Pairlet local voice input environment on this computer in one task. The diagnostic below reports only the first missing prerequisite. Check all three prerequisites and fix every missing one before finishing; do not stop after fixing only the reported item or ask me to tap setup again.\n\n1. Speech recognition software: check that whisper-cli is available. On macOS, install whisper-cpp with Homebrew if missing (brew install whisper-cpp); use the appropriate installation method on other operating systems.\n2. Speech model: check ~/.cache/cc-pocket/models and ~/.cache/whisper for a usable ggml model. Reuse an existing model or local backup first. If none is available, install ggml-large-v3-turbo-q5_0.bin into ~/.cache/cc-pocket/models/ from https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin. Download to a temporary file, verify completeness and the checksum provided by the source, then enable it. Do not download again when a usable model already exists.\n3. Audio converter: check for afconvert or ffmpeg. Prefer the built-in afconvert on macOS; install ffmpeg only if no usable converter is present.\n\nOnce all three are ready, run a local test covering audio conversion and speech transcription, confirm Pairlet can locate the software and model, and tell me how to retry voice input.\n\nFirst Pairlet diagnostic:\n%1$s</string>
+    <string name="voice_setup_request">Set up the complete V77 Remote local voice input environment on this computer in one task. The diagnostic below reports only the first missing prerequisite. Check all three prerequisites and fix every missing one before finishing; do not stop after fixing only the reported item or ask me to tap setup again.\n\n1. Speech recognition software: check that whisper-cli is available. On macOS, install whisper-cpp with Homebrew if missing (brew install whisper-cpp); use the appropriate installation method on other operating systems.\n2. Speech model: check ~/.cache/cc-pocket/models and ~/.cache/whisper for a usable ggml model. Reuse an existing model or local backup first. If none is available, install ggml-large-v3-turbo-q5_0.bin into ~/.cache/cc-pocket/models/ from https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin. Download to a temporary file, verify completeness and the checksum provided by the source, then enable it. Do not download again when a usable model already exists.\n3. Audio converter: check for afconvert or ffmpeg. Prefer the built-in afconvert on macOS; install ffmpeg only if no usable converter is present.\n\nOnce all three are ready, run a local test covering audio conversion and speech transcription, confirm V77 Remote can locate the software and model, and tell me how to retry voice input.\n\nFirst V77 Remote diagnostic:\n%1$s</string>
     <!-- voice input v2: the send bar and its waiting states -->
     <string name="voice_finish_edit">Finish and edit</string>
     <string name="voice_finish_send">Finish and send</string>
@@ -346,7 +346,7 @@
     <string name="about_connection">Connection</string>
     <string name="about_device_fingerprint">This device\'s fingerprint</string>
     <string name="about_computer_fingerprint">Computer fingerprint</string>
-    <string name="about_fingerprint_hint">Compare with `pairlet devices` on the computer — all five groups must match. Tap a fingerprint to copy it.</string>
+    <string name="about_fingerprint_hint">Compare with `v77-remote devices` on the computer — all five groups must match. Tap a fingerprint to copy it.</string>
     <string name="about_fingerprint_copy">Copy fingerprint</string>
     <string name="settings_open">Settings</string>
     <string name="settings_help_section">HELP &amp; SUPPORT</string>
@@ -401,10 +401,10 @@
     <string name="help_read_guide">Read full guide</string>
     <string name="help_source">Source: public user manual · verified %1$s</string>
     <string name="help_all_guides">Browse all verified guides</string>
-    <string name="help_content_note">Content source: the public Pairlet user manual, verified %1$s. These are static instructions; the app does not track your learning progress.</string>
+    <string name="help_content_note">Content source: the public V77 Remote user manual, verified %1$s. These are static instructions; the app does not track your learning progress.</string>
     <string name="settings_help_copy_ai">Copy link for AI</string>
     <string name="settings_help_copied">Manual link copied</string>
-    <string name="settings_help_ai_prompt">Open this public manual and use it to answer my Pairlet question.</string>
+    <string name="settings_help_ai_prompt">Open this public manual and use it to answer my V77 Remote question.</string>
 
     <!-- ── notifications ─────────────────────────────────────────── -->
     <string name="notifications_section">NOTIFICATIONS</string>
@@ -461,7 +461,7 @@
     <!-- ── Accent color (issue #204) ──────────────────────────────── -->
     <string name="settings_accent">Accent color</string>
     <string name="settings_accent_sub">Global accent used for buttons, selections and highlights.</string>
-    <string name="accent_pocket">Pairlet</string>
+    <string name="accent_pocket">V77 Remote</string>
     <string name="accent_codex">Codex</string>
     <!-- ── Chat stream alignment (issue #213) ─────────────────────── -->
     <string name="settings_chat_align">Message layout</string>
@@ -471,13 +471,13 @@
     <!-- ── App Lock / security (issue #109) ───────────────────────── -->
     <string name="security_section">SECURITY</string>
     <string name="app_lock_require">Require %1$s</string>
-    <string name="app_lock_require_sub">Unlock with %1$s when you open Pairlet.</string>
+    <string name="app_lock_require_sub">Unlock with %1$s when you open V77 Remote.</string>
     <string name="app_lock_autolock">Auto-lock</string>
     <string name="app_lock_immediately">Immediately</string>
     <string name="app_lock_after_1min">After 1 minute</string>
-    <string name="app_lock_autolock_hint">How soon Pairlet re-locks after you leave it.</string>
+    <string name="app_lock_autolock_hint">How soon V77 Remote re-locks after you leave it.</string>
     <string name="app_lock_verifying">Verifying with %1$s to turn on…</string>
-    <string name="app_lock_reason">Unlock Pairlet</string>
+    <string name="app_lock_reason">Unlock V77 Remote</string>
     <string name="app_lock_enable_reason">Confirm it\'s you to turn on App Lock</string>
     <string name="biometry_face">Face ID</string>
     <string name="biometry_touch">Touch ID</string>
@@ -507,12 +507,12 @@
     <string name="dir_picker_remote_title">Choose a folder on the remote computer</string>
     <string name="dir_picker_choose_here">Use this folder</string>
     <string name="dir_picker_remote_only">Remote computer — type the path here</string>
-    <string name="ob_open">Need to install Pairlet on your computer?</string>
+    <string name="ob_open">Need to install V77 Remote on your computer?</string>
     <string name="ob_title">Connect your computer</string>
     <string name="ob_sub">Your phone drives the AI coding agent that runs on your computer.</string>
     <!-- ── first run · connect your computer (issue #278 batch 2) ──── -->
-    <string name="fr_step_install">Install Pairlet on the computer</string>
-    <string name="fr_step_pair_body">Run pairlet pair on the computer — it shows a six-digit code and a QR.</string>
+    <string name="fr_step_install">Install V77 Remote on the computer</string>
+    <string name="fr_step_pair_body">Run v77-remote pair on the computer — it shows a six-digit code and a QR.</string>
     <string name="fr_prereq">Needs the Claude Code CLI on that computer</string>
     <string name="fr_prereq_what">What\'s that?</string>
     <string name="fr_prereq_win_body">On Windows the CLI is installed separately, in Windows itself or in WSL. Pairing cannot start without it.</string>
@@ -904,7 +904,7 @@
     <string name="schedule_tasks_title">Scheduled tasks</string>
     <string name="schedule_empty">Nothing scheduled</string>
     <string name="schedule_empty_hint">Long-press send in any chat to queue a prompt for later.</string>
-    <string name="schedule_stale_title">Update Pairlet on your computer</string>
+    <string name="schedule_stale_title">Update V77 Remote on your computer</string>
     <string name="schedule_stale_body">The daemon is too old to run schedules. Existing tasks are paused.</string>
     <string name="schedule_next_run">in %1$s</string>
     <string name="schedule_next_at">next %1$s</string>
@@ -994,7 +994,7 @@
     <string name="term_app_system">System terminal</string>
     <string name="settings_menu_bar">Menu bar</string>
     <string name="settings_menu_bar_sub">A persistent status glyph — approvals and running sessions at a glance, without raising this window.</string>
-    <string name="settings_menu_bar_toggle">Show Pairlet in the menu bar</string>
+    <string name="settings_menu_bar_toggle">Show V77 Remote in the menu bar</string>
     <string name="settings_menu_bar_win">Tray icon &amp; popover</string>
     <string name="settings_menu_bar_sub_win">A status icon in the notification area with a floating panel — approvals and running sessions at a glance. Turn it off to remove the popover entirely.</string>
     <string name="settings_menu_bar_toggle_win">Show the tray icon and floating panel</string>
@@ -1081,7 +1081,7 @@
     <!-- settings: computers / schedules / shortcuts / about -->
     <string name="settings_paired_computers">Paired computers</string>
     <string name="settings_no_computers">No paired computers yet.</string>
-    <string name="settings_schedules_stale">Update the computer\'s Pairlet to use scheduled tasks.</string>
+    <string name="settings_schedules_stale">Update the computer\'s V77 Remote to use scheduled tasks.</string>
     <string name="settings_schedules_empty">No scheduled tasks. Schedule one from the phone composer (long-press send).</string>
     <string name="schedule_repeats">repeats</string>
     <string name="settings_shortcuts_title">Keyboard shortcuts</string>
@@ -1155,7 +1155,7 @@
     <string name="st_unknown">Unknown</string>
     <string name="st_waiting_external">Needs input elsewhere</string>
     <string name="import_observe_toggle">Link as a read-only Dot sub-session</string>
-    <string name="import_observe_hint">Pairlet only watches it: nothing is sent and it is never taken over. The link is your own note; Dot does not verify it.</string>
+    <string name="import_observe_hint">V77 Remote only watches it: nothing is sent and it is never taken over. The link is your own note; Dot does not verify it.</string>
     <string name="import_observe_on">On</string>
     <string name="import_observe_off">Off</string>
     <string name="session_observation_label">Observation</string>
@@ -1231,9 +1231,9 @@
     <string name="tray_all_clear">Nothing needs you</string>
     <string name="tray_no_running">No running sessions</string>
     <string name="tray_more_sessions">+%1$d more sessions</string>
-    <string name="tray_open_app">Open Pairlet</string>
-    <string name="tray_exit_app">Exit Pairlet</string>
-    <string name="tray_more_waiting">+%1$d more waiting — open Pairlet</string>
+    <string name="tray_open_app">Open V77 Remote</string>
+    <string name="tray_exit_app">Exit V77 Remote</string>
+    <string name="tray_more_waiting">+%1$d more waiting — open V77 Remote</string>
     <string name="tray_answer_in_session">Answer in session ↗</string>
     <string name="tray_computers_one">%1$d computer</string>
     <string name="tray_computers_many">%1$d computers</string>
@@ -1255,7 +1255,7 @@
     <string name="skills_title">Skills &amp; plugins</string>
     <string name="skills_count">%1$d skills · %2$d plugins</string>
     <string name="skills_stale_title">Can\'t browse skills</string>
-    <string name="skills_stale_body">The Pairlet daemon on this computer is too old. Update it to read installed skills and plugins.</string>
+    <string name="skills_stale_body">The V77 Remote daemon on this computer is too old. Update it to read installed skills and plugins.</string>
     <string name="skills_empty_title">Nothing installed</string>
     <string name="skills_empty_body">No skills or plugins found on this computer. Add a SKILL.md under .claude/skills or install a plugin from a marketplace.</string>
     <string name="skills_section">Skills</string>
@@ -1407,16 +1407,16 @@
     <string name="pair_err_net_title">Can\'t reach the pairing service</string>
     <string name="pair_err_net_body">Check the phone\'s network — a VPN or proxy can block it — then retry.</string>
     <string name="pair_err_link_title">That link isn\'t a pairing link</string>
-    <string name="pair_err_link_body">Scan the QR that pairlet pair prints, or paste the full ccpocket:// link.</string>
+    <string name="pair_err_link_body">Scan the QR that v77-remote pair prints, or paste the full v77remote:// link.</string>
     <string name="pair_err_other_title">Pairing didn\'t finish</string>
     <string name="pair_err_other_body">The attempt was refused, and not for a reason this app recognises. What it reported is below.</string>
-    <string name="pair_install_first">Don\'t have Pairlet on the computer yet? Install it first</string>
+    <string name="pair_install_first">Don\'t have V77 Remote on the computer yet? Install it first</string>
     <string name="pair_help_sub">Support chat, no sign-in</string>
 
     <!-- ── the explicit scan route (the only camera surface) ────────────────── -->
     <string name="scan_title">Scan QR code</string>
     <string name="scan_unavailable_title">Camera unavailable</string>
-    <string name="scan_unavailable_body">Pairlet can\'t use the camera on this device. Pairing does not need it.</string>
+    <string name="scan_unavailable_body">V77 Remote can\'t use the camera on this device. Pairing does not need it.</string>
     <string name="scan_open_settings">Open Settings</string>
     <string name="scan_without_camera">Pair without the camera</string>
     <string name="scan_without_camera_body">Scanning is one way in, not the way in. Both alternatives complete pairing on their own.</string>
@@ -1486,9 +1486,9 @@
 
     <!-- ── the six connection phases: six sentences, six action sets ─────────── -->
     <string name="conn_relay_title">Relay unreachable</string>
-    <string name="conn_relay_body">Pairlet could not reach the relay. This says nothing about the computer itself.</string>
+    <string name="conn_relay_body">V77 Remote could not reach the relay. This says nothing about the computer itself.</string>
     <string name="conn_offline_title">Computer offline</string>
-    <string name="conn_offline_body">The relay answered, but the daemon is not running. Start Pairlet on that computer, or wake it and try again.</string>
+    <string name="conn_offline_body">The relay answered, but the daemon is not running. Start V77 Remote on that computer, or wake it and try again.</string>
     <string name="conn_invalid_title">Pairing invalid</string>
     <string name="conn_invalid_body">This computer rejected the stored credential. Retrying will not fix it.</string>
 
@@ -1554,7 +1554,7 @@
     <string name="cfg_codex_note">approval × sandbox pairs come from CODEX_PRESETS</string>
     <string name="cfg_kimi_note">Kimi has no accept-edits equivalent.</string>
     <string name="cfg_opencode_title">Runs fully automatically</string>
-    <string name="cfg_opencode_body">OpenCode does not support approvals. It will read, write and run commands in this directory without pausing, and Pairlet cannot interrupt it for permission.</string>
+    <string name="cfg_opencode_body">OpenCode does not support approvals. It will read, write and run commands in this directory without pausing, and V77 Remote cannot interrupt it for permission.</string>
     <string name="cfg_opencode_body2">There is no mode to choose here. Choose a different agent if you want to be asked.</string>
     <string name="cfg_opencode_note">Approval requests, the queue and the secure approval sheet play no part in an OpenCode session.</string>
 
@@ -1734,13 +1734,13 @@
 
     <!-- One-time data disclosure gate (App Review 5.1.2(i)) -->
     <string name="privacy_gate_title">Before you start</string>
-    <string name="privacy_gate_intro">Pairlet remote-controls coding agents that run on your own computer. Here is exactly where your data goes.</string>
+    <string name="privacy_gate_intro">V77 Remote remote-controls coding agents that run on your own computer. Here is exactly where your data goes.</string>
     <string name="privacy_gate_what_title">What is sent</string>
     <string name="privacy_gate_what_body">Prompts you type, images you attach, and voice you dictate.</string>
     <string name="privacy_gate_where_title">Where it goes</string>
     <string name="privacy_gate_where_body">End-to-end encrypted to your own paired computer — nowhere else. The relay only forwards ciphertext and cannot read it.</string>
     <string name="privacy_gate_who_title">Who processes it</string>
-    <string name="privacy_gate_who_body">The coding agent CLI you installed and signed in on your computer (for example Claude Code). It talks to its model provider under your own account and terms. Pairlet includes no third-party AI service and holds no AI credentials.</string>
+    <string name="privacy_gate_who_body">The coding agent CLI you installed and signed in on your computer (for example Claude Code). It talks to its model provider under your own account and terms. V77 Remote includes no third-party AI service and holds no AI credentials.</string>
     <string name="privacy_gate_voice_title">Voice dictation</string>
     <string name="privacy_gate_voice_body">Transcribed by Apple\'s speech service by default, or optionally on your own computer — never by any cloud AI service of ours.</string>
     <string name="privacy_gate_demo">Demo mode runs entirely on this device with sample data.</string>
@@ -1762,9 +1762,9 @@
     <string name="menu_computer">Computer</string>
     <string name="menu_window">Window</string>
     <string name="menu_help">Help</string>
-    <string name="menu_about">About Pairlet</string>
+    <string name="menu_about">About V77 Remote</string>
     <string name="menu_settings">Settings…</string>
-    <string name="menu_quit">Quit Pairlet</string>
+    <string name="menu_quit">Quit V77 Remote</string>
     <string name="menu_new_session">New Session…</string>
     <string name="menu_open_folder">Open Folder…</string>
     <string name="menu_all_projects">All Projects…</string>
@@ -1801,17 +1801,17 @@
     <string name="menu_minimize">Minimize</string>
     <string name="menu_zoom">Zoom</string>
     <string name="menu_show_main_window">Show Main Window</string>
-    <string name="menu_help_manual">Pairlet Help</string>
+    <string name="menu_help_manual">V77 Remote Help</string>
     <string name="menu_help_shortcuts">Keyboard Shortcuts</string>
     <string name="menu_check_updates">Check for Updates…</string>
     <string name="menu_report_issue">Report an Issue…</string>
-    <string name="brand_former_name">Pairlet, formerly CC Pocket</string>
-    <string name="brand_renamed">CC Pocket is now Pairlet.</string>
+    <string name="brand_former_name">Fork of Pairlet (MIT)</string>
+    <string name="brand_renamed">V77 Remote is a fork of Pairlet (MIT).</string>
     <string name="brand_dismiss">Got it</string>
     <string name="legacy_app_found">The older CC Pocket app is still on this Mac (%1$s). Both use the same data — you can move the old one to the Trash.</string>
     <string name="diagnostic_sharing_title">Share usage and diagnostics</string>
     <string name="diagnostic_sharing_save_failed">This choice could not be saved for the next launch. Please try again.</string>
-    <string name="diagnostic_sharing_description">Firebase receives usage events and crash reports; Sentry receives diagnostic errors and logs to help improve reliability and features. Conversation content, prompts and file content are excluded from diagnostics. Turning this off stops new collection and clears pending reports where supported; reports already received are retained. This setting applies to this app; computer diagnostics are controlled separately.</string>
+    <string name="diagnostic_sharing_description">V77 Remote sends no usage, crash or diagnostic data anywhere.</string>
     <string name="diagnostic_copy_id">Copy latest diagnostic ID</string>
     <string name="pin_issue_retained_locally">Some earlier pin changes were kept on this device only. Pin or unpin those projects again to apply them on every device.</string>
     <string name="pin_issue_refused">This computer didn't accept the latest pin changes. They're still saved on this device.</string>
@@ -1895,7 +1895,7 @@
     <string name="managed_sessions_partial_truncated">Too many results. Only part of the history is shown; refine the search.</string>
     <string name="managed_sessions_partial_permission">Some history isn\'t readable on this computer, so this list may be incomplete.</string>
     <string name="managed_sessions_partial_unknown">This list may be incomplete.</string>
-    <string name="managed_sessions_error_unsupported">This computer\'s Pairlet doesn\'t support importing yet. Update it on that computer.</string>
+    <string name="managed_sessions_error_unsupported">This computer\'s V77 Remote doesn\'t support importing yet. Update it on that computer.</string>
     <string name="managed_sessions_error_denied">Only the owner of this computer can import sessions.</string>
     <string name="managed_sessions_error_invalid_workdir">This project folder isn\'t available on this computer.</string>
     <string name="managed_sessions_error_not_found">The session no longer exists in local history.</string>
@@ -1908,7 +1908,7 @@
     <string name="managed_sessions_error_cursor_expired">The results changed. Reloading from the top.</string>
     <string name="managed_sessions_unavailable">Original record unavailable</string>
     <string name="managed_sessions_enable_title">Keep this list stable</string>
-    <string name="managed_sessions_enable_body">Your current sessions stay. Once this is on for an agent, sessions started outside Pairlet no longer join this list or reorder it; import them here when you need them. Older Pairlet apps keep showing the full native history.</string>
+    <string name="managed_sessions_enable_body">Your current sessions stay. Once this is on for an agent, sessions started outside V77 Remote no longer join this list or reorder it; import them here when you need them. Older V77 Remote apps keep showing the full native history.</string>
     <string name="managed_sessions_enable_for">Turn on for %1$s</string>
     <string name="managed_sessions_enabling">Turning on…</string>
     <string name="managed_sessions_list_loading">Loading this project\'s session list…</string>
@@ -1950,7 +1950,7 @@
     <string name="memo_list_unreadable_title">Memos could not be read</string>
     <string name="memo_list_unreadable_body">The memo files on this phone could not be read. Nothing was changed, and they are not treated as an empty list.</string>
     <string name="memo_list_empty_title">No voice memos yet</string>
-    <string name="memo_list_empty_body">Record a few thoughts. Pairlet transcribes them on %1$s and organizes them into to-dos you review before dispatching to a session.</string>
+    <string name="memo_list_empty_body">Record a few thoughts. V77 Remote transcribes them on %1$s and organizes them into to-dos you review before dispatching to a session.</string>
     <string name="memo_untitled">Untitled memo</string>
     <string name="memo_row_open_cd">%1$s, %2$s, open</string>
     <string name="memo_delete">Delete</string>
@@ -1998,7 +1998,7 @@
     <string name="memo_rec_saving">Saving the recording…</string>
     <string name="memo_rec_saving_body">Nothing is uploaded until the recording is saved on this phone.</string>
     <string name="memo_rec_denied_title">No microphone access</string>
-    <string name="memo_rec_denied_body">Pairlet needs the microphone to record a memo. Allow it in system settings, then come back and try again. Nothing was recorded, and nothing records in the background.</string>
+    <string name="memo_rec_denied_body">V77 Remote needs the microphone to record a memo. Allow it in system settings, then come back and try again. Nothing was recorded, and nothing records in the background.</string>
     <string name="memo_rec_open_settings">Open system settings</string>
     <string name="memo_rec_retry">Try again</string>
     <string name="memo_back_to_list">Back to voice memos</string>
@@ -2176,7 +2176,7 @@
     <string name="memo_notice_stop_save">Dispatch stopped because the send record could not be saved. Go back to the memo to check.</string>
     <string name="memo_return">Back to memo</string>
     <string name="memo_exp_toggle">Voice memo to tasks</string>
-    <string name="memo_exp_toggle_sub">Speak a few things, have them transcribed on your computer and organized into to-dos, then review and dispatch them to sessions. When on, “Voice memos” appears in the phone\'s session list menu; Pairlet on the computer does not show it.</string>
+    <string name="memo_exp_toggle_sub">Speak a few things, have them transcribed on your computer and organized into to-dos, then review and dispatch them to sessions. When on, “Voice memos” appears in the phone\'s session list menu; V77 Remote on the computer does not show it.</string>
     <string name="memo_exp_off_note">Off by default. Turning it on never records, uploads or dispatches anything by itself.</string>
     <string name="memo_exp_readiness">Readiness</string>
     <string name="memo_exp_row_computer">Paired computer</string>
@@ -2201,10 +2201,10 @@
     <string name="memo_rd_not_owner_next">Use voice memos on the phone paired with this computer.</string>
     <string name="memo_rd_offline_title">%1$s is offline</string>
     <string name="memo_rd_offline_body">New recordings are unavailable for now; saved memos can still be viewed.</string>
-    <string name="memo_rd_offline_next">Keep the computer awake and online with Pairlet running; this updates on its own when it is back.</string>
+    <string name="memo_rd_offline_next">Keep the computer awake and online with V77 Remote running; this updates on its own when it is back.</string>
     <string name="memo_rd_outdated_title">The computer side is out of date</string>
-    <string name="memo_rd_outdated_body">Pairlet on %1$s does not support voice memos yet.</string>
-    <string name="memo_rd_outdated_next">Update Pairlet on the computer yourself; the phone never updates it.</string>
+    <string name="memo_rd_outdated_body">V77 Remote on %1$s does not support voice memos yet.</string>
+    <string name="memo_rd_outdated_next">Update V77 Remote on the computer yourself; the phone never updates it.</string>
     <string name="memo_rd_whisper_title">Local transcription is not set up</string>
     <string name="memo_rd_whisper_body">Whisper is not installed on %1$s, so recordings cannot be transcribed locally.</string>
     <string name="memo_rd_whisper_next">Install and set up the Whisper transcriber on the computer; the phone never downloads it.</string>

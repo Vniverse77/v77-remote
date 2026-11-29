@@ -29,8 +29,8 @@ internal abstract class LocalCmd(name: String, private val helpLine: String) : C
 internal fun daemonStartHintText(): String {
     val os = System.getProperty("os.name").lowercase()
     return when {
-        os.contains("win") -> "start it:  schtasks /Run /TN ${dev.ccpocket.daemon.service.ServiceInstaller.WINDOWS_TASK}    (or: pairlet run)"
-        os.contains("mac") -> "start it:  launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon    (or: pairlet run)"
-        else -> "start it:  systemctl --user start cc-pocket-daemon    (or: pairlet run)"
+        os.contains("win") -> "start it:  schtasks /Run /TN ${dev.ccpocket.daemon.service.ServiceInstaller.WINDOWS_TASK}    (or: v77-remote run)"
+        os.contains("mac") -> "start it:  launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon    (or: v77-remote run)"
+        else -> "start it:  systemctl --user start v77-remote-daemon    (or: v77-remote run)"
     }
 }

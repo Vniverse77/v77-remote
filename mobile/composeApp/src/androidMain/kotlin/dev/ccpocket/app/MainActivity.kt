@@ -14,10 +14,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.fragment.app.FragmentActivity
 import dev.ccpocket.app.lock.initAppLock
-import dev.ccpocket.app.push.CcPocketMessagingService
+import dev.ccpocket.app.push.NotificationChannels
 import dev.ccpocket.app.secure.initSecureStore
 import dev.ccpocket.app.share.initFileExport
-import dev.ccpocket.app.telemetry.initTelemetry
 import dev.ccpocket.app.ui.App
 import dev.ccpocket.app.voice.initVoice
 
@@ -39,7 +38,6 @@ class MainActivity : FragmentActivity() {
         )
         initSecureStore(this)
         initAppLock(this) // App Lock (issue #109): the biometric prompt needs this FragmentActivity as host
-        initTelemetry(this)
         initVoice(this)
         initUrlOpener(this)
         initFileExport(this)
@@ -68,7 +66,7 @@ class MainActivity : FragmentActivity() {
      *    collaborator and share invites alike) silently did nothing.
      */
     private fun routeFromIntent(intent: Intent?) {
-        intent?.data?.takeIf { it.scheme.equals("ccpocket", ignoreCase = true) || it.scheme.equals("pairlet", ignoreCase = true) }?.let {
+        intent?.data?.takeIf { it.scheme.equals(dev.ccpocket.app.pairing.V77_SCHEME_NAME, ignoreCase = true) }?.let {
             DeepLink.handle(it.toString())
             return
         }
@@ -81,7 +79,7 @@ class MainActivity : FragmentActivity() {
     /** Create the push channel up front and request POST_NOTIFICATIONS (Android 13+). The token is only
      *  sent to the relay once notifications are on AND a relay link attaches (see PocketRepository). */
     private fun setupNotifications() {
-        getSystemService(NotificationManager::class.java)?.let(CcPocketMessagingService::ensureChannel)
+        getSystemService(NotificationManager::class.java)?.let(NotificationChannels::ensureChannel)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

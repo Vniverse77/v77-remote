@@ -129,7 +129,7 @@ fun main(args: Array<String>) {
     // 窗口内容中" the design forbids. No-op on every other platform.
     if (System.getProperty("os.name").lowercase().contains("mac")) {
         System.setProperty("apple.laf.useScreenMenuBar", "true")
-        System.setProperty("apple.awt.application.name", "Pairlet")
+        System.setProperty("apple.awt.application.name", "V77 Remote")
     }
     application { PocketApplication() }
 }
@@ -157,10 +157,10 @@ private fun ApplicationScope.PocketApplication() {
                 runCatching {
                     javax.swing.JOptionPane.showMessageDialog(
                         window,
-                        "Pairlet hit an unexpected error and has to close.\n\n" +
+                        "V77 Remote hit an unexpected error and has to close.\n\n" +
                             DesktopCrashGuard.oneLineSummary(DesktopCrashGuard.ERR_WINDOW, t) + "\n\n" +
                             "Details were written to:\n" + DesktopCrashGuard.logFile.path,
-                        "Pairlet",
+                        "V77 Remote",
                         javax.swing.JOptionPane.ERROR_MESSAGE,
                     )
                 }
@@ -325,7 +325,7 @@ private fun ApplicationScope.PocketShell() {
 
     Window(
         onCloseRequest = closeMainWindow,
-        title = "Pairlet",
+        title = "V77 Remote",
         // taskbar/window icon on Windows & Linux and the dev-run (gradle :run) Dock icon on macOS;
         // the packaged macOS Dock icon comes from the bundle's .icns (build.gradle.kts iconFile)
         icon = androidx.compose.ui.res.painterResource("app-icon.png"),

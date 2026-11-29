@@ -44,8 +44,8 @@ class Identity private constructor(
         private val DOMAIN = "ccpocket/daemon-auth/v1".toByteArray()
 
         fun defaultPath(): File =
-            System.getenv("CC_POCKET_IDENTITY")?.let(::File)
-                ?: File(System.getProperty("user.home"), ".cc-pocket/identity.json")
+            System.getenv("V77_REMOTE_IDENTITY")?.let(::File)
+                ?: File(System.getProperty("user.home"), ".v77-remote/identity.json")
 
         /** Load the identity from [path], or generate + persist a fresh one (also on a format change). */
         fun loadOrCreate(path: File = defaultPath()): Identity {

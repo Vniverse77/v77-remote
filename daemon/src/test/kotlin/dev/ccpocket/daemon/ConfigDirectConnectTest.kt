@@ -23,20 +23,20 @@ class ConfigDirectConnectTest {
         // the security note: which port, who can reach it, who gets through, how to close it, the macOS prompt
         assertTrue("TCP port 8765" in out && "every network" in out, out)
         assertTrue("paired to this computer" in out && "refused during the handshake" in out, out)
-        assertTrue("pairlet config --direct-connect local" in out && "--direct-connect off" in out, out)
+        assertTrue("v77-remote config --direct-connect local" in out && "--direct-connect off" in out, out)
         assertTrue("macOS may ask" in out, out)
         // restart, the service way — never a foreground `pairlet run`
         assertTrue("restart the daemon for this to take effect" in out, out)
         assertTrue("launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon" in out, out)
-        assertFalse("pairlet run" in out, out)
+        assertFalse("v77-remote run" in out, out)
     }
 
     @Test
     fun `restart command follows the platform`(@TempDir dir: File) {
         val linux = ConfigCmd(File(dir, "a.json"), osName = "Linux").test(listOf("--direct-connect", "lan")).output
-        assertTrue("systemctl --user restart cc-pocket-daemon" in linux, linux)
+        assertTrue("systemctl --user restart v77-remote-daemon" in linux, linux)
         val win = ConfigCmd(File(dir, "b.json"), osName = "Windows 11").test(listOf("--direct-connect", "lan")).output
-        assertTrue("Start-ScheduledTask -TaskName cc-pocket-daemon" in win, win)
+        assertTrue("Start-ScheduledTask -TaskName v77-remote-daemon" in win, win)
     }
 
     @Test

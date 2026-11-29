@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="Pairlet"
+        android:label="V77 Remote"
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
         android:usesCleartextTraffic="true"
@@ -40,8 +40,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="ccpocket" />
-                <data android:scheme="pairlet" />
+                <data android:scheme="v77remote" />
             </intent-filter>
         </activity>
 
@@ -55,18 +54,5 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- FCM: receives token refreshes + foreground notification messages -->
-        <service
-            android:name=".push.CcPocketMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
-        <!-- channel the system uses to display backgrounded notification messages -->
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="task_complete" />
     </application>
 </manifest>

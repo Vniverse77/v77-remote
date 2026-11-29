@@ -145,18 +145,7 @@ class OnboardingCtaTelemetryTest {
         assertEquals("true", System.getProperty("ccpocket.test"), "the test runner's browser gate must be armed")
     }
 
-    /**
-     * The install method is the one CTA with a qualifier: a copy that came from the piped script and one
-     * that came from a package manager are the same tap on the same control, and only [TelKey.Value]
-     * distinguishes them. macOS is the default platform, so its package route is `brew`.
-     */
-    @Test
-    fun theInstallMethodSwitchCarriesWhichRouteWasChosen() = guide {
-        tapText(str(Res.string.fr_install_pkg))
-        val ev = synchronized(seen) { seen.first { it.first == TelEvent.OnboardingCta } }
-        assertEquals("install_method", ev.second[TelKey.Target])
-        assertEquals("brew", ev.second[TelKey.Value], "macOS's package route is the Homebrew cask")
-    }
+    // (the package-manager install route was removed with the Pairlet distribution: V77 Remote has only the script)
 
     /** Closing is an outcome too — the guide's own dismissal must not be the one silent control left. */
     @Test

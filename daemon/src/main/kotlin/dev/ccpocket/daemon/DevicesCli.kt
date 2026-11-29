@@ -17,7 +17,7 @@ import dev.ccpocket.protocol.PocketJson
 import kotlinx.coroutines.runBlocking
 
 /**
- * `pairlet devices` (pairing security phase 0) — the owner's list of the FULL-POWER devices paired to this
+ * `v77-remote devices` (pairing security phase 0) — the owner's list of the FULL-POWER devices paired to this
  * computer, each with its fingerprint, and the way to revoke one. Pairing currently trusts the relay, so this
  * is how an owner checks that every row is a device they actually own (compare with the App's "This device's
  * fingerprint") and removes one that isn't.
@@ -46,7 +46,7 @@ private class DevicesRevokeCmd : LocalCmd("revoke", "revoke one paired device: i
         val list = client.get("/devices", LocalOwnerDevicesRes.serializer())
         val device = when (val m = DeviceMatch.resolve(target, list.items)) {
             is DeviceMatch.One -> m.device
-            DeviceMatch.None -> throw CliktError("no paired device matches \"$target\" — see: pairlet devices")
+            DeviceMatch.None -> throw CliktError("no paired device matches \"$target\" — see: v77-remote devices")
             is DeviceMatch.Ambiguous -> throw CliktError(
                 "\"$target\" matches ${m.candidates.size} devices — give more of the id or fingerprint:\n" +
                     m.candidates.joinToString("\n") { "  ${shortId(it.deviceId)}  ${it.fingerprint}" },
@@ -120,7 +120,7 @@ private suspend fun LocalCmd.listDevices(client: LocalControlClient, json: Boole
     echo("  This computer's fingerprint:  ${res.computerFingerprint}")
     echo("")
     if (res.items.isEmpty()) {
-        echo("  No devices paired with full access. Pair one with: pairlet pair")
+        echo("  No devices paired with full access. Pair one with: v77-remote pair")
         echo("")
         echoRevocationsPending(res.revocationsPending)
         return
@@ -140,8 +140,8 @@ private suspend fun LocalCmd.listDevices(client: LocalControlClient, json: Boole
     echo("  Each of your phones / desktop Apps shows its own value under \"This device's fingerprint\"")
     echo("  (Settings → Support & about → About; desktop App: Settings → About), and this computer's under")
     echo("  \"Computer fingerprint\". Compare all five groups. Revoke any row that isn't one of yours:")
-    echo("      pairlet devices revoke <device id or fingerprint prefix>")
-    echo("  (Bridges are listed by `pairlet bridges`; remote-execution links by `pairlet agent grant list`.)")
+    echo("      v77-remote devices revoke <device id or fingerprint prefix>")
+    echo("  (Bridges are listed by `v77-remote bridges`; remote-execution links by `v77-remote agent grant list`.)")
     echo("")
     echoRevocationsPending(res.revocationsPending)
 }

@@ -585,7 +585,7 @@ private fun DemoConnectScreen(onDone: () -> Unit) {
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Pairlet", color = Tok.tx, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("V77 Remote", color = Tok.tx, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(44.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Icon(Icons.Rounded.Smartphone, null, tint = Tok.tx2, modifier = Modifier.size(40.dp))

@@ -21,7 +21,7 @@ import kotlin.system.exitProcess
  */
 object UpdateChecker {
     private val log = logger("Update")
-    private val noticeFile: Path = Path.of(System.getProperty("user.home"), ".cc-pocket", "update-notice")
+    private val noticeFile: Path = Path.of(System.getProperty("user.home"), ".v77-remote", "update-notice")
 
     /**
      * Issue #244: is auto-apply on for this daemon? Highest wins:
@@ -44,11 +44,19 @@ object UpdateChecker {
         return pref ?: DEFAULT_AUTO_APPLY
     }
 
-    /** What a fresh install gets: keep itself current (see [resolveAutoApply]). */
+    /** What a fresh install gets: keep itself current (see [resolveAutoApply]). Moot while [SELF_UPDATE_DISABLED]. */
     const val DEFAULT_AUTO_APPLY = true
+
+    /** Hard kill-switch: no periodic check, no download, no auto-apply, no network call to any release host. */
+    const val SELF_UPDATE_DISABLED = true
 
     /** [isBusy]: is any session doing or awaiting work a daemon exit would destroy? (auto-apply's gate) */
     fun start(relay: RelayClient, autoApply: Boolean, isBusy: () -> Boolean) {
+        // V77 Remote: self-update is disabled completely (no upstream repository, mirror or signing key).
+        if (SELF_UPDATE_DISABLED) {
+            log.info("self-update is disabled in V77 Remote; install new builds manually")
+            return
+        }
         // once per process, never per check: is self-update signature-enforced in this build, or not configured?
         log.info(dev.ccpocket.protocol.update.ReleaseSignature.modeLine())
         thread(isDaemon = true, name = "update-checker") {

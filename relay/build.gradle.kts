@@ -7,13 +7,12 @@ kotlin { jvmToolchain(17) }
 
 application {
     mainClass.set("dev.ccpocket.relay.MainKt")
-    applicationName = "cc-pocket-relay"
+    applicationName = "v77-remote-relay"
 }
 
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":observability"))
-    implementation(project(":observability-sentry"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.server.core)

@@ -70,7 +70,7 @@ object SingleInstance {
         if (lock == null) {
             val owner = InstanceLock.owner(lockFile)?.let { " (pid $it)" }.orEmpty()
             if (!takeover) refuse("holds $lockFile$owner", exit, echo)
-            echo("another cc-pocket daemon$owner holds $lockFile — stopping it and taking over")
+            echo("another V77 Remote daemon$owner holds $lockFile — stopping it and taking over")
             lock = takeOverLock(pairPort, lockFile, TAKEOVER_ATTEMPTS, waitMs)
             if (lock == null) {
                 echo("could not take over $lockFile — the running daemon didn't exit; aborting")
@@ -95,7 +95,7 @@ object SingleInstance {
     ): Boolean {
         if (!portInUse(pairPort)) return false
         if (takeover) {
-            echo("another cc-pocket daemon already holds 127.0.0.1:$pairPort — stopping it and taking over")
+            echo("another V77 Remote daemon already holds 127.0.0.1:$pairPort — stopping it and taking over")
             if (stopRunning(pairPort)) return true
             lock?.close()
             echo("could not free 127.0.0.1:$pairPort — the running daemon didn't exit; aborting")
@@ -106,7 +106,7 @@ object SingleInstance {
     }
 
     private fun refuse(what: String, exit: (Int) -> Nothing, echo: (String) -> Unit): Nothing {
-        echo("another cc-pocket daemon is already running ($what) — leaving it alone, exiting.")
+        echo("another V77 Remote daemon is already running ($what) — leaving it alone, exiting.")
         echo("  two daemons would fight over the port and connect to the relay under one account.")
         echo("  to run THIS build instead: stop the other one first, or re-run with --takeover.")
         exit(0) // not a failure: a daemon IS running, just not this instance

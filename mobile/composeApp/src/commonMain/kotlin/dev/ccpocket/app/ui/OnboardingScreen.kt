@@ -74,9 +74,9 @@ private val PLATFORMS = listOf("macOS", "Windows", "Linux")
  * package-manager alternatives are [PACKAGE_COMMANDS], and they are verbatim for the same reason.
  */
 private val INSTALL_COMMANDS = mapOf(
-    "macOS" to "curl -fsSL https://raw.githubusercontent.com/heypandax/cc-pocket/main/scripts/install.sh | bash",
-    "Windows" to "irm https://raw.githubusercontent.com/heypandax/cc-pocket/main/scripts/install.ps1 | iex",
-    "Linux" to "curl -fsSL https://raw.githubusercontent.com/heypandax/cc-pocket/main/scripts/install.sh | bash",
+    "macOS" to "curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash",
+    "Windows" to "irm https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.ps1 | iex",
+    "Linux" to "curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash",
 )
 
 /**
@@ -89,10 +89,7 @@ private val INSTALL_COMMANDS = mapOf(
  * bucket added before the install resolves — hence two lines, copied as one block. Linux is absent because
  * there is no official package for it; the switch hides itself there rather than inventing one.
  */
-private val PACKAGE_COMMANDS = mapOf(
-    "macOS" to "brew install --cask heypandax/tap/cc-pocket",
-    "Windows" to "scoop bucket add heypandax https://github.com/heypandax/scoop-bucket\nscoop install cc-pocket-daemon",
-)
+private val PACKAGE_COMMANDS = emptyMap<String, String>() // no package-manager distribution for V77 Remote yet
 
 /** Stable `onboarding_cta` target names. Not derived from labels — a label is localised and would drift. */
 private const val CTA_PAIR_NOW = "pair_now"
@@ -306,7 +303,7 @@ fun OnboardingScreen(
     }
 }
 
-private const val WORDMARK = "Pairlet"
+private const val WORDMARK = "V77 Remote"
 
 /** The collapsed head: wordmark plus the screen's name on one hairline-terminated line. */
 @Composable

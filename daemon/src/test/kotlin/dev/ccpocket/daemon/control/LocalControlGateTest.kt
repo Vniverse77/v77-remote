@@ -175,7 +175,7 @@ class LocalControlGateTest {
         val client = LocalControlClient(1, "start it: cc-pocket-daemon run", tokenPath = tokenPath)
         val err = runCatching { client.get("/execution/targets", LocalExecTargetsRes.serializer()) }.exceptionOrNull()
         assertTrue(err is com.github.ajalt.clikt.core.CliktError, "expected a CliktError, got $err")
-        assertTrue("no cc-pocket daemon" in err.message.orEmpty(), err.message.orEmpty())
+        assertTrue("no V77 Remote daemon" in err.message.orEmpty(), err.message.orEmpty())
     }
 
     // ---- the token file -----------------------------------------------------

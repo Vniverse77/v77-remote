@@ -1,0 +1,3 @@
+#!/bin/sh
+# Short launcher: forward all arguments and the exit status to the daemon CLI.
+exec "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/v77-remote-daemon" "$@"

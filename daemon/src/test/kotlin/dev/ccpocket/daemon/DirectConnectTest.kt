@@ -85,11 +85,11 @@ class DirectConnectTest {
     @Test
     fun restart_commands_restart_the_service_and_never_start_a_foreground_daemon() {
         assertEquals("launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon", DirectConnect.restartCommand("Mac OS X"))
-        assertEquals("systemctl --user restart cc-pocket-daemon", DirectConnect.restartCommand("Linux"))
+        assertEquals("systemctl --user restart v77-remote-daemon", DirectConnect.restartCommand("Linux"))
         val win = DirectConnect.restartCommand("Windows 11")
-        assertTrue("Start-ScheduledTask -TaskName cc-pocket-daemon" in win, win)
+        assertTrue("Start-ScheduledTask -TaskName v77-remote-daemon" in win, win)
         assertTrue(win.indexOf("taskkill") < win.indexOf("Start-ScheduledTask"), "stop the old daemon first: $win")
-        listOf("Mac OS X", "Linux", "Windows 11").forEach { assertFalse("pairlet run" in DirectConnect.restartCommand(it)) }
+        listOf("Mac OS X", "Linux", "Windows 11").forEach { assertFalse("v77-remote run" in DirectConnect.restartCommand(it)) }
     }
 
     // ---- `pairlet status` ----
@@ -113,7 +113,7 @@ class DirectConnectTest {
     fun status_reports_a_failed_bind_and_a_change_waiting_for_restart() {
         val lines = DirectConnect.statusLines(running("local", "127.0.0.1", listening = false), DirectConnectMode.LAN, daemonUp = true, osName = "Linux")
         assertTrue("could not listen on 127.0.0.1:8765" in lines[0], lines.toString())
-        assertTrue(lines.any { "configured: lan — restart the daemon to apply: systemctl --user restart cc-pocket-daemon" in it }, lines.toString())
+        assertTrue(lines.any { "configured: lan — restart the daemon to apply: systemctl --user restart v77-remote-daemon" in it }, lines.toString())
     }
 
     @Test

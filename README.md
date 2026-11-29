@@ -1,4 +1,26 @@
-# Pairlet
+# V77 Remote
+
+V77 Remote lets you drive the coding agents (Claude Code, Codex, OpenCode and others) that run on your own Linux machine from an Android phone. The agent stays on your computer; the phone watches the output, answers permission prompts, continues sessions and reads diffs. Traffic is end-to-end encrypted.
+
+**Fork of [Pairlet](https://github.com/heypandax/pairlet) by heypandax (MIT).** The original copyright notice and MIT license are kept in [LICENSE](LICENSE).
+
+**Site:** <https://vniverse77.github.io/v77-remote/> · **Install:** download the Android APK and the Linux daemon tarball from [Releases](https://github.com/Vniverse77/v77-remote/releases/latest) (prototype builds, APK is debug-signed), unpack the tarball, run `bin/v77-remote pair` and scan the QR.
+
+### What is different from Pairlet
+
+- **No telemetry:** no Firebase, GA4, Sentry or analytics in the app or daemon, and no cloud push in the app (no FCM). No account.
+- **Honest limitation for now:** until the Tailscale-only phase lands, the daemon still connects through the upstream Pairlet relay. Message content stays end-to-end encrypted, but that relay can see metadata such as your IP address and when you connect. The daemon may also still ask that relay to send push notifications.
+- **No automatic updates:** you install new builds yourself.
+- **Linux + Android only** (iOS, macOS, Windows and HarmonyOS packaging are not maintained here).
+- **Names:** app "V77 Remote", CLI `v77-remote` / `v77-remote-daemon`, state dir `~/.v77-remote`, link scheme `v77remote://`.
+- **Tailscale-only transport: in development.** The goal is devices connecting only over a tailnet with no hosted relay. Not finished yet; the code still contains the upstream relay defaults.
+- **Google Antigravity CLI (`agy`) backend: in development.** Human-driven prompts only; not available yet.
+
+> Everything below this line is the **upstream Pairlet README**, kept for reference. Links, store listings, mirrors, `pairlet.org` docs and the `pairlet` / `cc-pocket-daemon` commands refer to upstream, not to V77 Remote.
+
+---
+
+# Upstream: Pairlet
 
 **Pairlet was formerly called CC Pocket (`cc-pocket`). This is the same project, with its history and existing download links preserved.**
 

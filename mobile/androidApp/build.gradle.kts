@@ -1,7 +1,5 @@
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.googleServices)
-    alias(libs.plugins.firebaseCrashlytics)
 }
 
 // Reuse the shared app version consumed by the in-app About screen and release scripts.
@@ -12,21 +10,23 @@ android {
     namespace = "dev.ccpocket.app"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
     defaultConfig {
-        applicationId = "com.panda.ccpocket" // matches the iOS bundle id + the Firebase google-services.json client
+        applicationId = "com.vniverse77.v77remote"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 48
+        versionCode = 1
         versionName = appVersionName // single source of truth (see top); lockstep with iOS CFBundleShortVersionString
     }
-    // release signing comes from ~/.gradle/gradle.properties (CCPOCKET_KEYSTORE*) — keys never
-    // live in the repo; on machines without them the release build falls back to unsigned
-    val releaseKeystore = providers.gradleProperty("CCPOCKET_KEYSTORE").orNull?.let(::File)
+    // release signing comes from ~/.gradle/gradle.properties (V77REMOTE_KEYSTORE*, CCPOCKET_KEYSTORE* still
+    // accepted) — keys never live in the repo; on machines without them the release build falls back to unsigned
+    fun prop(name: String): String? =
+        providers.gradleProperty("V77REMOTE_$name").orNull ?: providers.gradleProperty("CCPOCKET_$name").orNull
+    val releaseKeystore = prop("KEYSTORE")?.let(::File)
     if (releaseKeystore?.exists() == true) {
         signingConfigs.create("release") {
             storeFile = releaseKeystore
-            storePassword = providers.gradleProperty("CCPOCKET_KEYSTORE_PASSWORD").get()
-            keyAlias = providers.gradleProperty("CCPOCKET_KEY_ALIAS").get()
-            keyPassword = providers.gradleProperty("CCPOCKET_KEY_PASSWORD").get()
+            storePassword = prop("KEYSTORE_PASSWORD")!!
+            keyAlias = prop("KEY_ALIAS")!!
+            keyPassword = prop("KEY_PASSWORD")!!
         }
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }

@@ -1638,6 +1638,9 @@ class RepoDesktopModel(
     // foresaw (see DesktopUpdateCheck.kt for the deadline and the detached blocking probe).
     override fun checkForUpdates() {
         if (updateStateInternal is DkUpdateState.Checking || updateStateInternal is DkUpdateState.Downloading) return
+        // V77 Remote has no upstream release channel: self-update is disabled completely, updates are manual.
+        updateStateInternal = DkUpdateState.Failed("Automatic updates are disabled in V77 Remote. Install new builds manually.")
+        if (true) return
         updateStateInternal = DkUpdateState.Checking
         updateScope.launch {
             try {
