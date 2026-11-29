@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V77 Remote – Claude Code on your Linux box, from your phone</title>
+<meta name="description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Aiming for a Tailscale-only connection with no hosted relay, no telemetry. MIT, a fork of Pairlet. Prototype.">
+<meta name="theme-color" content="#050d26">
+<link rel="canonical" href="https://vniverse77.github.io/v77-remote/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050d26'/%3E%3Cpath d='M6 9l6 14 4-9 4 9 6-14' fill='none' stroke='%23378add' stroke-width='3'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="V77 Remote">
+<meta property="og:description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Prototype fork of Pairlet, moving to a Tailscale-only connection.">
+<meta property="og:url" content="https://vniverse77.github.io/v77-remote/">
+<meta property="og:image" content="https://vniverse77.github.io/v77-remote/og.png">
+<meta property="og:image:alt" content="V77 Remote: a phone connected directly to a Linux machine over your own Tailscale network.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/JetBrainsMono-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./">V77<span>/</span>Remote</a>
+    <a class="link" href="https://github.com/Vniverse77/v77-remote">GitHub</a>
+  </header>
+</div>
+
+<main id="main">
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <h1>V77 Remote</h1>
+        <p class="sub">Drive Claude&nbsp;Code and Codex on your Linux machine from your Android phone. Antigravity is next.</p>
+        <p class="lede">Built to run over your own Tailscale network, with nothing in between. <span class="soon">in development</span></p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases">Download</a>
+          <a class="textlink" href="https://github.com/Vniverse77/v77-remote">View on GitHub</a>
+        </div>
+      </div>
+      <figure class="diagram" style="margin:0">
+        <svg class="line" viewBox="0 0 320 120" width="320" height="120" role="img" aria-labelledby="dt">
+          <title id="dt">Target design: a phone connected directly to a Linux machine through a Tailscale tunnel, with no relay server in between.</title>
+          <rect class="stroke dev" x="12" y="28" width="40" height="64" rx="5"/>
+          <line class="stroke" x1="26" y1="82" x2="38" y2="82"/>
+          <rect class="stroke dev" x="244" y="32" width="64" height="48" rx="3"/>
+          <line class="stroke" x1="262" y1="92" x2="290" y2="92"/>
+          <line class="stroke" x1="276" y1="80" x2="276" y2="92"/>
+          <line class="stroke dim" x1="64" y1="60" x2="232" y2="60" stroke-dasharray="3 6"/>
+          <g class="pkt" style="--run:150px"><rect x="64" y="56" width="8" height="8"/></g>
+          <g class="pkt b" style="--run:150px"><rect x="74" y="56" width="8" height="8"/></g>
+          <text aria-hidden="true" x="148" y="46" text-anchor="middle">tailnet</text>
+          <text aria-hidden="true" x="148" y="84" text-anchor="middle">end-to-end encrypted</text>
+          <text aria-hidden="true" x="32" y="112" text-anchor="middle">phone</text>
+          <text aria-hidden="true" x="276" y="112" text-anchor="middle">linux</text>
+        </svg>
+        <figcaption>Target design: no hosted relay, traffic stays inside your tailnet. Not shipped yet.</figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <div class="status">
+    <div class="wrap"><p><strong>Prototype</strong> &mdash; Tailscale-only mode and Antigravity support are in development.</p></div>
+  </div>
+
+  <div class="wrap">
+    <section class="block" aria-labelledby="fork">
+      <div class="split">
+        <div>
+          <h2 id="fork">A fork of Pairlet</h2>
+          <p style="margin-top:24px">V77 Remote builds on <a href="https://github.com/heypandax/pairlet">heypandax/pairlet</a> (MIT). The remote-control idea, the protocol and the app are their work. Thank you.</p>
+          <p>The fork is a prototype. Items marked &ldquo;in development&rdquo; are planned and not shipped yet. We are changing the parts we needed for a private, Linux-and-Android setup.</p>
+        </div>
+        <div>
+          <h3 style="margin-bottom:16px">What we do differently</h3>
+          <ul class="diff">
+            <li><b>Tailscale only<span class="soon">in development</span></b><span>No hosted relay. Traffic stays inside your tailnet and keeps Pairlet&rsquo;s end-to-end encryption.</span></li>
+            <li><b>Antigravity (agy)<span class="soon">in development</span></b><span>Gemini model and effort picker.</span></li>
+            <li><b>No telemetry</b><span>No Firebase, no Sentry, no analytics.</span></li>
+            <li><b>No silent auto-update</b><span>You decide when to upgrade.</span></li>
+            <li><b>Linux and Android</b><span>Other platforms are not the focus.</span></li>
+            <li><b>Blue V77 theme</b><span>Same app, new colours.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="feat">
+      <h2 id="feat">What you get</h2>
+      <p class="note" style="margin-top:16px">Inherited from Pairlet.</p>
+      <ul class="feat">
+        <li>Live streaming output</li>
+        <li>Approve tool calls from the phone</li>
+        <li>Diffs</li>
+        <li>Model and effort switching</li>
+        <li>Image attachments</li>
+        <li>Usage and quota panel<small>Claude and Codex</small></li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="install">
+      <h2 id="install">Install in three steps</h2>
+      <ol class="steps">
+        <li><div>
+          <h3>Join the same tailnet</h3>
+          <p>Install Tailscale on your phone and on your Linux machine, and sign in to the same tailnet.</p>
+        </div></li>
+        <li><div>
+          <h3>Install the daemon on Linux</h3>
+          <p>Download the Linux tarball from <a href="https://github.com/Vniverse77/v77-remote/releases">Releases</a> (no Java needed), extract it, then install the service and pair:</p>
+          <pre><code>tar -xzf v77-remote-daemon-*-linux-x86_64.tar.gz
+cd v77-remote-daemon-*-linux-x86_64
+bin/v77-remote service-install --apply
+bin/v77-remote pair</code></pre>
+        </div></li>
+        <li><div>
+          <h3>Install the APK on Android</h3>
+          <p>Get the APK from Releases, open it and scan the QR code shown by <code>pair</code>.</p>
+        </div></li>
+      </ol>
+    </section>
+  </div>
+</main>
+
+<div class="wrap">
+  <footer>
+    <p>MIT licence. Based on <a href="https://github.com/heypandax/pairlet">Pairlet</a> by its authors; thank you.</p>
+    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a></p>
+  </footer>
+</div>
+</body>
+</html>
