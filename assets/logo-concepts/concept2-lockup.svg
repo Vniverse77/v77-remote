@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" width="560" height="160">
+<title>V77 Remote concept 2 lockup</title>
+<rect width="560" height="160" fill="#050d26"/>
+<g transform="translate(16 16) scale(1)"><rect x="18" y="46" width="22" height="38" rx="6" fill="#378add"/>
+<rect x="86" y="44" width="26" height="28" rx="5" fill="#378add"/>
+<path d="M99 72 V82 M91 83 H107" stroke="#378add" stroke-width="6" stroke-linecap="round"/>
+<path d="M40 65 H56 M72 65 H86" stroke="#378add" stroke-width="6"/>
+<path d="M57 58 V53 a7 7 0 0 1 14 0 V58" fill="none" stroke="#eef3fb" stroke-width="5" stroke-linecap="round"/>
+<rect x="53" y="57" width="22" height="18" rx="4" fill="#eef3fb"/></g>
+<text x="162" y="94" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="46" font-weight="700" fill="#eef3fb"><tspan>V77</tspan><tspan fill="#378add" dx="14">Remote</tspan></text>
+</svg>

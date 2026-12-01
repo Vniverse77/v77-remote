@@ -136,4 +136,4 @@ pre { margin: 12px 0 0; padding: 16px; background: var(--surface); border: 1px s
 footer { margin-top: var(--section); border-top: 1px solid var(--hair); padding: 32px 0 48px; font-size: var(--fs-small); color: var(--text-3); }
 footer p { max-width: 65ch; }
 footer p + p { margin-top: 8px; }
-footer a { display: inline-block; padding: 4px 0; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }
