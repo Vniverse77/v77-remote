@@ -109,7 +109,7 @@ object Pairing {
         client: HttpClient,
         role: BindingRole,
     ): PairedDaemon {
-        RelayEndpoint.requireTailnet(info.relay) // never POST a ticket to a non-tailnet host
+        dev.ccpocket.app.net.requireTailnetUrl(info.relay) // never POST a ticket to a non-tailnet host
         val httpBase = RelayEndpoint.httpBase(info.relay)
         val resp = client.post("$httpBase/v1/pair/redeem") {
             setBody("""{"ticket":"${info.ticket}","devicePubKey":"${B64Url.encode(keys.publicRaw)}"}""")
@@ -142,7 +142,7 @@ object Pairing {
         if (code == null || hostPart == null) error("enter the computer's Tailscale address and the 6-digit code, e.g. 100.64.1.2 123456 (or scan the QR)")
         val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(hostPart)
         val relay = "ws://" + (if (hp != null && hp.port == null) "$hostPart:$DEFAULT_BROKER_PORT" else hostPart)
-        RelayEndpoint.requireTailnet(relay)
+        dev.ccpocket.app.net.requireTailnetUrl(relay)
         val httpBase = RelayEndpoint.httpBase(relay)
         val resp = client.post("$httpBase/v1/pair/code") { setBody("""{"code":"$code"}""") }.bodyAsText()
         val payload = runCatching { json.decodeFromString<PairCodePayload>(resp) }.getOrElse { error("invalid or expired code") }

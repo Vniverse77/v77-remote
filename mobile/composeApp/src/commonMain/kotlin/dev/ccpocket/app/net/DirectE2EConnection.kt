@@ -155,7 +155,7 @@ class DirectE2EConnection(
 
     private suspend fun dialAndServe(url: String, paired: PairedDaemon, keys: E2ECrypto.KeyPair, gen: Int, attempt: Attempt) =
         coroutineScope {
-            dev.ccpocket.protocol.RelayEndpoint.requireTailnet(url, allowLoopback = true) // same-machine desktop app only
+            requireTailnetUrl(url, allowLoopback = true) // same-machine desktop app only
             client.webSocket(urlString = url) {
                 val (session, firstFrame) = try {
                     withTimeout(DIRECT_HANDSHAKE_TIMEOUT_MS) {
