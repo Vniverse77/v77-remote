@@ -65,6 +65,12 @@ class AcpClient(
         val handshakeHint: () -> String,
         /** A JSON-RPC error object → the one line a user is shown. */
         val describeError: (JsonObject?) -> String,
+        /**
+         * False = HUMAN-ONLY (agy): a prompt is never parked behind another one. Only the single prompt that
+         * triggered the lazy session start may wait for the gate; a prompt arriving while one is waiting or in
+         * flight is dropped with a notice and NEVER written to the agent.
+         */
+        val allowQueueing: Boolean = true,
     )
 
     /** How a recorded session is reopened. */
@@ -466,7 +472,19 @@ class AcpClient(
         }
         // Gate still shut, or a turn in flight (the agent refuses a second prompt): FIFO it, released by the
         // gate opening / the in-flight prompt's settle.
-        val reserved = prompts.admit(prompt) ?: return
+        val reserved = if (config.allowQueueing) {
+            prompts.admit(prompt) ?: return
+        } else {
+            when (val r = prompts.admitExclusive(prompt)) {
+                null -> return
+                REJECTED -> {
+                    log.warn("${config.tag} second prompt refused: ${config.productName} accepts one human prompt at a time, nothing queued")
+                    injectNotice("⚠️ not sent: ${config.productName} takes one message at a time. Wait for the current reply to finish, then send it again.")
+                    return
+                }
+                else -> r
+            }
+        }
         if (acceptable(prompt)) {
             writePrompt(reserved, prompt)
         } else {

@@ -115,7 +115,7 @@ internal fun settingsDefaultModelOptions(
         // DSH (issue #255) rides the daemon-reported list like the rest. v1 fetches no catalog for it —
         // model switching is out of scope and FetchModels answers an explicit empty list — so this
         // resolves to just the current selection, which is the honest "nothing to pick from" state.
-        AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH -> discovered.orEmpty()
+        AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> discovered.orEmpty()
     }
     return (listOf<String?>(null) + listOfNotNull(selected) + available.filter { it.isNotBlank() }).distinct()
 }

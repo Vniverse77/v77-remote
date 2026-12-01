@@ -87,10 +87,10 @@ fun daemonHostName(): String? {
  * boot with claude missing (and vice versa) — but with NEITHER resolvable the daemon has nothing to drive,
  * so refuse to start with an actionable message. Null = at least one agent found, start normally.
  */
-internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java.nio.file.Path?, opencodeExe: java.nio.file.Path?, kimiExe: java.nio.file.Path? = null, zcodeExe: java.nio.file.Path? = null, dshExe: java.nio.file.Path? = null): String? =
-    if (claudeExe == null && codexExe == null && opencodeExe == null && kimiExe == null && zcodeExe == null && dshExe == null) {
-        "none of claude, codex, opencode, kimi, zcode, or dsh was found — install a supported agent CLI or ZCode, " +
-            "or point the daemon at one with --claude-bin / --codex-bin / --opencode-bin / --kimi-bin / --zcode-bin / --dsh-bin."
+internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java.nio.file.Path?, opencodeExe: java.nio.file.Path?, kimiExe: java.nio.file.Path? = null, zcodeExe: java.nio.file.Path? = null, dshExe: java.nio.file.Path? = null, agyExe: java.nio.file.Path? = null): String? =
+    if (claudeExe == null && codexExe == null && opencodeExe == null && kimiExe == null && zcodeExe == null && dshExe == null && agyExe == null) {
+        "none of claude, codex, opencode, kimi, zcode, dsh, or agy was found — install a supported agent CLI or ZCode, " +
+            "or point the daemon at one with --claude-bin / --codex-bin / --opencode-bin / --kimi-bin / --zcode-bin / --dsh-bin / --agy-bin."
     } else {
         null
     }
@@ -162,6 +162,7 @@ internal class RunCmd(
     private val kimiBin by option("--kimi-bin", help = "kimi executable (default: auto-detect the installed Kimi Code CLI)")
     private val zcodeBin by option("--zcode-bin", help = "zcode executable (default: auto-detect the official ZCode app/CLI)")
     private val dshBin by option("--dsh-bin", help = "dsh executable (default: auto-detect the installed DeepSeek Harness)")
+    private val agyBin by option("--agy-bin", help = "agy executable (default: auto-detect the installed Google Antigravity CLI)")
     private val relay by option("--relay", help = "relay wss base").default(DEFAULT_RELAY)
     // Removed options, kept hidden so an old command line gets an explanation instead of clikt's
     // "no such option": --local (the unencrypted LAN server) refuses to start; --host only ever applied
@@ -221,7 +222,9 @@ internal class RunCmd(
         val kimiExe = runCatching { dev.ccpocket.daemon.kimi.KimiLauncher.resolveExecutable(kimiBin) }.getOrNull()
         val zcodeExe = runCatching { dev.ccpocket.daemon.zcode.ZCodeLauncher.resolveExecutable(zcodeBin) }.getOrNull()
         val dshExe = runCatching { dev.ccpocket.daemon.dsh.DshLauncher.resolveExecutable(dshBinEffective) }.getOrNull()
-        missingAgentsMessage(exe, codexExe, opencodeExe, kimiExe, zcodeExe, dshExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
+        val agyExe = runCatching { dev.ccpocket.daemon.agy.AgyLauncher.resolveExecutable(agyBin) }.getOrNull()
+        if (agyExe == null) echo("agy (Google Antigravity CLI) not found: the Antigravity agent will be unavailable. Install it and run `agy` once to log in.")
+        missingAgentsMessage(exe, codexExe, opencodeExe, kimiExe, zcodeExe, dshExe, agyExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
         // credential isolation (issue #69, opt-in via `config --isolated-claude-auth on` or the env
         // toggle): the daemon's claude gets its own CLAUDE_CONFIG_DIR — its OAuth token refreshes can't
         // log out a terminal claude sharing the machine. History/settings stay shared (symlinks).
@@ -245,6 +248,7 @@ internal class RunCmd(
                 AgentKind.KIMI to AgentBackendFactory { dev.ccpocket.daemon.kimi.KimiBackend(kimiBin) }, // resolves the binary lazily on first launch
                 AgentKind.ZCODE to AgentBackendFactory { dev.ccpocket.daemon.zcode.ZCodeBackend(zcodeBin) },
                 AgentKind.DSH to AgentBackendFactory { dev.ccpocket.daemon.dsh.DshBackend(dshBinEffective) }, // resolves the binary lazily on first launch
+                AgentKind.AGY to AgentBackendFactory { dev.ccpocket.daemon.agy.AgyBackend(agyBin) }, // human-only; resolves the binary lazily
             ),
             prefs = prefs,
             claudeConfigDir = claudeHome,
@@ -257,6 +261,7 @@ internal class RunCmd(
             kimiModels = dev.ccpocket.daemon.kimi.KimiModelService(kimiBin),
             zcodeModels = dev.ccpocket.daemon.zcode.ZCodeModelService(),
             dshModels = dev.ccpocket.daemon.dsh.DshModelService(dshBinEffective),
+            agyModels = dev.ccpocket.daemon.agy.AgyModelService(agyBin),
         )
         if (claudeHome != null) {
             echo("claude credential isolation: ON — daemon login store: $claudeHome")

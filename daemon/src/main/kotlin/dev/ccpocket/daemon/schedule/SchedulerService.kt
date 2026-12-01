@@ -179,6 +179,8 @@ class SchedulerService(
 
     private fun validate(req: ScheduleCreate, canonicalWorkdir: String?): String? {
         if (req.prompt.isBlank()) return "prompt is required"
+        // Google policy: Antigravity only runs prompts a person types, when they type them. No schedules, ever.
+        if (req.agent == dev.ccpocket.protocol.AgentKind.AGY) return "Antigravity only accepts messages you type yourself; scheduled prompts are not available for it"
         if (canonicalWorkdir == null) return "not a readable directory: ${req.workdir}"
         if (store.all().size >= MAX_SCHEDULES) return "too many schedules (max $MAX_SCHEDULES) — cancel one first"
         val r = req.repeat
