@@ -12,10 +12,13 @@ import dev.ccpocket.daemon.relay.LoopbackDirect
  * device paired to this computer gets past the handshake. The mode decides who can REACH the port.
  */
 enum class DirectConnectMode(val wire: String, val bindHost: String) {
-    /** 127.0.0.1 — the desktop App on this computer only. The built-in default. */
+    /** 127.0.0.1 — the desktop App on this computer only. */
     LOCAL("local", "127.0.0.1"),
 
-    /** 0.0.0.0 — every interface, so paired phones on the same network connect without the relay. */
+    /** The computer's Tailscale address only (100.64.0.0/10), resolved when the daemon starts. The built-in default. */
+    TAILSCALE("tailscale", DirectConnect.TAILSCALE_BIND),
+
+    /** 0.0.0.0 — REFUSED by V77 Remote (never listen on all interfaces); kept so old settings parse and get a clear error. */
     LAN("lan", "0.0.0.0"),
 
     /** No direct listener at all; every device goes through the relay. */
@@ -35,7 +38,10 @@ object DirectConnect {
     /** The `--direct-bind` value that disables the listener (kept from before the preference existed). */
     const val NONE = "none"
 
-    val DEFAULT = DirectConnectMode.LOCAL
+    /** Placeholder bind meaning "the Tailscale IPv4 of this computer", resolved by `run` (see TailscaleNet). */
+    const val TAILSCALE_BIND = "tailscale"
+
+    val DEFAULT = DirectConnectMode.TAILSCALE
 
     /** The bind `run` uses, and whether the command line chose it (then the preference is ignored). */
     data class Resolved(val bind: String, val fromFlag: Boolean)
@@ -67,7 +73,8 @@ object DirectConnect {
         NONE -> DirectConnectMode.OFF.wire
         "0.0.0.0" -> DirectConnectMode.LAN.wire
         "127.0.0.1", "localhost", "::1" -> DirectConnectMode.LOCAL.wire
-        else -> "custom"
+        TAILSCALE_BIND -> DirectConnectMode.TAILSCALE.wire
+        else -> if (dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(bind)) DirectConnectMode.TAILSCALE.wire else "custom"
     }
 
     /**
@@ -117,6 +124,7 @@ object DirectConnect {
         val head = when {
             running.mode == DirectConnectMode.OFF.wire -> "off — every device uses the relay"
             !running.listening -> "✗ could not listen on $addr (port in use?) — relay only"
+            running.mode == DirectConnectMode.TAILSCALE.wire -> "✓ Tailscale only (${running.url ?: "ws://$addr/v1/ws"}, paired devices only)"
             running.mode == DirectConnectMode.LOCAL.wire -> "✓ this computer only (${running.url ?: "ws://$addr/v1/ws"})"
             running.mode == DirectConnectMode.LAN.wire -> running.url
                 ?.let { "✓ LAN — $it (all interfaces, paired devices only)" }

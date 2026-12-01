@@ -1485,8 +1485,8 @@
     <string name="settings_categories">Categories</string>
 
     <!-- ── the six connection phases: six sentences, six action sets ─────────── -->
-    <string name="conn_relay_title">Relay unreachable</string>
-    <string name="conn_relay_body">V77 Remote could not reach the relay. This says nothing about the computer itself.</string>
+    <string name="conn_relay_title">Tailscale unreachable</string>
+    <string name="conn_relay_body">V77 Remote could not reach your computer over Tailscale. Make sure Tailscale is installed and turned on on this phone, signed in to the same tailnet, and that the computer is online.</string>
     <string name="conn_offline_title">Computer offline</string>
     <string name="conn_offline_body">The relay answered, but the daemon is not running. Start V77 Remote on that computer, or wake it and try again.</string>
     <string name="conn_invalid_title">Pairing invalid</string>

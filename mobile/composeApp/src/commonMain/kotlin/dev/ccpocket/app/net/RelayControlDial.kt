@@ -65,6 +65,7 @@ object RelayControlDial {
         // the ack wait is on top of the dial itself, so a slow relay can't make the handshake budget
         // and the verdict budget cannibalize each other
         val budget = if (wantedId != null) DIAL_TIMEOUT_MS + awaitAckMs else DIAL_TIMEOUT_MS
+        RelayEndpoint.requireTailnet(paired.relay)
         try {
             return withTimeout(budget) {
                 var outcome: DepositOutcome = DepositOutcome.Legacy

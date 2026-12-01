@@ -23,6 +23,7 @@ tasks.processResources {
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":observability"))
+    implementation(project(":relay")) // embedded tailnet-only broker: pairing + E2E data plane, no hosted relay
 
     // Windows-only external-process cwd read (issue #302). Already on the runtime classpath transitively
     // via mordant; declared explicitly so it's visible at compile time. Pinned to the transitive version

@@ -145,6 +145,7 @@ class RelayE2EConnection {
     /** @param firstTicket the pairing ticket — supplied as PSK only on the very first connect after pairing. */
     suspend fun connect(paired: PairedDaemon, keys: E2ECrypto.KeyPair, firstTicket: String?) = coroutineScope {
         val gen = ++connSeq
+        RelayEndpoint.requireTailnet(paired.relay)
         client.webSocket(urlString = "${RelayEndpoint.transport(paired.relay)}/v1/device") {
             // The relay control plane (RegisterPush and its receipt) is usable from the moment the relay has
             // authenticated us — it does NOT depend on the daemon being online or on the E2E handshake. So
