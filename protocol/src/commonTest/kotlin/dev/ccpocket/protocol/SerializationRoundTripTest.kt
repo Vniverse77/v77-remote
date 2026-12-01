@@ -1073,7 +1073,10 @@ class SerializationRoundTripTest {
         // enum's ordinals are what an ordinal-based encoder (and any peer that ever compares by index)
         // relies on, so inserting in the middle silently renumbers every later constant. Whoever adds the
         // NEXT agent has to edit this line, which is exactly the moment to be reminded of the rule.
-        assertEquals(AgentKind.DSH, AgentKind.entries.last())
+        assertEquals(AgentKind.AGY, AgentKind.entries.last()) // AGY (Antigravity) was appended after DSH
+        assertEquals(AgentKind.DSH, AgentKind.entries[AgentKind.entries.size - 2])
+        assertEquals("agy", AGENT_WIRE_AGY)
+        assertTrue(AGENT_WIRE_AGY in DAEMON_SUPPORTED_AGENT_WIRES)
 
         val list = ModelsList(agent = AgentKind.DSH, models = listOf("deepseek-chat"))
         val listJson = PocketJson.encodeToString(list)
