@@ -1,5 +1,6 @@
 package dev.ccpocket.app.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -182,7 +183,11 @@ fun PocketTheme(mode: ThemeMode, accent: AccentTheme = AccentTheme.POCKET, fontS
     // isSystemInDarkTheme), desktop no-op. On the mode overload only, so the real app roots drive it while
     // the boolean overload used by tests/previews stays inert.
     SystemBarAppearance(mode = mode, darkTheme = dark)
-    PocketTheme(dark = dark, accent = accent, fontScale = fontScale, content = content)
+    // Android 12+ draws the stretch overscroll: dragging past the end of any list squashes and slides the
+    // whole content ("a strange slide animation when scrolling down"). Turn it off app-wide: lists just stop.
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
+        PocketTheme(dark = dark, accent = accent, fontScale = fontScale, content = content)
+    }
 }
 
 @Composable
