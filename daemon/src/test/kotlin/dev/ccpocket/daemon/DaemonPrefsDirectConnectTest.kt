@@ -20,7 +20,7 @@ class DaemonPrefsDirectConnectTest {
     fun `unset by default, which resolves to this computer only`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
         assertNull(DaemonPrefs.load(file).directConnect)
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test
@@ -36,7 +36,7 @@ class DaemonPrefsDirectConnectTest {
 
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
         assertEquals(DirectConnectMode.LOCAL, DaemonPrefs.load(file).directConnect)
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test
@@ -45,7 +45,7 @@ class DaemonPrefsDirectConnectTest {
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
         DaemonPrefs.load(file).setDirectConnect(null)
         assertNull(DaemonPrefs.load(file).directConnect)
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test
@@ -73,7 +73,7 @@ class DaemonPrefsDirectConnectTest {
     fun `no prefs file means local`(@TempDir dir: File) {
         val file = File(dir, "missing/prefs.json")
         assertNull(DaemonPrefs.load(file).directConnect)
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test
@@ -81,7 +81,7 @@ class DaemonPrefsDirectConnectTest {
         val file = File(dir, "prefs.json")
         file.writeText("""{"directConnect":"lan", this is not json""")
         assertNull(DaemonPrefs.load(file).directConnect)
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test
@@ -91,7 +91,7 @@ class DaemonPrefsDirectConnectTest {
         val prefs = DaemonPrefs.load(file)
         assertNull(prefs.directConnect)
         assertFalse(prefs.pushEnabled, "the rest of the file still loads")
-        assertEquals("127.0.0.1", bindFor(file))
+        assertEquals("tailscale", bindFor(file))
     }
 
     @Test

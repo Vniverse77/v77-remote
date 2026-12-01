@@ -13,29 +13,19 @@ import kotlin.test.assertTrue
 class ConfigDirectConnectTest {
 
     @Test
-    fun `lan is saved, explained, and comes with the restart command`(@TempDir dir: File) {
+    fun `lan is refused and nothing is saved`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
         val r = ConfigCmd(file, osName = "Mac OS X").test(listOf("--direct-connect", "lan"))
-        assertEquals(0, r.statusCode, r.output)
-        assertEquals(DirectConnectMode.LAN, DaemonPrefs.load(file).directConnect)
-        val out = r.output
-        assertTrue("direct-connect: lan" in out, out)
-        // the security note: which port, who can reach it, who gets through, how to close it, the macOS prompt
-        assertTrue("TCP port 8765" in out && "every network" in out, out)
-        assertTrue("paired to this computer" in out && "refused during the handshake" in out, out)
-        assertTrue("v77-remote config --direct-connect local" in out && "--direct-connect off" in out, out)
-        assertTrue("macOS may ask" in out, out)
-        // restart, the service way — never a foreground `pairlet run`
-        assertTrue("restart the daemon for this to take effect" in out, out)
-        assertTrue("launchctl kickstart -k gui/\$(id -u)/dev.ccpocket.daemon" in out, out)
-        assertFalse("v77-remote run" in out, out)
+        assertTrue(r.statusCode != 0, r.output)
+        assertTrue("never listens on all interfaces" in r.output, r.output)
+        assertNull(DaemonPrefs.load(file).directConnect)
     }
 
     @Test
     fun `restart command follows the platform`(@TempDir dir: File) {
-        val linux = ConfigCmd(File(dir, "a.json"), osName = "Linux").test(listOf("--direct-connect", "lan")).output
+        val linux = ConfigCmd(File(dir, "a.json"), osName = "Linux").test(listOf("--direct-connect", "tailscale")).output
         assertTrue("systemctl --user restart v77-remote-daemon" in linux, linux)
-        val win = ConfigCmd(File(dir, "b.json"), osName = "Windows 11").test(listOf("--direct-connect", "lan")).output
+        val win = ConfigCmd(File(dir, "b.json"), osName = "Windows 11").test(listOf("--direct-connect", "tailscale")).output
         assertTrue("Start-ScheduledTask -TaskName v77-remote-daemon" in win, win)
     }
 
@@ -59,7 +49,7 @@ class ConfigDirectConnectTest {
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
         val r = ConfigCmd(file, osName = "Linux").test(listOf("--direct-connect", "default"))
         assertNull(DaemonPrefs.load(file).directConnect)
-        assertTrue("direct-connect: local (default)" in r.output, r.output)
+        assertTrue("direct-connect: tailscale (default)" in r.output, r.output)
     }
 
     @Test
@@ -67,14 +57,14 @@ class ConfigDirectConnectTest {
         val file = File(dir, "prefs.json")
         val r = ConfigCmd(file, osName = "Linux").test(listOf("--direct-connect", "0.0.0.0"))
         assertTrue(r.statusCode != 0, r.output)
-        assertTrue("local|lan|off" in r.output, r.output)
+        assertTrue("tailscale|local|off" in r.output, r.output)
         assertNull(DaemonPrefs.load(file).directConnect)
     }
 
     @Test
     fun `plain config shows the setting without a restart prompt`(@TempDir dir: File) {
         val r = ConfigCmd(File(dir, "prefs.json"), osName = "Linux").test(emptyList())
-        assertTrue("direct-connect: local (default)" in r.output, r.output)
+        assertTrue("direct-connect: tailscale (default)" in r.output, r.output)
         assertFalse("restart the daemon" in r.output, r.output)
     }
 }

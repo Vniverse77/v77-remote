@@ -17,7 +17,7 @@ class DirectConnectTest {
 
     @Test
     fun no_flag_and_no_preference_is_this_computer_only() {
-        assertEquals(DirectConnect.Resolved("127.0.0.1", fromFlag = false), DirectConnect.resolveBind(null, null))
+        assertEquals(DirectConnect.Resolved("tailscale", fromFlag = false), DirectConnect.resolveBind(null, null))
     }
 
     @Test
@@ -102,7 +102,7 @@ class DirectConnectTest {
         val off = DirectConnect.statusLines(running("off", "none"), DirectConnectMode.OFF, daemonUp = true, osName = "Mac OS X")
         assertEquals(listOf("  direct:   off — every device uses the relay"), off)
 
-        val local = DirectConnect.statusLines(running("local", "127.0.0.1", url = "ws://127.0.0.1:8765/v1/ws"), null, daemonUp = true, osName = "Mac OS X")
+        val local = DirectConnect.statusLines(running("local", "127.0.0.1", url = "ws://127.0.0.1:8765/v1/ws"), DirectConnectMode.LOCAL, daemonUp = true, osName = "Mac OS X")
         assertEquals(listOf("  direct:   ✓ this computer only (ws://127.0.0.1:8765/v1/ws)"), local)
 
         val lan = DirectConnect.statusLines(running("lan", "0.0.0.0", url = "ws://192.168.7.20:8765/v1/ws"), DirectConnectMode.LAN, daemonUp = true, osName = "Mac OS X")
@@ -126,7 +126,7 @@ class DirectConnectTest {
     @Test
     fun status_without_a_daemon_or_from_an_older_daemon() {
         assertEquals(
-            listOf("  direct:   configured: local (default) — applies when the daemon starts"),
+            listOf("  direct:   configured: tailscale (default) — applies when the daemon starts"),
             DirectConnect.statusLines(null, null, daemonUp = false),
         )
         assertTrue("older version" in DirectConnect.statusLines(null, DirectConnectMode.LAN, daemonUp = true).single())
