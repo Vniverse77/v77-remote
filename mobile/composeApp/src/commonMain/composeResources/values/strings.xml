@@ -511,9 +511,10 @@
     <string name="ob_title">Connect your computer</string>
     <string name="ob_sub">Your phone drives the AI coding agent that runs on your computer.</string>
     <!-- ── first run · connect your computer (issue #278 batch 2) ──── -->
-    <string name="fr_step_install">Install V77 Remote on the computer</string>
+    <string name="fr_step_install">Install V77 Remote on the computer (Linux)</string>
+    <string name="fr_tailscale_note">Both devices must be on the same Tailscale network.</string>
     <string name="fr_step_pair_body">Run v77-remote pair on the computer — it shows a six-digit code and a QR.</string>
-    <string name="fr_prereq">Needs the Claude Code CLI on that computer</string>
+    <string name="fr_prereq">Needs Claude Code, Codex or Antigravity (agy) on that computer</string>
     <string name="fr_prereq_what">What's that?</string>
     <string name="fr_prereq_win_body">On Windows the CLI is installed separately, in Windows itself or in WSL. Pairing cannot start without it.</string>
     <string name="fr_prereq_win_cta">Install the Claude Code CLI ›</string>
@@ -521,11 +522,11 @@
     <string name="fr_enter_code">Already installed? Enter code directly</string>
     <string name="fr_demo_sub">No computer needed</string>
     <string name="fr_install_script">Script</string>
-    <string name="fr_install_pkg">Package manager</string>
+    <string name="fr_install_pkg">Manual</string>
     <string name="fr_trust_title">HOW IT STAYS PRIVATE</string>
     <string name="fr_trust_open">Open source — the app and the daemon are both public code you can read.</string>
     <string name="fr_trust_github">View on GitHub</string>
-    <string name="fr_trust_e2e">End-to-end encrypted to your own paired computer. The relay only forwards ciphertext and cannot read it.</string>
+    <string name="fr_trust_e2e">Traffic goes directly between your phone and your computer over your own Tailscale network, end-to-end encrypted. There is no hosted relay.</string>
     <string name="fr_trust_policy">What is sent, where it goes, and who processes it.</string>
     <string name="ob_step_install">Install</string>
     <string name="ob_step_run">Run on login</string>
@@ -651,7 +652,7 @@
     <string name="file_no_inline_preview">No inline preview for this file type</string>
     <string name="file_too_large_fetch">too large to fetch remotely</string>
     <string name="file_open_on_computer">open it on your computer</string>
-    <string name="file_transferring">transferring over relay…</string>
+    <string name="file_transferring">transferring…</string>
     <string name="file_transfer_progress">%1$s of %2$s</string>
     <string name="file_export_request">Request export (needs approval)</string>
     <string name="file_export_waiting">Waiting for approval…</string>
@@ -1488,7 +1489,7 @@
     <string name="conn_relay_title">Tailscale unreachable</string>
     <string name="conn_relay_body">V77 Remote could not reach your computer over Tailscale. Make sure Tailscale is installed and turned on on this phone, signed in to the same tailnet, and that the computer is online.</string>
     <string name="conn_offline_title">Computer offline</string>
-    <string name="conn_offline_body">The relay answered, but the daemon is not running. Start V77 Remote on that computer, or wake it and try again.</string>
+    <string name="conn_offline_body">Tailscale reached the computer, but the daemon is not running. Start V77 Remote on that computer, or wake it and try again.</string>
     <string name="conn_invalid_title">Pairing invalid</string>
     <string name="conn_invalid_body">This computer rejected the stored credential. Retrying will not fix it.</string>
 
@@ -1738,7 +1739,7 @@
     <string name="privacy_gate_what_title">What is sent</string>
     <string name="privacy_gate_what_body">Prompts you type, images you attach, and voice you dictate.</string>
     <string name="privacy_gate_where_title">Where it goes</string>
-    <string name="privacy_gate_where_body">End-to-end encrypted to your own paired computer — nowhere else. The relay only forwards ciphertext and cannot read it.</string>
+    <string name="privacy_gate_where_body">Directly to your own paired computer over your Tailscale network, end-to-end encrypted — nowhere else. There is no hosted relay.</string>
     <string name="privacy_gate_who_title">Who processes it</string>
     <string name="privacy_gate_who_body">The coding agent CLI you installed and signed in on your computer (for example Claude Code). It talks to its model provider under your own account and terms. V77 Remote includes no third-party AI service and holds no AI credentials.</string>
     <string name="privacy_gate_voice_title">Voice dictation</string>
@@ -1746,7 +1747,7 @@
     <string name="privacy_gate_demo">Demo mode runs entirely on this device with sample data.</string>
     <string name="privacy_gate_diagram_e2e">end-to-end encrypted</string>
     <string name="privacy_gate_diagram_phone">phone</string>
-    <string name="privacy_gate_diagram_relay">relay forwards ciphertext</string>
+    <string name="privacy_gate_diagram_relay">direct over Tailscale</string>
     <string name="privacy_gate_diagram_computer">your computer</string>
     <string name="privacy_gate_policy">Privacy policy</string>
     <string name="privacy_gate_agree">Agree and continue</string>
