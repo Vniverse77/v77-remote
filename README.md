@@ -14,7 +14,7 @@ V77 Remote lets you drive the coding agents that run on your own Linux machine f
 - **No automatic updates:** you install new builds yourself.
 - **Linux and Android only.** iOS, macOS, Windows and HarmonyOS packaging are not maintained here.
 - **Renamed:** app "V77 Remote", CLI `v77-remote`, daemon `v77-remote-daemon`, state directory `~/.v77-remote`, link scheme `v77remote://`.
-- **Google Antigravity CLI (`agy`) backend: in development.** Human-driven prompts only. Not available yet.
+- **Google Antigravity CLI (`agy`) backend (preview).** Pick "Antigravity" and a Gemini model when you start a session. Human-driven prompts only, as Google requires: the app and daemon never re-send, queue, schedule or retry a prompt for agy. Run `agy` once in a terminal to log in first. Details: [docs/v77/agy-backend.md](docs/v77/agy-backend.md).
 - **Blue V77 theme.**
 
 ## What you need
@@ -40,7 +40,7 @@ If the Pairlet daemon also runs on the same machine, its ports collide with the 
 
 ## Supported agents
 
-Claude Code, OpenAI Codex, OpenCode, Kimi Code (preview), ZCode and DeepSeek, as inherited from Pairlet. They are not equivalent (for example, OpenCode has no interactive approval and several agents have no diff view); the upstream capability matrix is the reference. The `agy` backend is in development.
+Claude Code, OpenAI Codex, OpenCode, Kimi Code (preview), ZCode and DeepSeek, as inherited from Pairlet. They are not equivalent (for example, OpenCode has no interactive approval and several agents have no diff view); the upstream capability matrix is the reference. Google Antigravity (`agy`) is added here as a preview.
 
 ## Build from source
 
