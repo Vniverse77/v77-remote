@@ -271,14 +271,19 @@ fun App(scope: CoroutineScope) {
             dev.ccpocket.app.secure.SecureStore::getString, dev.ccpocket.app.secure.SecureStore::putString,
         )
     }
-    val repo = remember { PocketRepository(scope) }
+    val repo = remember { dev.ccpocket.app.data.SharedRuntime.repo ?: PocketRepository(scope) }
     // one live link per paired computer: the primary repo keeps its exact semantics; the coordinator
     // maintains pinned satellites for the other bindings so the whole fleet is live at once
-    val fleet = remember { dev.ccpocket.app.data.FleetCoordinator(scope, repo).also { dev.ccpocket.app.data.FleetRuntime.coordinator = it; it.start() } }
+    val fleet = remember { dev.ccpocket.app.data.SharedRuntime.fleet?.takeIf { it.primary === repo } ?: dev.ccpocket.app.data.FleetCoordinator(scope, repo).also { dev.ccpocket.app.data.FleetRuntime.coordinator = it; it.start() } }
     // fleet surfaces (machine-first triage) overlay the content stack from anywhere: header machine
     // name → Fleet home; attention banner / cross-machine banner → inbox. UI-local like the sheets.
     var fleetOpen by remember { mutableStateOf(false) }
     var inboxOpen by remember { mutableStateOf(false) }
+    // a tapped approval notification (local, Android): show the approval inbox
+    val inboxRequested by dev.ccpocket.app.push.BackgroundNotify.openInbox.collectAsState()
+    LaunchedEffect(inboxRequested) {
+        if (inboxRequested) { inboxOpen = true; fleetOpen = false; dev.ccpocket.app.push.BackgroundNotify.openInbox.value = false }
+    }
     var appForeground by remember { mutableStateOf(true) }
     // app_launch, the paired computer's reconnect, an OS-delivered link and a tapped push — all held until the
     // 5.1.2(i) data disclosure below is accepted (a route arriving earlier waits, it is not dropped)
