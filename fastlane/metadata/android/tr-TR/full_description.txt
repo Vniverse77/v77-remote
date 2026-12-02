@@ -1,0 +1,23 @@
+V77 Remote, kendi Linux bilgisayarında çalışan kodlama ajanlarını Android telefondan yönetmeni sağlar. Ajan bilgisayarda çalışmaya devam eder. Telefon çıktıyı gösterir, izin isteklerini yanıtlar, oturumları sürdürür ve farkları (diff) gösterir. Claude Code, OpenAI Codex, Google Antigravity (önizleme) ve diğer komut satırı ajanlarını destekler.
+
+Bu uygulama, heypandax tarafından geliştirilen Pairlet'in (MIT lisansı) bir çatalıdır. Uzaktan kontrol fikri, protokol ve uygulamanın büyük kısmı onların emeğidir. Bu çatal bağlantı modelini değiştirir ve barındırılan hizmetleri kaldırır.
+
+Nasıl çalışır
+* Bir Linux bilgisayara (x86_64) V77 Remote arka plan hizmetini (daemon) kurarsın. Projenin sürümler sayfasından ayrı indirilir; onsuz uygulama işe yaramaz.
+* Telefon, daemon'a Tailscale üzerinden doğrudan bağlanır. Barındırılan aktarıcı ve hesap yoktur. İki cihaz da aynı Tailscale ağında oturum açmış olmalıdır. Tailscale dışındaki adresler reddedilir.
+* Telefon ile bilgisayar arasındaki trafik uçtan uca şifrelidir.
+* Daemon'un yazdırdığı QR kodu tarayarak ya da adres ve 6 haneli kodu girerek eşleştirirsin.
+
+Gizlilik
+* Telemetri, analiz, çökme raporu ve reklam yoktur.
+* Google hizmeti ve anlık bildirim servisi yoktur. Uygulama yalnızca eşleştirdiğin bilgisayarla konuşur.
+* Uygulama kamera (QR eşleştirme), mikrofon (isteğe bağlı sesle yazma) ve bildirim izni ister.
+
+Bilgisayar olmadan da göz atabilirsin: ilk ekranda "Explore the demo instead" seçeneğini kullan.
+
+Sınırlar
+* Tailscale gereklidir; ayrı bir uygulamadır ve kendin kurarsın.
+* Yalnızca Linux bilgisayarlar. Ajanların desteği farklıdır (bazılarında onay istemi ya da diff görünümü yoktur).
+* Bu bir prototiptir.
+
+Kaynak kodu, hata bildirimi ve daemon indirmesi: https://github.com/Vniverse77/v77-remote

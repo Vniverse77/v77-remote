@@ -1,0 +1,23 @@
+V77 Remote lets you drive the coding agents that run on your own Linux computer from an Android phone. The agent keeps running on the computer. The phone shows its output, answers permission prompts, continues sessions and shows diffs. It supports Claude Code, OpenAI Codex, Google Antigravity (preview) and other command line agents.
+
+This is a fork of Pairlet by heypandax (MIT license). The remote control idea, the protocol and most of the app are their work. This fork changes the connection model and removes the hosted services.
+
+How it works
+* You install the V77 Remote daemon on a Linux PC (x86_64). It is a separate download from the project's releases page and the app does nothing useful without it.
+* The phone connects directly to the daemon over Tailscale. There is no hosted relay and no account. Both devices must be signed in to the same Tailscale network. Hosts outside Tailscale are refused.
+* Traffic between phone and computer is end-to-end encrypted.
+* Pair by scanning the QR code that the daemon prints, or type the host and the 6 digit code.
+
+Privacy
+* No telemetry, no analytics, no crash reporting, no ads.
+* No Google services and no push service. The app only talks to the computer you paired it with.
+* The app asks for the camera (QR pairing), the microphone (optional voice input) and notifications.
+
+You can look around without a computer: choose "Explore the demo instead" on the first screen.
+
+Limits
+* Tailscale is required and is a separate app that you install yourself.
+* Linux computers only. Agents differ in what they support (for example some have no approval prompts or diff view).
+* This is a prototype. There are no automatic update notifications for agent events yet.
+
+Source code, issues and the daemon download: https://github.com/Vniverse77/v77-remote

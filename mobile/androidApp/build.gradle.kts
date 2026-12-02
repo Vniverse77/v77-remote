@@ -32,10 +32,21 @@ android {
         }
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }
+    // F-Droid rejects the Google-signed dependency metadata block in the APK/AAB
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Keep gradle.properties (read by F-Droid UpdateCheckData) in step with the computed versionCode.
+providers.gradleProperty("appVersionCode").orNull?.let { declared ->
+    val computed = android.defaultConfig.versionCode.toString()
+    if (declared != computed) logger.warn("WARNING: gradle.properties appVersionCode=$declared but the build version gives $computed (bump gradle.properties for F-Droid)")
 }
 
 // The Android entry activity and platform implementations live in the shared KMP library.

@@ -1,0 +1,2 @@
+Onboarding fixes: smoother header, pinned button, Linux and Tailscale setup steps.
+New V77 Remote icon. Smoother project list.

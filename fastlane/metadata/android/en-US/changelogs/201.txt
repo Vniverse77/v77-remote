@@ -1,0 +1,2 @@
+New V77 Remote icon.
+Project list no longer jumps on refresh.
