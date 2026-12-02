@@ -45,8 +45,14 @@ import kotlinx.serialization.encodeToString
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-/** Production relay; users connect here by default so `run`/`service-install` need no URL. */
-const val DEFAULT_RELAY = RelayEndpoint.DEFAULT
+/**
+ * `--relay` default: NOT a hosted relay. "tailnet" means "serve the broker inside this daemon, on this computer's
+ * Tailscale address only" (see docs/v77/tailnet-direct.md). An explicit `--relay URL` must also be a tailnet host.
+ */
+const val DEFAULT_RELAY = "tailnet"
+
+/** Default port of the embedded tailnet broker (pairing + E2E data plane); the direct listener keeps 8765. */
+const val DEFAULT_RELAY_PORT = 8766
 
 /** Pick the most likely LAN IPv4 address: a physical, non-virtual site-local (RFC1918) address. */
 fun lanIp(): String? {
@@ -162,7 +168,8 @@ internal class RunCmd(
     private val kimiBin by option("--kimi-bin", help = "kimi executable (default: auto-detect the installed Kimi Code CLI)")
     private val zcodeBin by option("--zcode-bin", help = "zcode executable (default: auto-detect the official ZCode app/CLI)")
     private val dshBin by option("--dsh-bin", help = "dsh executable (default: auto-detect the installed DeepSeek Harness)")
-    private val relay by option("--relay", help = "relay wss base").default(DEFAULT_RELAY)
+    private val relayOpt by option("--relay", help = "broker base URL. Default `tailnet`: the daemon serves its own broker on its Tailscale address. A custom URL must be a Tailscale host (100.x.y.z or *.ts.net)").default(DEFAULT_RELAY)
+    private val relayPort by option("--relay-port", help = "port of the embedded tailnet broker (bound to the Tailscale IP only)").int().default(DEFAULT_RELAY_PORT)
     // Removed options, kept hidden so an old command line gets an explanation instead of clikt's
     // "no such option": --local (the unencrypted LAN server) refuses to start; --host only ever applied
     // to it, so a launch script still carrying it just gets a warning.
@@ -174,7 +181,7 @@ internal class RunCmd(
         "--direct-bind",
         help = "relay mode: also listen for E2E direct connections on this interface (paired devices skip the relay). " +
             "Default: the `v77-remote config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
-            "Pass 0.0.0.0 to open it to your LAN (still Noise-gated), or 'none' to disable; overrides the setting",
+            "Values: tailscale (default; this computer's Tailscale IP), a 100.x.y.z / *.ts.net address, local (127.0.0.1) or none. 0.0.0.0 is refused; overrides the setting",
     )
     private val pairPort by option("--pair-port", help = "loopback port for the `pair` command").int().default(8799)
     private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
@@ -190,8 +197,7 @@ internal class RunCmd(
         if (removedLocal) throw com.github.ajalt.clikt.core.CliktError(
             "`run --local` (unencrypted LAN mode) has been removed: it had no pairing, no authentication and no encryption.\n" +
                 "Use `v77-remote run` (relay mode) and pair with `v77-remote pair`. Paired devices on the same network still connect " +
-                "directly, end-to-end encrypted — open that to your LAN with `v77-remote config --direct-connect lan` " +
-                "(or `--direct-bind 0.0.0.0` on the command line) and restart the daemon.",
+                "directly, end-to-end encrypted — the direct listener binds to your Tailscale address only (`v77-remote config --direct-connect tailscale`).",
         )
         if (removedHost != null) {
             echo("note: --host only applied to the removed --local mode and is ignored; use --direct-bind for the E2E direct listener", err = true)
@@ -263,10 +269,34 @@ internal class RunCmd(
             echo("(the daemon signs in separately: if sessions report auth errors, sign in from the app's Settings → Account)")
         }
         val identity = Identity.loadOrCreate()
+        // Tailscale-only transport: find our tailnet address (waits for tailscaled at boot), then serve the
+        // broker on it — never 0.0.0.0, never a hosted relay.
+        val tailIp: String? = dev.ccpocket.daemon.net.TailscaleNet.awaitIpv4(timeoutMs = if (relayOpt == DEFAULT_RELAY) 60_000 else 0)
+        val relay: String = if (relayOpt == DEFAULT_RELAY) {
+            val ip = tailIp ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
+            val dbFile = java.io.File(Identity.defaultPath().parentFile, "relay.db").also { it.parentFile?.mkdirs() }
+            val store = dev.ccpocket.relay.store.SqliteRelayStore(dev.ccpocket.relay.store.Db.open(dbFile.path))
+            runCatching { dev.ccpocket.relay.RelayServer(ip, relayPort, store).start() }.getOrElse {
+                throw com.github.ajalt.clikt.core.CliktError("could not start the tailnet broker on $ip:$relayPort (${it.message}) — port in use? use --relay-port")
+            }
+            "ws://$ip:$relayPort"
+        } else {
+            RelayEndpoint.tailnetRefusal(relayOpt)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
+            relayOpt
+        }
         // Where the direct listener binds: `--direct-bind` if given, else `config --direct-connect`
         // (local / lan / off), else 127.0.0.1. Read once here — a changed setting needs a restart.
         val direct = DirectConnect.resolveBind(directBindFlag, prefs.directConnect)
-        val directBind = direct.bind
+        val directBind = when (direct.bind) {
+            DirectConnect.TAILSCALE_BIND -> tailIp ?: dev.ccpocket.daemon.net.TailscaleNet.findIpv4()
+                ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
+            "0.0.0.0", "::", "" -> throw com.github.ajalt.clikt.core.CliktError(
+                "refusing to listen on all interfaces: V77 Remote binds only to the Tailscale address. Use --direct-bind tailscale (default), local, or none.")
+            DirectConnect.NONE, "127.0.0.1", "localhost", "::1" -> direct.bind
+            else -> direct.bind.also { b ->
+                RelayEndpoint.tailnetRefusal(b)?.let { throw com.github.ajalt.clikt.core.CliktError("--direct-bind: $it") }
+            }
+        }
         // What DaemonInfo advertises after each handshake: where paired devices can reach us without
         // the relay. Bind-specific IP → advertise it; 0.0.0.0 → advertise the current LAN IP (recomputed
         // per handshake, so a DHCP move heals itself); none/no usable interface → null (devices clear
@@ -421,8 +451,11 @@ internal class PairCmd : CliktCommand(name = "pair") {
                     echo("")
                     echo("  Open V77 Remote on your phone and scan this — or type the code (valid ${info.ttlSec}s):")
                     echo("")
-                    echo(QrTerminal.render("v77remote://pair?code=${info.code}"))
+                    val link = "v77remote://pair?relay=${info.relay}&acct=${info.accountId}&dpk=${info.daemonPub}&ticket=${info.ticket}"
+                    echo(QrTerminal.render(link))
+                    echo("        host:  ${RelayEndpoint.authorityOf(info.relay)}   (Tailscale must be on, on the phone too)")
                     echo("        code:  ${info.code.chunked(3).joinToString(" ")}")
+                    echo("        link:  $link")
                     echo("")
                     awaitPairing(info)
                     return@runBlocking
@@ -436,7 +469,7 @@ internal class PairCmd : CliktCommand(name = "pair") {
                 kotlinx.coroutines.delay(3_000)
             }
             echo("✗ pairing failed — the daemon can't reach the relay ($lastBody)")
-            echo("  likely: no internet, or a proxy/firewall blocking $DEFAULT_RELAY, or the relay is down.")
+            echo("  likely: Tailscale is down on this computer, or the daemon's tailnet broker is not running.")
             echo("  inspect: v77-remote status")
             throw com.github.ajalt.clikt.core.ProgramResult(1)
         } finally {
@@ -694,7 +727,7 @@ private class StatusCmd : CliktCommand(name = "status") {
                     echo("  relay:    ✓ attached${st.lastPongAgeMs?.let { " — liveness ${it / 1000}s ago" } ?: ""}")
                 } else {
                     healthy = false
-                    echo("  relay:    ✗ link down (reconnecting — backoff reaches 30s; check network/proxy to $DEFAULT_RELAY)")
+                    echo("  relay:    ✗ link down (reconnecting — backoff reaches 30s; check that Tailscale is running)")
                 }
             }
             // 1b. the E2E direct listener: what the daemon runs vs what `config --direct-connect` asks for
@@ -763,12 +796,12 @@ internal class ConfigCmd(
 
     private val directConnect by option(
         "--direct-connect",
-        help = "local|lan|off — who can reach the daemon's end-to-end encrypted direct listener (port 8765), " +
-            "which lets paired devices skip the relay. local (default) = only apps on this computer; lan = also " +
-            "phones on the same network (listens on all interfaces; every connection must pass the paired-device " +
-            "handshake); off = everything goes through the relay. `run --direct-bind` overrides it. " +
+        help = "tailscale|local|off — who can reach the daemon's end-to-end encrypted direct listener (port 8765), " +
+            "which lets paired devices connect directly. tailscale (default) = only on this computer's Tailscale " +
+            "address (every connection must pass the paired-device handshake); local = only apps on this computer; " +
+            "off = everything goes through the embedded broker. `lan` is not supported. `run --direct-bind` overrides it. " +
             "Takes effect on daemon restart.",
-        metavar = "local|lan|off",
+        metavar = "tailscale|local|off",
     )
 
     override fun run() {
@@ -795,8 +828,8 @@ internal class ConfigCmd(
             when (raw.trim().lowercase()) {
                 "default", "unset" -> prefs.setDirectConnect(null)
                 else -> prefs.setDirectConnect(
-                    DirectConnectMode.parse(raw)
-                        ?: throw com.github.ajalt.clikt.core.CliktError("--direct-connect takes local|lan|off"),
+                    DirectConnectMode.parse(raw)?.takeIf { it != DirectConnectMode.LAN }
+                        ?: throw com.github.ajalt.clikt.core.CliktError("--direct-connect takes tailscale|local|off (lan is not supported: V77 Remote never listens on all interfaces)"),
                 )
             }
         }
@@ -814,7 +847,7 @@ internal class ConfigCmd(
             when (directMode) {
                 DirectConnectMode.LAN -> DirectConnect.lanNotice().forEach { echo(it) }
                 DirectConnectMode.OFF -> echo("direct-connect off: the desktop App on this computer will use the relay too.")
-                DirectConnectMode.LOCAL -> {}
+                DirectConnectMode.LOCAL, DirectConnectMode.TAILSCALE -> {}
             }
         }
         if (isolatedClaudeAuth != null || autoUpdate != null || dshBin != null || clearDshBin || directConnect != null) {

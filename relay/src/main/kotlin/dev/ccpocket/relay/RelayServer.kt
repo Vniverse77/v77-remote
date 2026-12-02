@@ -123,6 +123,9 @@ class RelayServer(
 
     fun run() { server().start(wait = true) }
 
+    /** Start in the background (the daemon embeds the relay and keeps its own main thread). */
+    fun start() { server().start(wait = false) }
+
     /** The configured engine, unstarted — tests start it on port 0 and resolve the bound port. */
     internal fun server() =
         embeddedServer(CIO, host = host, port = port) {

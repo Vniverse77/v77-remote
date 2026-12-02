@@ -219,6 +219,7 @@ compose.desktop {
 // a 200k catch-all behind, so a real 628k / 1M Opus session displayed 316%. Give each Test task a private,
 // freshly-cleared store instead. A task-specific path also keeps parallel test tasks from sharing state.
 tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("v77.allowLoopbackRelay", "1") // tests use loopback fake relays; the app refuses them
     systemProperty("ccpocket.live", providers.gradleProperty("ccpocketLive").getOrElse("0"))
     val testStore = temporaryDir.resolve("secure-store.properties")
     systemProperty("ccpocket.secureStore.file", testStore.absolutePath)

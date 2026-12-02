@@ -62,7 +62,7 @@ class MainStartupGateTest {
             }
             val msg = e.message.orEmpty()
             assertTrue("has been removed" in msg, msg)
-            assertTrue("--direct-bind 0.0.0.0" in msg, msg)
+            assertTrue("tailscale" in msg, msg)
         }
     }
 }

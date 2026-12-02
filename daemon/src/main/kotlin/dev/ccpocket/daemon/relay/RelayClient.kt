@@ -320,7 +320,8 @@ class RelayClient(
     /** Queue a plain notification for the phone (e.g. "new daemon version"). The relay only actually
      *  pushes when no device is attached — an attached user doesn't need APNs to hear from us. */
     suspend fun notifyPhone(title: String, body: String) {
-        controlOutbox.send(NotifyPush(title = title, body = body, workdir = "", sessionId = null))
+        // V77 Remote: no push of any kind leaves this computer (no relay, no FCM/APNs). A local Android
+        // foreground service is the planned replacement. Intentionally a no-op.
     }
 
     /** Re-send `DaemonInfo` to attached devices — how a newly-learned release version (issue #200)

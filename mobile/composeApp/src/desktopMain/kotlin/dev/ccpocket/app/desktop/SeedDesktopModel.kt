@@ -219,7 +219,7 @@ open class SeedDesktopModel : DesktopModel {
         ),
     )
     override val appVersion = "0.1.0"
-    override val relayUrl = "wss://pocket.ark-nexus.cc"
+    override val relayUrl = "ws://100.64.0.1:8766"
     // demo/screenshot data: never show the developer-machine "Launch Dia" pill, whatever the host has installed
     override val diaCdpAvailable = false
     override var defaultAgent by mutableStateOf(AgentKind.CLAUDE)

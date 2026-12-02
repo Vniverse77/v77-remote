@@ -109,6 +109,7 @@ object Pairing {
         client: HttpClient,
         role: BindingRole,
     ): PairedDaemon {
+        dev.ccpocket.app.net.requireTailnetUrl(info.relay) // never POST a ticket to a non-tailnet host
         val httpBase = RelayEndpoint.httpBase(info.relay)
         val resp = client.post("$httpBase/v1/pair/redeem") {
             setBody("""{"ticket":"${info.ticket}","devicePubKey":"${B64Url.encode(keys.publicRaw)}"}""")
@@ -126,15 +127,26 @@ object Pairing {
     ): PairedDaemon =
         redeemCredential(info, keys, client, role).also { upsert(it); setActive(it.accountId) }
 
-    /** The relay this app pairs against (the daemon dials the same one). Override in Advanced if self-hosting. */
-    const val DEFAULT_RELAY = RelayEndpoint.DEFAULT
+    /** Default port of the daemon's embedded tailnet broker (`v77-remote run --relay-port`). */
+    const val DEFAULT_BROKER_PORT = 8766
 
-    /** Resolve a 6-digit code typed by the user into the full pairing info (relay-assisted path). */
-    suspend fun resolveCode(code: String, client: HttpClient): PairingInfo {
-        val httpBase = RelayEndpoint.httpBase(DEFAULT_RELAY)
+    /**
+     * Resolve a typed pairing code. There is no hosted service to ask, so the input must carry the computer's
+     * Tailscale address as printed by `v77-remote pair`: `100.64.1.2 123456`, `100.64.1.2:8766 123456`,
+     * or `my-pc.tailnet.ts.net 123456` (separator: space, `#` or `/`).
+     */
+    suspend fun resolveCode(input: String, client: HttpClient): PairingInfo {
+        val parts = input.trim().split(Regex("[\\s#/]+")).filter { it.isNotEmpty() }
+        val code = parts.firstOrNull { it.length == 6 && it.all(Char::isDigit) }
+        val hostPart = parts.firstOrNull { it != code }
+        if (code == null || hostPart == null) error("enter the computer's Tailscale address and the 6-digit code, e.g. 100.64.1.2 123456 (or scan the QR)")
+        val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(hostPart)
+        val relay = "ws://" + (if (hp != null && hp.port == null) "$hostPart:$DEFAULT_BROKER_PORT" else hostPart)
+        dev.ccpocket.app.net.requireTailnetUrl(relay)
+        val httpBase = RelayEndpoint.httpBase(relay)
         val resp = client.post("$httpBase/v1/pair/code") { setBody("""{"code":"$code"}""") }.bodyAsText()
         val payload = runCatching { json.decodeFromString<PairCodePayload>(resp) }.getOrElse { error("invalid or expired code") }
-        return PairingInfo(DEFAULT_RELAY, payload.accountId, payload.daemonPub, payload.ticket)
+        return PairingInfo(relay, payload.accountId, payload.daemonPub, payload.ticket)
     }
 
     // ── paired-daemon store: a list of bindings + which one is active ───────────────────────────────
