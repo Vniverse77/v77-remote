@@ -13,7 +13,9 @@ android {
         applicationId = "com.vniverse77.v77remote"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
+        // 0.2.0 -> 200, 1.4.12 -> 10412: newer releases always install over older ones
+        versionCode = appVersionName.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+            .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }.coerceAtLeast(1)
         versionName = appVersionName // single source of truth (see top); lockstep with iOS CFBundleShortVersionString
     }
     // release signing comes from ~/.gradle/gradle.properties (V77REMOTE_KEYSTORE*, CCPOCKET_KEYSTORE* still
