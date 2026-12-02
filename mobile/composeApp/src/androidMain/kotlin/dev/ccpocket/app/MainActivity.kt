@@ -14,7 +14,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.fragment.app.FragmentActivity
 import dev.ccpocket.app.lock.initAppLock
+import dev.ccpocket.app.push.BackgroundNotify
+import dev.ccpocket.app.push.BackgroundNotifyController
+import dev.ccpocket.app.push.BackgroundNotifyPlatform
+import dev.ccpocket.app.push.BackgroundNotifyPrefs
 import dev.ccpocket.app.push.NotificationChannels
+import dev.ccpocket.app.data.SharedRuntime
 import dev.ccpocket.app.secure.initSecureStore
 import dev.ccpocket.app.share.initFileExport
 import dev.ccpocket.app.ui.App
@@ -22,7 +27,31 @@ import dev.ccpocket.app.voice.initVoice
 
 // FragmentActivity (not ComponentActivity) so androidx.biometric BiometricPrompt can host its dialog (issue #109).
 class MainActivity : FragmentActivity() {
-    private val requestNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var enableCallback: ((Boolean) -> Unit)? = null
+    private val requestNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        enableCallback?.invoke(granted); enableCallback = null
+    }
+
+    private val bgPlatform = object : BackgroundNotifyPlatform {
+        override fun requestEnable(onResult: (Boolean) -> Unit) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ) { onResult(true); return }
+            enableCallback = onResult
+            requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        override fun openChannelSettings(channelId: String) {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, channelId))
+            }
+        }
+        // Shows the system list; the app never requests REQUEST_IGNORE_BATTERY_OPTIMIZATIONS itself.
+        override fun openBatterySettings() {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,11 +71,27 @@ class MainActivity : FragmentActivity() {
         initUrlOpener(this)
         initFileExport(this)
         setupNotifications()
+        // the link + fleet belong to the process, so a foreground service can keep them alive without the UI
+        val fleet = SharedRuntime.ensure()
+        BackgroundNotify.platform = bgPlatform
+        BackgroundNotifyController.install(this, SharedRuntime.scope!!, fleet)
         setContent {
             val scope = rememberCoroutineScope()
             App(scope)
         }
         routeFromIntent(intent) // cold start: launched by tapping a task-complete notification
+    }
+
+    override fun onStart() { super.onStart(); BackgroundNotifyController.foreground.value = true }
+    override fun onStop() { BackgroundNotifyController.foreground.value = false; super.onStop() }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // finished with background mode off: back to the old model (links die with the UI)
+        if (isFinishing && !BackgroundNotifyPrefs.enabled.value) {
+            BackgroundNotifyController.uninstall()
+            SharedRuntime.shutdown()
+        }
     }
 
     /** Warm start: the activity is already running when a notification is tapped. */
@@ -70,6 +115,7 @@ class MainActivity : FragmentActivity() {
             DeepLink.handle(it.toString())
             return
         }
+        if (intent?.getBooleanExtra("open_inbox", false) == true) { BackgroundNotify.openInbox.value = true; return }
         intent?.getStringExtra("hid")?.let { PushRoute.openHandoff(it); return }
         val wd = intent?.getStringExtra("wd") ?: return
         val sid = intent.getStringExtra("sid") ?: return
@@ -80,10 +126,6 @@ class MainActivity : FragmentActivity() {
      *  sent to the relay once notifications are on AND a relay link attaches (see PocketRepository). */
     private fun setupNotifications() {
         getSystemService(NotificationManager::class.java)?.let(NotificationChannels::ensureChannel)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        // POST_NOTIFICATIONS is requested when the user turns on Settings > Background notifications (see bgPlatform)
     }
 }

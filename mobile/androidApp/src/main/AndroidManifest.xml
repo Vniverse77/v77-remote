@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- opt-in "Background notifications": a foreground service keeps the link to the user's own computer alive -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
 
     <application
         android:label="V77 Remote"
@@ -44,6 +47,14 @@
                 <data android:scheme="v77remote" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name="dev.ccpocket.app.push.BackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
+        <receiver
+            android:name="dev.ccpocket.app.push.ApprovalActionReceiver"
+            android:exported="false" />
 
         <!-- session-file export (issue #67): mints read-only uris for the share sheet / viewers -->
         <provider

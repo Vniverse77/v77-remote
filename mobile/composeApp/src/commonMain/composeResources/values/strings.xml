@@ -2344,4 +2344,14 @@
     <string name="quota_reset_expires">Expires: %1$s</string>
     <string name="quota_reset_retry">Check reset result again</string>
     <string name="updates_daemon_controls_paused">The computer daemon is updating. New messages and sessions are paused. You can still read history, answer existing approvals or questions, and stop running tasks.</string>
+    <string name="bg_notify_title">Background notifications</string>
+    <string name="bg_notify_sub">Keep the connection alive when the app is closed, and show approval requests as notifications (Allow once / Deny). Nothing is sent to any cloud service.</string>
+    <string name="bg_notify_finished">Notify when a turn finishes</string>
+    <string name="bg_notify_finished_sub">Shows an agent-finished alert while the app is in the background.</string>
+    <string name="bg_notify_channels">Notification channels</string>
+    <string name="bg_notify_channel_approvals">Approvals</string>
+    <string name="bg_notify_channel_finished">Finished</string>
+    <string name="bg_notify_channel_service">Connection</string>
+    <string name="bg_notify_battery_hint">If notifications arrive late, set V77 Remote to Unrestricted battery use.</string>
+    <string name="bg_notify_battery_open">Battery settings</string>
 </resources>

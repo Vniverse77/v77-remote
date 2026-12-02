@@ -343,13 +343,9 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
     }
 
     SectionLabel(stringResource(Res.string.notifications_section))
-    ToggleRow(
-        label = stringResource(Res.string.notify_on_complete),
-        sub = stringResource(Res.string.notify_on_complete_sub),
-        checked = repo.notificationsOn.value,
-        onChange = { repo.setNotificationsEnabled(it) },
-    )
+    // (the upstream cloud-push "Notify when a task finishes" switch is gone: there is no FCM/relay push here)
     // (no cloud push in V77 Remote: the push status row is intentionally not shown)
+    BackgroundNotifySection()
 
     // The Whisper switch only where a native dictation engine exists to choose against (iOS) — elsewhere whisper is
     // already the only voice path and the toggle would be a no-op. "After dictation" (voice input v2) on the phone
@@ -1445,5 +1441,54 @@ fun AboutRow(label: String, value: String, onClick: (() -> Unit)? = null, onClic
     ) {
         Text(label, color = Tok.tx2, fontSize = 13.5.sp, style = tightCenter(13.5.sp), modifier = Modifier.weight(1f))
         Text(value, color = Tok.tx, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, maxLines = 1, style = tightCenter(12.5.sp))
+    }
+}
+
+/** Local, opt-in background notifications (Android): approval + finished alerts kept alive by a foreground service. */
+@Composable
+private fun BackgroundNotifySection() {
+    val platform = dev.ccpocket.app.push.BackgroundNotify.platform ?: return
+    val prefs = dev.ccpocket.app.push.BackgroundNotifyPrefs
+    ToggleRow(
+        label = stringResource(Res.string.bg_notify_title),
+        sub = stringResource(Res.string.bg_notify_sub),
+        checked = prefs.enabled.value,
+        onChange = { on ->
+            if (!on) prefs.setEnabled(false)
+            else platform.requestEnable { granted -> if (granted) prefs.setEnabled(true) }
+        },
+    )
+    if (!prefs.enabled.value) return
+    ToggleRow(
+        label = stringResource(Res.string.bg_notify_finished),
+        sub = stringResource(Res.string.bg_notify_finished_sub),
+        checked = prefs.finished.value,
+        onChange = { prefs.setFinished(it) },
+    )
+    Text(
+        stringResource(Res.string.bg_notify_channels), color = Tok.tx2, fontSize = 11.5.sp,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Row(Modifier.fillMaxWidth()) {
+        listOf(
+            "approvals" to Res.string.bg_notify_channel_approvals,
+            "finished" to Res.string.bg_notify_channel_finished,
+            "service" to Res.string.bg_notify_channel_service,
+        ).forEach { (id, label) ->
+            Text(
+                stringResource(label), color = Tok.accent, fontSize = 12.sp,
+                modifier = Modifier.clickable { platform.openChannelSettings(id) }.padding(end = 12.dp, top = 4.dp, bottom = 8.dp),
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.bg_notify_battery_hint), color = Tok.muted, fontSize = 11.5.sp,
+            lineHeight = 16.sp, modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(Res.string.bg_notify_battery_open), color = Tok.accent, fontSize = 12.sp,
+            modifier = Modifier.clickable { platform.openBatterySettings() }.padding(8.dp),
+        )
     }
 }
