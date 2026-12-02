@@ -99,9 +99,9 @@ class OnboardingCtaTelemetryTest {
      * Only for controls in the guide's scrolling body, which is taller than the 402 × 874 viewport:
      * `performScrollTo` on a node with no scrollable ancestor throws rather than no-opping.
      */
-    private fun SkikoComposeUiTest.tapText(text: String) {
+    private fun SkikoComposeUiTest.tapText(text: String, scroll: Boolean = true) {
         val node = onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst()
-        node.performScrollTo()
+        if (scroll) node.performScrollTo()
         node.performClick()
         waitForIdle()
     }
@@ -120,7 +120,7 @@ class OnboardingCtaTelemetryTest {
             "onboarding_shown must fire with only its visit bucket, saw $seen",
         )
 
-        tapText(str(Res.string.fr_cta))
+        tapText(str(Res.string.fr_cta), scroll = false) // pinned below the scroller
         tapText(str(Res.string.fr_enter_code))
         tapText(str(Res.string.pair_demo))
         assertEquals(

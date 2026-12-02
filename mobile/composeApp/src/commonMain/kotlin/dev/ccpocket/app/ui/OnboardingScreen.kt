@@ -22,13 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -56,53 +57,37 @@ import dev.ccpocket.app.ui.entry.CopyableCommand
 import dev.ccpocket.app.ui.entry.EntryPrimaryButton
 import dev.ccpocket.app.ui.entry.EntryQuietAction
 import dev.ccpocket.app.ui.entry.EntryRouteRow
-import dev.ccpocket.app.ui.entry.EntryStateBlock
 import dev.ccpocket.app.ui.session.Hairline
-import dev.ccpocket.app.ui.session.StateMark
-import dev.ccpocket.app.ui.session.StateTone
 import org.jetbrains.compose.resources.stringResource
 
-/** The desktop platforms the install command differs across. Ordered by share, not alphabetically. */
-private val PLATFORMS = listOf("macOS", "Windows", "Linux")
-
 /**
- * The REAL install command per platform, from the repository's own distribution scripts.
+ * The REAL install commands (Linux only), from the repository's own distribution scripts.
  *
  * The design mock carries package-manager one-liners (`brew install …`, `winget install …`) as PLACEHOLDERS —
  * its own notes say so. Substituting them would print a command that does not exist, on the one screen whose
- * entire job is a command the user must type on another machine. These are the shipped ones; the shipped
- * package-manager alternatives are [PACKAGE_COMMANDS], and they are verbatim for the same reason.
+ * entire job is a command the user must type on another machine. These are the shipped ones.
  */
-private val INSTALL_COMMANDS = mapOf(
-    "macOS" to "curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash",
-    "Windows" to "irm https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.ps1 | iex",
-    "Linux" to "curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash",
-)
+private const val INSTALL_ONELINER =
+    "curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash"
 
-/**
- * The SHIPPED package-manager route per platform, from the same distribution the README documents.
- *
- * A `curl … | bash` line is the fastest install and the one a security-minded reader refuses on sight — and
- * that reader is exactly who the trust block below is written for. So the alternative sits beside it instead
- * of being buried in the web guide (issue #342). Two details here are load-bearing and must not be "tidied":
- * the Homebrew cask needs its FULL name (an unrelated cask is also called `cc-pocket`), and Scoop needs the
- * bucket added before the install resolves — hence two lines, copied as one block. Linux is absent because
- * there is no official package for it; the switch hides itself there rather than inventing one.
- */
-private val PACKAGE_COMMANDS = emptyMap<String, String>() // no package-manager distribution for V77 Remote yet
+/** The manual route: the release tarball, verbatim. Linux only — V77 Remote publishes no other desktop build. */
+private const val INSTALL_MANUAL =
+    "# download v77-remote-daemon-*-linux-x86_64.tar.gz from\n" +
+        "# https://github.com/Vniverse77/v77-remote/releases/latest\n" +
+        "tar -xzf v77-remote-daemon-*-linux-x86_64.tar.gz\n" +
+        "cd v77-remote-daemon-*\n" +
+        "bin/v77-remote service-install --apply\n" +
+        "bin/v77-remote pair"
 
 /** Stable `onboarding_cta` target names. Not derived from labels — a label is localised and would drift. */
 private const val CTA_PAIR_NOW = "pair_now"
-private const val CTA_PAIR_NOW_DOCKED = "pair_now_docked"
 private const val CTA_ENTER_CODE = "enter_code"
 private const val CTA_DEMO = "demo"
 private const val CTA_GUIDE = "guide"
 private const val CTA_SUPPORT = "support"
 private const val CTA_CLOSE = "close"
 private const val CTA_WHAT_IS_CLI = "what_is_cli"
-private const val CTA_WIN_CLI = "win_cli_cta"
 private const val CTA_COPY_INSTALL = "copy_install"
-private const val CTA_OS_SEGMENT = "os_segment"
 private const val CTA_INSTALL_METHOD = "install_method"
 private const val CTA_GITHUB = "github"
 private const val CTA_PRIVACY = "privacy"
@@ -115,27 +100,11 @@ private fun cta(target: String, value: String? = null) = Telemetry.track(
 )
 
 /** The install method's wire value: which of the two shipped routes a command came from. */
-private fun installMethodValue(os: String, viaPackage: Boolean): String =
-    if (!viaPackage) "script" else if (os == "Windows") "scoop" else "brew"
+private fun installMethodValue(manual: Boolean): String = if (manual) "manual" else "script"
 
-/** [PLATFORMS] entries are what the SEGMENT SHOWS. This is what the wire carries — same rule as the target
- *  names above, so a change to how a platform is spelled on screen can never silently rename a category. */
-private fun osValue(os: String): String = when (os) {
-    "macOS" -> "macos"
-    "Windows" -> "windows"
-    else -> "linux"
-}
-
-/**
- * Scroll offset (px) at which the display title collapses. It comes back only at the very top.
- *
- * The asymmetry is load-bearing, not a preference. Collapsing REMOVES the display title from the scrollable
- * content, so the scrollable range shrinks and the offset is clamped down with it. Against any non-zero
- * expand threshold, a viewport whose total overflow sits just above [COLLAPSE_AT] would collapse, clamp
- * below the threshold, expand, and snap the user back to the top on every flick. Expanding only at a true
- * zero offset makes the collapsed state stable at every viewport size.
- */
-private const val COLLAPSE_AT = 96f
+/** Scroll offset (px) over which the compact top bar fades in. Continuous, never a layout switch. */
+private const val FADE_START = 40f
+private const val FADE_END = 140f
 
 /**
  * "Connect your computer" — the FIRST screen of a first run (issue #278 batch 2).
@@ -167,76 +136,56 @@ fun OnboardingScreen(
             mapOf(dev.ccpocket.app.telemetry.TelKey.Value to dev.ccpocket.app.telemetry.OnboardingVisits.next()),
         )
     }
-    var os by remember { mutableStateOf("macOS") }
-    // Which install route is on screen. Deliberately kept ACROSS an OS switch: a reader who rejected the
-    // piped script does not want it back the moment they check what the other platform says.
-    var viaPackage by remember { mutableStateOf(false) }
+    // Which install route is on screen: the one-liner or the manual tarball steps.
+    var manual by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
-    // The collapsed head is a STATE, not a scroll animation (design note 3). Once collapsed it LATCHES until
-    // the user is back at the very top — see [COLLAPSE_AT] for why the expand threshold cannot be a positive
-    // offset.
-    var compact by remember { mutableStateOf(false) }
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.value.toFloat() }.collect { y ->
-            compact = if (compact) y > 0f else y > COLLAPSE_AT
-        }
+    // The compact bar is an OVERLAY on a fixed-height header strip: its alpha follows the scroll offset
+    // continuously, and the large title never leaves the scrolling content. Nothing changes the content's
+    // height, so scrolling can never feed back into the scroll position (the old latch flipped layouts,
+    // shrank the range and made the content jump ~150 px in one frame).
+    val barAlpha by remember {
+        derivedStateOf { ((scroll.value - FADE_START) / (FADE_END - FADE_START)).coerceIn(0f, 1f) }
     }
 
     Column(Modifier.fillMaxSize().background(Tok.base)) {
-        if (compact) CollapsedHead(onBack)
-        else if (onBack != null) BackTarget({ cta(CTA_CLOSE); onBack() }, Modifier.padding(start = 4.dp, top = Metric.gapXs))
+        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+            CollapsedHead(onBack) { barAlpha }
+        }
 
         Column(
             Modifier.weight(1f).verticalScroll(scroll)
                 .padding(horizontal = Metric.gutter).padding(top = Metric.gapS),
         ) {
-            if (!compact) {
-                Text(
-                    WORDMARK, color = Tok.muted,
-                    style = TypeRole.label.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.9.sp),
-                )
-                Text(
-                    stringResource(Res.string.ob_title), color = Tok.tx,
-                    style = TypeRole.screenTitle.copy(fontSize = 33.sp, lineHeight = 35.sp),
-                    modifier = Modifier.padding(top = 24.dp),
-                )
-                Text(
-                    stringResource(Res.string.ob_sub), color = Tok.tx2,
-                    style = TypeRole.preview.copy(fontSize = 15.5.sp, lineHeight = 23.sp),
-                    modifier = Modifier.padding(top = 14.dp),
-                )
-            }
+            Text(
+                WORDMARK, color = Tok.muted,
+                style = TypeRole.label.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.9.sp),
+            )
+            Text(
+                stringResource(Res.string.ob_title), color = Tok.tx,
+                style = TypeRole.screenTitle.copy(fontSize = 33.sp, lineHeight = 35.sp),
+                modifier = Modifier.padding(top = 24.dp),
+            )
+            Text(
+                stringResource(Res.string.ob_sub), color = Tok.tx2,
+                style = TypeRole.preview.copy(fontSize = 15.5.sp, lineHeight = 23.sp),
+                modifier = Modifier.padding(top = 14.dp),
+            )
 
             // ── STEP 1 · install on the computer ──
-            Spacer(Modifier.height(if (compact) 18.dp else 30.dp))
+            Spacer(Modifier.height(30.dp))
             StepHead(1, stringResource(Res.string.fr_step_install))
-            PlatformSegment(os) { cta(CTA_OS_SEGMENT, osValue(it)); os = it }
-            // Linux ships no package, so it gets no switch — and the command shown falls back to the script
-            // whatever the retained preference says.
-            val pkg = PACKAGE_COMMANDS[os]
-            if (pkg != null) MethodSwitch(viaPackage) {
-                cta(CTA_INSTALL_METHOD, installMethodValue(os, it)); viaPackage = it
-            }
-            // null = the script line. On Linux that is the only route, whatever `viaPackage` still holds
-            // from the platform the reader was looking at a moment ago.
-            val shownPkg = pkg?.takeIf { viaPackage }
+            MethodSwitch(manual) { cta(CTA_INSTALL_METHOD, installMethodValue(it)); manual = it }
             CopyableCommand(
-                shownPkg ?: INSTALL_COMMANDS.getValue(os),
+                if (manual) INSTALL_MANUAL else INSTALL_ONELINER,
                 Modifier.padding(top = Metric.gap),
-            ) { cta(CTA_COPY_INSTALL, installMethodValue(os, shownPkg != null)) }
-            // On Windows the CLI is the step people actually miss, so the prerequisite stops being a quiet
-            // line and takes a marked note. ATTENTION, not danger — nothing has failed yet.
-            if (os == "Windows") EntryStateBlock(
-                StateMark.DIAMOND, StateTone.ATTENTION,
-                stringResource(Res.string.fr_prereq),
-                stringResource(Res.string.fr_prereq_win_body),
-                Modifier.padding(top = Metric.gap),
-            ) {
-                EntryQuietAction(
-                    stringResource(Res.string.fr_prereq_win_cta), color = Tok.accent,
-                ) { cta(CTA_WIN_CLI); openWebUrl(CLAUDE_CLI_SETUP_URL) }
-            } else Row(
+            ) { cta(CTA_COPY_INSTALL, installMethodValue(manual)) }
+            Text(
+                stringResource(Res.string.fr_tailscale_note), color = Tok.tx2,
+                style = TypeRole.caption.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                modifier = Modifier.padding(top = Metric.gapS),
+            )
+            Row(
                 Modifier.fillMaxWidth().padding(top = Metric.gapS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -259,12 +208,6 @@ fun OnboardingScreen(
                 modifier = Modifier.padding(top = Metric.gap),
             )
 
-            // the one filled action. In the collapsed state it moves to a docked footer instead (below), so
-            // the primary action is never the thing that scrolled out of reach.
-            if (!compact) EntryPrimaryButton(
-                stringResource(Res.string.fr_cta), Modifier.padding(top = 26.dp),
-            ) { cta(CTA_PAIR_NOW); onPairNow() }
-
             Spacer(Modifier.height(20.dp))
             EntryRouteRow(stringResource(Res.string.fr_enter_code)) { cta(CTA_ENTER_CODE); onPairNow() }
             if (onEnterDemo != null) EntryRouteRow(
@@ -284,8 +227,6 @@ fun OnboardingScreen(
                     cta(CTA_GUIDE); openWebUrl(SETUP_GUIDE_URL)
                 }
                 Text("·", color = Tok.hair, style = TypeRole.caption)
-                // Reachable BEFORE anything has ever paired — the state in which a user most needs it and
-                // previously could not get to it at all.
                 EntryQuietAction(stringResource(Res.string.support_title), color = Tok.muted) {
                     cta(CTA_SUPPORT); openWebUrl(supportChatUrl())
                 }
@@ -293,41 +234,46 @@ fun OnboardingScreen(
             Spacer(Modifier.height(Metric.gap))
         }
 
-        if (compact) Column(Modifier.fillMaxWidth().background(Tok.base)) {
+        // the one filled action: always pinned, never moved between inline and docked.
+        Column(Modifier.fillMaxWidth().background(Tok.base)) {
             Hairline()
             EntryPrimaryButton(
                 stringResource(Res.string.fr_cta),
                 Modifier.padding(horizontal = Metric.gutter).padding(top = Metric.gapS, bottom = Metric.gap),
-            ) { cta(CTA_PAIR_NOW_DOCKED); onPairNow() }
+            ) { cta(CTA_PAIR_NOW); onPairNow() }
         }
     }
 }
 
 private const val WORDMARK = "V77 Remote"
 
-/** The collapsed head: wordmark plus the screen's name on one hairline-terminated line. */
+/** The compact head: back target (always visible) plus wordmark and screen name, faded in by [alpha]. */
 @Composable
-private fun CollapsedHead(onBack: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().background(Tok.base)) {
+private fun CollapsedHead(onBack: (() -> Unit)?, alpha: () -> Float) {
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha() }.background(Tok.base)) {
+            Spacer(Modifier.height(44.dp))
+            Hairline()
+        }
         Row(
-            // with a way back the row starts at the shared 4 dp inset, and the target's own width is the gap
             Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else Metric.gutter, end = Metric.gutter)
-                .heightIn(min = 40.dp).padding(bottom = Metric.gap),
+                .heightIn(min = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) BackTarget({ cta(CTA_CLOSE); onBack() })
-            Text(
-                WORDMARK, color = Tok.muted,
-                style = TypeRole.label.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.7.sp)
-                    .merge(tightCenter(TypeRole.label.fontSize)),
-                modifier = Modifier.padding(end = Metric.gap),
-            )
-            Text(
-                stringResource(Res.string.ob_title), color = Tok.tx,
-                style = TypeRole.rowTitle.copy(fontSize = 16.sp).merge(tightCenter(16.sp)), modifier = Modifier.weight(1f),
-            )
+            Row(Modifier.weight(1f).graphicsLayer { this.alpha = alpha() }, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    WORDMARK, color = Tok.muted,
+                    style = TypeRole.label.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.7.sp)
+                        .merge(tightCenter(TypeRole.label.fontSize)),
+                    modifier = Modifier.padding(end = Metric.gap),
+                )
+                Text(
+                    stringResource(Res.string.ob_title), color = Tok.tx,
+                    style = TypeRole.rowTitle.copy(fontSize = 16.sp).merge(tightCenter(16.sp)), modifier = Modifier.weight(1f),
+                )
+            }
         }
-        Hairline()
     }
 }
 
@@ -349,35 +295,8 @@ private fun StepHead(n: Int, title: String) {
     }
 }
 
-/** The platform switch. A selection, so the chosen segment is raised rather than merely tinted. */
-@Composable
-private fun PlatformSegment(selected: String, onPick: (String) -> Unit) {
-    val outer = RoundedCornerShape(Metric.gap)
-    val inner = RoundedCornerShape(9.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(top = 14.dp).clip(outer).background(Tok.surface)
-            .border(Metric.hairline, Tok.hair, outer).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(Metric.gapXs),
-    ) {
-        for (p in PLATFORMS) {
-            val on = p == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(inner)
-                    .then(if (on) Modifier.background(Tok.raised).border(Metric.hairline, Tok.hair, inner) else Modifier)
-                    .clickable(role = Role.Tab) { onPick(p) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    p, color = if (on) Tok.tx else Tok.tx2,
-                    style = if (on) TypeRole.action.copy(fontSize = 14.sp) else TypeRole.body,
-                )
-            }
-        }
-    }
-}
-
 /**
- * The install-route switch: the same one-liner, or the platform's package manager.
+ * The install-route switch: the one-liner script, or the manual tarball steps.
  *
  * Deliberately narrower and quieter than [PlatformSegment] above it. The platform is a fact about the
  * reader's machine; this is a preference about how they want to install. Two selectors of equal weight

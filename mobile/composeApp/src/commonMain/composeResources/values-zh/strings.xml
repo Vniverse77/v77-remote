@@ -525,7 +525,7 @@
     <string name="fr_trust_title">隐私是怎么保住的</string>
     <string name="fr_trust_open">开源——手机端和电脑端的代码都摆在那里，你可以自己读。</string>
     <string name="fr_trust_github">去 GitHub 看代码</string>
-    <string name="fr_trust_e2e">端到端加密，只发往你自己配对的那台电脑。中继只负责转发密文，读不到内容。</string>
+    <string name="fr_trust_e2e">端到端加密，只发往你自己配对的那台电脑。数据通过你自己的 Tailscale 网络在手机和电脑之间直连，没有托管中继。</string>
     <string name="fr_trust_policy">发送了什么、去往哪里、由谁处理。</string>
     <string name="ob_step_install">安装</string>
     <string name="ob_step_run">开机自启</string>
@@ -1733,7 +1733,7 @@
     <string name="privacy_gate_what_title">发送什么</string>
     <string name="privacy_gate_what_body">你输入的提示词、附加的图片、口述的语音。</string>
     <string name="privacy_gate_where_title">去往哪里</string>
-    <string name="privacy_gate_where_body">端到端加密，只发往你自己配对的电脑，别无他处。中继服务器只转发密文，无法读取内容。</string>
+    <string name="privacy_gate_where_body">端到端加密，只发往你自己配对的电脑，别无他处。数据通过你自己的 Tailscale 网络直连，没有托管中继。</string>
     <string name="privacy_gate_who_title">由谁处理</string>
     <string name="privacy_gate_who_body">你在电脑上自行安装并登录的 Agent CLI（例如 Claude Code）。它以你自己的账号和条款与其模型提供方通信。V77 Remote 不内置任何第三方 AI 服务，也不持有任何 AI 凭证。</string>
     <string name="privacy_gate_voice_title">语音口述</string>
