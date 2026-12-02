@@ -36,7 +36,7 @@ class DaemonPrefsDirectConnectTest {
 
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
         assertEquals(DirectConnectMode.LOCAL, DaemonPrefs.load(file).directConnect)
-        assertEquals("tailscale", bindFor(file))
+        assertEquals("127.0.0.1", bindFor(file))
     }
 
     @Test
