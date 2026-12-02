@@ -20,7 +20,7 @@ android {
     }
     // Release signing comes ONLY from the environment (see docs/v77/android-signing.md): the key lives outside
     // the repo and outside every synced folder, and the password is never written to a file or a command line.
-    // Without these variables a release build FAILS (see the guard below); it never falls back to the debug key.
+    // Without them the release APK is left unsigned (see below); it never falls back to the debug key.
     val releaseKeystore = System.getenv("V77_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }?.let(::File)
     val releaseAlias = System.getenv("V77_ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() }
     val releasePass = System.getenv("V77_ANDROID_KS_PASS")?.takeIf { it.isNotEmpty() }
@@ -39,20 +39,13 @@ android {
     }
 }
 
-// A release APK must be signed with the owner's key. Refuse to produce anything else (an unsigned or
-// debug-signed "release" could never update, or be updated by, a properly signed one).
+// Without the V77_ANDROID_* variables the release build is UNSIGNED (F-Droid and other packagers sign it
+// themselves). It never falls back to the debug key; our own releases go through scripts/release-android.sh,
+// which refuses to run without the key.
 val releaseSigningReady = System.getenv("V77_ANDROID_KEYSTORE")?.let { File(it).exists() } == true &&
     !System.getenv("V77_ANDROID_KEY_ALIAS").isNullOrBlank() && !System.getenv("V77_ANDROID_KS_PASS").isNullOrEmpty()
-tasks.configureEach {
-    if (name == "validateSigningRelease" || name == "packageRelease") {
-        doFirst {
-            if (!releaseSigningReady) throw GradleException(
-                "Release signing is not configured. Set V77_ANDROID_KEYSTORE (path to an existing .p12), " +
-                    "V77_ANDROID_KEY_ALIAS and V77_ANDROID_KS_PASS, or use scripts/release-android.sh. " +
-                    "Release builds never use the debug key. See docs/v77/android-signing.md.",
-            )
-        }
-    }
+if (!releaseSigningReady) {
+    logger.lifecycle("V77 release signing: V77_ANDROID_* not set -> release APK will be UNSIGNED (never the debug key)")
 }
 
 // The Android entry activity and platform implementations live in the shared KMP library.

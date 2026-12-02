@@ -42,7 +42,9 @@ It reads the key from the environment (defaults match the keygen script) and ask
 | `V77_ANDROID_KS_PASS` | password (store and key) | asked; set it only for non-interactive runs |
 
 `mobile/androidApp/build.gradle.kts` creates the `release` signing config only from those variables. If they are not
-set, `assembleRelease` fails with a clear message; it never falls back to the debug key. Debug builds are unchanged
+set, `assembleRelease` produces an UNSIGNED APK (F-Droid and other packagers sign it themselves) and logs a
+line saying so; it never falls back to the debug key. `scripts/release-android.sh` refuses to run without the
+key, so our own releases are always signed. Debug builds are unchanged
 (they keep using the debug key). Release builds do not use R8/minify (as upstream), so there are no keep rules to
 maintain. Output: `mobile/androidApp/build/outputs/apk/release/v77-remote-X.Y.Z-android.apk`, verified at the end with
 `apksigner verify --print-certs`.
