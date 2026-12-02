@@ -36,6 +36,8 @@ bin/v77-remote service-install --apply   # optional: run the daemon as a service
 bin/v77-remote pair
 ```
 
+**Verify the APK:** once releases are signed with the release key, `apksigner verify --print-certs <apk>` must show certificate SHA-256 `41:37:ED:76:1E:E9:95:64:8A:68:85:41:92:DD:E2:E3:13:84:AF:8E:15:11:F4:63:98:82:1F:5E:B0:97:98:46` (hex without colons in apksigner's output; see [docs/v77/android-signing.md](docs/v77/android-signing.md)).
+
 Install the APK on your phone, open it and scan the QR code that `pair` prints (or type the host and 6-digit code).
 
 If the Pairlet daemon also runs on the same machine, its ports collide with the defaults: run V77 Remote with `run --port 18765 --relay-port 18766 --pair-port 18799` and pass the same `--pair-port` to `pair`.

@@ -516,8 +516,6 @@
     <string name="fr_step_pair_body">Run v77-remote pair on the computer — it shows a six-digit code and a QR.</string>
     <string name="fr_prereq">Needs Claude Code, Codex or Antigravity (agy) on that computer</string>
     <string name="fr_prereq_what">What's that?</string>
-    <string name="fr_prereq_win_body">On Windows the CLI is installed separately, in Windows itself or in WSL. Pairing cannot start without it.</string>
-    <string name="fr_prereq_win_cta">Install the Claude Code CLI ›</string>
     <string name="fr_cta">I'm ready — pair now</string>
     <string name="fr_enter_code">Already installed? Enter code directly</string>
     <string name="fr_demo_sub">No computer needed</string>
@@ -534,7 +532,6 @@
     <string name="ob_step_pair">Pair</string>
     <string name="ob_pair_hint">Then tap Pair now below and scan the code shown on your computer.</string>
     <string name="ob_note_mac_run">One command: installs (signed &amp; notarized) and registers the background service — runs on login, auto-reconnects.</string>
-    <string name="ob_note_win">One command: installs, registers the background service, and opens pairing. Needs the Claude Code CLI installed.</string>
     <string name="ob_note_linux">Registers a systemd --user service; re-run to upgrade.</string>
     <string name="ob_pair_now">Pair now</string>
     <string name="ob_guide">Full setup guide</string>

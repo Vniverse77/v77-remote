@@ -164,6 +164,7 @@ object ServiceInstaller {
             |Environment=PATH=$path
             |Restart=always
             |RestartSec=3
+            |SuccessExitStatus=143
             |
             |[Install]
             |WantedBy=default.target
