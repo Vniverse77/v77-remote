@@ -515,8 +515,6 @@
     <string name="fr_step_pair_body">在电脑上跑 v77-remote pair，它会给出一个 6 位验证码和一个二维码。</string>
     <string name="fr_prereq">那台电脑上要先有 Claude Code CLI</string>
     <string name="fr_prereq_what">那是什么？</string>
-    <string name="fr_prereq_win_body">Windows 上这个 CLI 得单独装，装在 Windows 里或 WSL 里都行。没有它，配对根本起不来。</string>
-    <string name="fr_prereq_win_cta">去装 Claude Code CLI ›</string>
     <string name="fr_cta">装好了，现在配对</string>
     <string name="fr_enter_code">已经装好了？直接输验证码</string>
     <string name="fr_demo_sub">不用电脑也能看</string>
@@ -533,7 +531,6 @@
     <string name="ob_step_pair">配对</string>
     <string name="ob_pair_hint">然后点下方「配对」，扫描电脑上显示的码。</string>
     <string name="ob_note_mac_run">一条命令：安装（已签名公证）并注册后台服务 —— 开机自启、自动重连。</string>
-    <string name="ob_note_win">一条命令：安装、注册后台服务并直接进入配对。需已安装 Claude Code CLI。</string>
     <string name="ob_note_linux">注册 systemd --user 服务；重跑即升级。</string>
     <string name="ob_pair_now">去配对</string>
     <string name="ob_guide">完整安装指南</string>
