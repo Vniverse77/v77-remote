@@ -339,6 +339,32 @@ fun buildDirRows(
     return rows
 }
 
+/**
+ * Stable LazyColumn keys for the flat project list, one per row, in row order.
+ *
+ * Without keys the list identifies rows by INDEX, so when the daemon's directory snapshot changes while the
+ * reader is part-way down (the open-session section appears or disappears, a project is pinned, the list is
+ * re-sorted — the foreground poll refreshes it every 12 s and the first open takes several snapshots), the
+ * rows above the viewport change height and the whole viewport jumps by that difference. Keyed rows let the
+ * list keep the row the reader is looking at where it is.
+ *
+ * A project can legitimately appear in several sections (pinned, open, all projects) and a project hosting
+ * several live sessions has one row per session, so the key is section + path + live session; any remaining
+ * collision (a duplicate key is a native crash) gets a counter suffix.
+ */
+fun dirRowKeys(rows: List<DirRow>): List<String> {
+    var section = ""
+    val seen = HashMap<String, Int>()
+    return rows.map { row ->
+        val base = when (row) {
+            is DirRow.Header -> { section = row.label; "h:" + row.label }
+            is DirRow.Dir -> "d:" + section + ":" + row.entry.path + ":" + (if (row.direct) row.entry.activeSessionId.orEmpty() else "")
+        }
+        val n = seen.merge(base, 1, Int::plus)!!
+        if (n == 1) base else "$base#$n"
+    }
+}
+
 // ── tree browse: a client-side hierarchy over the flat project list ───────────────────────────────
 // The daemon only knows project dirs (cwds with Claude history); it has no real filesystem tree. We
 // derive one by grouping those flat paths on their directory segments, so the phone can drill in level
