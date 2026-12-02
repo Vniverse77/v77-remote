@@ -1,0 +1,34 @@
+Categories:
+  - Connectivity
+  - Development
+License: MIT
+AuthorName: Vniverse77
+WebSite: https://v77remote.vniverse77.com/
+SourceCode: https://github.com/Vniverse77/v77-remote
+IssueTracker: https://github.com/Vniverse77/v77-remote/issues
+Changelog: https://github.com/Vniverse77/v77-remote/releases
+
+AutoName: V77 Remote
+
+RepoType: git
+Repo: https://github.com/Vniverse77/v77-remote.git
+
+Builds:
+  - versionName: 0.2.2
+    versionCode: 202
+    commit: dd3ddd6d8a53661fc657ed048c0b882f482230c3
+    subdir: mobile/androidApp
+    gradle:
+      - yes
+    rm:
+      - support/openclaw
+    prebuild: sed -i -e '/foojay-resolver/d' -e '/packages.jetbrains.team/,/^        }$/d'
+      ../../settings.gradle.kts
+    gradleprops:
+      - appVersion=0.2.2
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: gradle.properties|appVersionCode=(\d+)|gradle.properties|appVersion=(.+)
+CurrentVersion: 0.2.2
+CurrentVersionCode: 202

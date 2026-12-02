@@ -1,0 +1,1 @@
+Ilk V77 Remote surumu: yalnizca Tailscale ile dogrudan baglanti, telemetri yok.

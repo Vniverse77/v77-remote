@@ -68,7 +68,6 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.websockets)
-            implementation(libs.qrkit) // in-app camera QR scanner (ios/android/desktop)
             implementation(libs.highlights) // syntax highlighting for chat code blocks (issue #51); Android consumes its jvm variant
         }
         androidMain.dependencies {
@@ -79,8 +78,15 @@ kotlin {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.cryptography.provider.jdk) // E2E crypto provider (registers on this target)
             implementation(libs.peekaboo) // image picker + resize (android variant)
+            // In-app QR scanner: CameraX + ZXing (both FLOSS). qr-kit is NOT used on Android because it bundles
+            // Google ML Kit / Play Services (proprietary), which F-Droid rejects.
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
+            implementation(libs.zxing.core)
         }
         desktopMain.dependencies {
+            implementation(libs.qrkit) // in-app camera QR scanner (desktop; Android uses CameraX + ZXing)
             implementation(compose.desktop.currentOs)
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.swing)
@@ -111,6 +117,7 @@ kotlin {
             implementation(libs.ktor.client.darwin)
             implementation(libs.cryptography.provider.openssl3.prebuilt) // Apple provider lacks ECDH at 0.4.0
             implementation(libs.peekaboo) // image picker + resize (ios native variant)
+            implementation(libs.qrkit) // in-app camera QR scanner (ios)
         }
         commonTest.dependencies {
             implementation(kotlin("test")) // Native-run coverage for commonMain logic (e.g. regex constructs K/N must accept)

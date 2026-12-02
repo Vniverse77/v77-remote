@@ -1,0 +1,2 @@
+Ilk acilis ekrani duzeltmeleri: daha akici baslik, sabit buton, Linux ve Tailscale kurulum adimlari.
+Yeni V77 Remote simgesi. Daha akici proje listesi.
