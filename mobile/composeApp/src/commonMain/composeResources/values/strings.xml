@@ -33,8 +33,8 @@
     <string name="conn_retry">Try again</string>
     <string name="conn_repair">Pair again</string>
     <string name="conn_computer_offline_title">Your computer is offline</string>
-    <string name="conn_computer_offline_body">V77 Remote can\'t see your computer. Make sure it\'s awake and the V77 Remote app is running.</string>
-    <string name="conn_computer_offline_hint">We\'ll reconnect automatically as soon as it\'s back.</string>
+    <string name="conn_computer_offline_body">V77 Remote can't see your computer. Make sure it's awake and the V77 Remote app is running.</string>
+    <string name="conn_computer_offline_hint">We'll reconnect automatically as soon as it's back.</string>
     <string name="conn_computer_offline_banner">Computer offline — waiting for it to come back…</string>
     <string name="conn_connecting_banner">Connecting to your computer…</string>
     <string name="msg_pending_undelivered">Delivery not confirmed — will retry once connected</string>
@@ -46,8 +46,8 @@
     <string name="msg_queued">Queued — the current turn is still running</string>
     <string name="session_degraded_banner">This session looks over its context limit — recent replies were API failures. Start a new session or send /clear.</string>
     <string name="context_critical_caption">Context full — oldest turns will start dropping</string>
-    <string name="open_session_timeout">Couldn\'t open the session — the computer didn\'t respond</string>
-    <string name="open_session_timeout_link">Couldn\'t open the session — not connected to the computer</string>
+    <string name="open_session_timeout">Couldn't open the session — the computer didn't respond</string>
+    <string name="open_session_timeout_link">Couldn't open the session — not connected to the computer</string>
     <string name="turn_done_marker">done</string>
     <string name="dir_empty_title">No projects yet</string>
     <string name="dir_empty_body">This computer has no projects to open yet. Pick a folder to start your first session here.</string>
@@ -152,10 +152,10 @@
     <string name="attach_sheet_photo">Photo</string>
     <string name="attach_sheet_file">File</string>
     <string name="attach_sheet_video">Video</string>
-    <string name="attach_sheet_caption">Files are copied into this session\'s workspace · up to 200 MB</string>
+    <string name="attach_sheet_caption">Files are copied into this session's workspace · up to 200 MB</string>
     <!-- video attachment player (issue #98) -->
     <string name="video_play">Play</string>
-    <string name="video_workspace_note">This clip lives in this session\'s workspace on your computer — open it there to play.</string>
+    <string name="video_workspace_note">This clip lives in this session's workspace on your computer — open it there to play.</string>
     <string name="video_workspace_hint">Saved to the workspace for the agent · not sent to the model</string>
     <string name="file_queued">queued</string>
     <string name="file_retry">retry</string>
@@ -221,11 +221,11 @@
     <string name="retry_safer">Safer way</string>
     <string name="retry_safer_title">Ask for a safer approach</string>
     <string name="retry_safer_send">Send constraints</string>
-    <string name="rs_no_network">Don\'t access the network</string>
-    <string name="rs_read_only">Read-only, don\'t change files</string>
+    <string name="rs_no_network">Don't access the network</string>
+    <string name="rs_read_only">Read-only, don't change files</string>
     <string name="rs_tests_only">Only run tests</string>
     <string name="rs_stay_workspace">Stay inside the project folder</string>
-    <string name="rs_patch_only">Produce a patch to review, don\'t apply it</string>
+    <string name="rs_patch_only">Produce a patch to review, don't apply it</string>
     <string name="rs_custom_hint">Other constraint…</string>
     <string name="more_options">More</string>
     <string name="allow_session_option">Always allow this session</string>
@@ -236,7 +236,7 @@
     <string name="risk_low">Low risk</string>
     <string name="risk_medium">Medium risk</string>
     <string name="risk_high">Risk found</string>
-    <string name="risk_unknown">Couldn\'t assess</string>
+    <string name="risk_unknown">Couldn't assess</string>
 
     <!-- ── Mobile UI 2.0 · Secure Approval sheet ─────────────────── -->
     <string name="ap_required">Approval required</string>
@@ -344,7 +344,7 @@
     <string name="about_version">Version</string>
     <string name="about_license">License</string>
     <string name="about_connection">Connection</string>
-    <string name="about_device_fingerprint">This device\'s fingerprint</string>
+    <string name="about_device_fingerprint">This device's fingerprint</string>
     <string name="about_computer_fingerprint">Computer fingerprint</string>
     <string name="about_fingerprint_hint">Compare with `v77-remote devices` on the computer — all five groups must match. Tap a fingerprint to copy it.</string>
     <string name="about_fingerprint_copy">Copy fingerprint</string>
@@ -437,18 +437,18 @@
     <string name="context_window_custom">Custom</string>
     <string name="hide_keyboard">Hide keyboard</string>
     <string name="context_window_tokens">tokens</string>
-    <string name="ctx_conflict_one">Saved. This won\'t affect %1$s — it uses its own window. Manage it below.</string>
-    <string name="ctx_conflict_many">Saved. This won\'t affect %1$s or %2$d other models — they use their own window. Manage them below.</string>
+    <string name="ctx_conflict_one">Saved. This won't affect %1$s — it uses its own window. Manage it below.</string>
+    <string name="ctx_conflict_many">Saved. This won't affect %1$s or %2$d other models — they use their own window. Manage them below.</string>
     <string name="per_model_section">PER-MODEL WINDOWS</string>
     <string name="per_model_empty_title">No models have their own window</string>
-    <string name="per_model_empty_body">Set one from a session\'s Info sheet when a gateway model reports the wrong size. They\'ll be listed here to review or clear.</string>
+    <string name="per_model_empty_body">Set one from a session's Info sheet when a gateway model reports the wrong size. They'll be listed here to review or clear.</string>
     <string name="per_model_overrides">overrides the catch-all</string>
     <string name="per_model_hint">Per-model values always win over the catch-all. Delete a row to make that model fall back to the catch-all again.</string>
     <string name="per_model_delete">Delete</string>
     <string name="ctx_set_for_model">Set a window for this model</string>
-    <string name="ctx_edit_for_model">Edit this model\'s window</string>
+    <string name="ctx_edit_for_model">Edit this model's window</string>
     <string name="ctx_using_catchall">Now using the catch-all · %1$s</string>
-    <string name="ctx_own_value">This model\'s own value · %1$s</string>
+    <string name="ctx_own_value">This model's own value · %1$s</string>
     <string name="ctx_window_for">Window for %1$s</string>
     <string name="ctx_save_for_model">Save for this model</string>
     <string name="text_size_section">TEXT SIZE</string>
@@ -457,7 +457,7 @@
     <string name="appearance_system">System</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
-    <string name="appearance_hint">Choose the app\'s color theme. System follows your device\'s light/dark setting.</string>
+    <string name="appearance_hint">Choose the app's color theme. System follows your device's light/dark setting.</string>
     <!-- ── Accent color (issue #204) ──────────────────────────────── -->
     <string name="settings_accent">Accent color</string>
     <string name="settings_accent_sub">Global accent used for buttons, selections and highlights.</string>
@@ -478,7 +478,7 @@
     <string name="app_lock_autolock_hint">How soon V77 Remote re-locks after you leave it.</string>
     <string name="app_lock_verifying">Verifying with %1$s to turn on…</string>
     <string name="app_lock_reason">Unlock V77 Remote</string>
-    <string name="app_lock_enable_reason">Confirm it\'s you to turn on App Lock</string>
+    <string name="app_lock_enable_reason">Confirm it's you to turn on App Lock</string>
     <string name="biometry_face">Face ID</string>
     <string name="biometry_touch">Touch ID</string>
     <string name="biometry_fingerprint">Fingerprint</string>
@@ -494,7 +494,7 @@
     <string name="app_lock_status_lockedout">%1$s is locked</string>
     <string name="app_lock_sub_lockedout">Enter your passcode to re-enable it.</string>
     <string name="new_path_title">New session in a folder</string>
-    <string name="new_path_sub">Type the absolute path to a folder on your computer — it doesn\'t need any prior history. (To create a brand-new folder, make it first from the in-chat terminal.)</string>
+    <string name="new_path_sub">Type the absolute path to a folder on your computer — it doesn't need any prior history. (To create a brand-new folder, make it first from the in-chat terminal.)</string>
     <string name="new_path_start">Start session</string>
     <string name="dir_picker_title">Choose a directory</string>
     <string name="dir_picker_type_path">Enter a path manually</string>
@@ -502,7 +502,7 @@
     <string name="dir_picker_browse">Browse</string>
     <string name="dir_picker_use_here">Start here</string>
     <string name="dir_picker_empty">No subfolders here. You can still start a session in this directory.</string>
-    <string name="dir_picker_error">Can\'t read this folder</string>
+    <string name="dir_picker_error">Can't read this folder</string>
     <string name="dir_picker_home">Home</string>
     <string name="dir_picker_remote_title">Choose a folder on the remote computer</string>
     <string name="dir_picker_choose_here">Use this folder</string>
@@ -514,10 +514,10 @@
     <string name="fr_step_install">Install V77 Remote on the computer</string>
     <string name="fr_step_pair_body">Run v77-remote pair on the computer — it shows a six-digit code and a QR.</string>
     <string name="fr_prereq">Needs the Claude Code CLI on that computer</string>
-    <string name="fr_prereq_what">What\'s that?</string>
+    <string name="fr_prereq_what">What's that?</string>
     <string name="fr_prereq_win_body">On Windows the CLI is installed separately, in Windows itself or in WSL. Pairing cannot start without it.</string>
     <string name="fr_prereq_win_cta">Install the Claude Code CLI ›</string>
-    <string name="fr_cta">I\'m ready — pair now</string>
+    <string name="fr_cta">I'm ready — pair now</string>
     <string name="fr_enter_code">Already installed? Enter code directly</string>
     <string name="fr_demo_sub">No computer needed</string>
     <string name="fr_install_script">Script</string>
@@ -558,14 +558,14 @@
     <string name="af_zcode_only">ZCode</string>
     <string name="opencode_mode_short">Full access</string>
     <string name="opencode_mode_title">Full access (auto-approved)</string>
-    <string name="opencode_mode_note">OpenCode runs with auto-approval: every tool call (file edits, shell commands) is approved by the CLI itself. Remote approvals and permission modes don\'t apply to OpenCode sessions.</string>
+    <string name="opencode_mode_note">OpenCode runs with auto-approval: every tool call (file edits, shell commands) is approved by the CLI itself. Remote approvals and permission modes don't apply to OpenCode sessions.</string>
     <string name="opencode_mode_start">Start with full access</string>
     <string name="opencode_models_loading">Loading models from opencode…</string>
     <string name="model_models_loading">Loading models from %1$s…</string>
     <string name="model_models_empty">%1$s reported no models.</string>
     <string name="model_catalog_refreshing">Updating model list…</string>
-    <string name="model_catalog_preview">Showing this computer\'s last list; not yet checked on this connection.</string>
-    <string name="model_catalog_cli_builtin">Codex is not signed in on this computer — showing the CLI\'s built-in list.</string>
+    <string name="model_catalog_preview">Showing this computer's last list; not yet checked on this connection.</string>
+    <string name="model_catalog_cli_builtin">Codex is not signed in on this computer — showing the CLI's built-in list.</string>
     <string name="model_catalog_last_good">Update failed — showing the last list.</string>
     <string name="model_catalog_builtin">Using the built-in list.</string>
     <string name="model_catalog_refresh">Refresh model list</string>
@@ -586,7 +586,7 @@
     <string name="usage_empty">No usage yet today</string>
     <string name="usage_empty_hint">Start a session and your token usage will show up here — nothing to worry about.</string>
     <string name="usage_empty_range">No usage in the last %1$d days</string>
-    <string name="usage_offline">Can\'t reach your computer</string>
+    <string name="usage_offline">Can't reach your computer</string>
     <string name="usage_tokens">Tokens</string>
     <string name="usage_period_today">Today · %1$s</string>
     <string name="usage_period_range">%1$s – %2$s · %3$d days</string>
@@ -622,14 +622,14 @@
     <string name="terminal_hint">git status</string>
     <string name="terminal_run">Run</string>
     <string name="terminal_clear">Clear</string>
-    <string name="terminal_empty">Run a shell command in this session\'s folder to check the environment (e.g. git status, node -v). Each command asks for your approval first.</string>
+    <string name="terminal_empty">Run a shell command in this session's folder to check the environment (e.g. git status, node -v). Each command asks for your approval first.</string>
     <string name="terminal_denied">denied</string>
     <string name="terminal_timed_out">timed out</string>
 
     <!-- ── changed files (issue #36) ─────────────────────────────── -->
     <string name="qa_files">Files</string>
     <string name="files_title">Files</string>
-    <string name="files_empty">This session hasn\'t changed any files yet.</string>
+    <string name="files_empty">This session hasn't changed any files yet.</string>
     <!-- ── files browser: 变更 / 全部 dual view ──────────────────── -->
     <string name="files_changes_note">%1$d changed</string>
     <string name="files_view_changes">Changed</string>
@@ -637,10 +637,10 @@
     <string name="files_show_hidden">Show hidden files</string>
     <string name="files_truncated">Showing the first %1$d entries; the rest are collapsed.</string>
     <string name="files_dir_empty">This folder is empty.</string>
-    <string name="files_dir_error">Couldn\'t read this folder.</string>
+    <string name="files_dir_error">Couldn't read this folder.</string>
     <string name="files_unavailable">No reply from the computer — update the daemon there and try again.</string>
     <string name="file_truncated">Preview truncated — first %1$d KB of %2$d KB</string>
-    <string name="file_undecodable">Couldn\'t display this image</string>
+    <string name="file_undecodable">Couldn't display this image</string>
 
     <!-- ── file export / native preview (issues #67/#79) ────────── -->
     <string name="file_share">Share</string>
@@ -692,8 +692,8 @@
     <!-- ── file viewer hover tooltips (issue #393) ────────── -->
     <string name="file_tip_wrap_on">Soft wrap is on — click to let long lines run off the edge</string>
     <string name="file_tip_wrap_off">Soft wrap is off — click to wrap long lines</string>
-    <string name="file_tip_view_diff">Showing this session\'s changes — click File for the whole file</string>
-    <string name="file_tip_view_file">Showing the whole file — click Diff for this session\'s changes</string>
+    <string name="file_tip_view_diff">Showing this session's changes — click File for the whole file</string>
+    <string name="file_tip_view_file">Showing the whole file — click Diff for this session's changes</string>
     <string name="file_tip_status_write">Created in this session</string>
     <string name="file_tip_status_edit">Edited in this session</string>
     <string name="file_tip_status_delete">Deleted in this session</string>
@@ -710,7 +710,7 @@
     <string name="rename_device_hint">Nickname</string>
     <string name="device_save">Save</string>
     <string name="remove_device_title">Remove computer?</string>
-    <string name="remove_device_confirm">You\'ll need to pair again to reconnect to this computer.</string>
+    <string name="remove_device_confirm">You'll need to pair again to reconnect to this computer.</string>
 
     <!-- ── image attachments ─────────────────────────────────────── -->
     <string name="img_counter">%1$d/4 · compressed on device</string>
@@ -720,7 +720,7 @@
     <string name="image_zoom_in">Zoom in</string>
     <string name="image_zoom_out">Zoom out</string>
     <string name="image_zoom_fit">Fit</string>
-    <string name="img_replay_truncated">· some images weren\'t synced (too large or too many)</string>
+    <string name="img_replay_truncated">· some images weren't synced (too large or too many)</string>
     <string name="img_full_loading">Loading the full image…</string>
     <string name="img_full_unavailable">Full image unavailable right now — showing the preview</string>
 
@@ -767,7 +767,7 @@
     <string name="job_kind_monitor">monitor</string>
     <string name="job_stop_hint">Long-press a running task to stop it.</string>
     <string name="job_stop_title">Stop task?</string>
-    <string name="job_stop_confirm">This interrupts “%1$s” on the computer. A real build or long-running job won\'t resume on its own.</string>
+    <string name="job_stop_confirm">This interrupts “%1$s” on the computer. A real build or long-running job won't resume on its own.</string>
     <string name="job_stop_action">Stop task</string>
 
     <!-- ── multi-agent (Claude / Codex) ──────────────────────────── -->
@@ -801,7 +801,7 @@
     <string name="question_collapse">Collapse question</string>
     <string name="question_expand">Expand question</string>
     <string name="opencode_question_header">OpenCode has a question</string>
-    <string name="opencode_question_readonly">Answering isn\'t supported in OpenCode sessions yet</string>
+    <string name="opencode_question_readonly">Answering isn't supported in OpenCode sessions yet</string>
     <string name="questions_answered_one">Answered %1$d question</string>
     <string name="questions_answered_many">Answered %1$d questions</string>
     <string name="questions_withdrawn">Claude moved on — answers no longer needed</string>
@@ -981,11 +981,11 @@
     <string name="settings_option_cli_default">CLI default</string>
     <string name="settings_opencode_local_default">OpenCode will use the default from its local configuration.</string>
     <string name="settings_context_window">Context window</string>
-    <string name="settings_context_window_sub">The usage statusline\'s 100% mark. Set this when a custom model\'s real window isn\'t 200K — the CLI can\'t report it.</string>
+    <string name="settings_context_window_sub">The usage statusline's 100% mark. Set this when a custom model's real window isn't 200K — the CLI can't report it.</string>
     <string name="settings_default_mode">Default permission mode</string>
     <string name="settings_default_mode_sub">How much a new session may do before it asks.</string>
     <string name="settings_terminal">Terminal</string>
-    <string name="settings_terminal_sub">How the chat header\'s &gt;_ opens a terminal at the session\'s folder.</string>
+    <string name="settings_terminal_sub">How the chat header's &gt;_ opens a terminal at the session's folder.</string>
     <string name="settings_term_embedded">Embedded panel</string>
     <string name="settings_term_embedded_hint">⌘J · docked in the session</string>
     <string name="settings_term_external">External window</string>
@@ -1000,12 +1000,12 @@
     <string name="settings_menu_bar_toggle_win">Show the tray icon and floating panel</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_sub">Turn-complete alerts pushed to your phone by this computer.</string>
-    <string name="settings_push_stale">Phone alerts need the computer\'s daemon updated first.</string>
+    <string name="settings_push_stale">Phone alerts need the computer's daemon updated first.</string>
     <string name="settings_push_toggle">Notify my phone when a turn finishes</string>
 
     <!-- settings: account / auth -->
     <string name="settings_auth">Authentication</string>
-    <string name="settings_auth_sub">How this computer\'s Claude CLI signs in.</string>
+    <string name="settings_auth_sub">How this computer's Claude CLI signs in.</string>
     <string name="settings_auth_disconnected">Connect a computer to see its account.</string>
     <string name="settings_auth_stale">No reply — the daemon on this computer predates account management. Update it to switch accounts from here.</string>
     <string name="settings_auth_loading">Loading account…</string>
@@ -1017,8 +1017,8 @@
     <string name="settings_api_key">API key</string>
     <string name="settings_credential">Credential</string>
     <string name="settings_credential_managed">third-party</string>
-    <string name="settings_credential_managed_body">This computer\'s Claude CLI authenticates through a third-party provider (Bedrock, Vertex, or a gateway), not a Claude login.</string>
-    <string name="settings_env_key_body">Set in the computer\'s environment (%1$s / ANTHROPIC_BASE_URL), not a Claude login.</string>
+    <string name="settings_credential_managed_body">This computer's Claude CLI authenticates through a third-party provider (Bedrock, Vertex, or a gateway), not a Claude login.</string>
+    <string name="settings_env_key_body">Set in the computer's environment (%1$s / ANTHROPIC_BASE_URL), not a Claude login.</string>
     <string name="settings_env_key_presets">Activate a preset below to run new sessions on a saved endpoint instead, or edit the variables on the computer.</string>
     <string name="settings_env_key_computer">To change the key or endpoint, edit the variables on the computer and reconnect.</string>
     <string name="settings_signed_in">Signed in</string>
@@ -1026,7 +1026,7 @@
     <string name="settings_switch_account">Switch account…</string>
     <string name="settings_log_out">Log out</string>
     <string name="settings_no_auth_title">No account or API key set on this computer</string>
-    <string name="settings_no_auth_body">This computer\'s Claude CLI has no login, and the daemon\'s own process environment has no base URL or auth token — a background service may not inherit the variables your shell sets.</string>
+    <string name="settings_no_auth_body">This computer's Claude CLI has no login, and the daemon's own process environment has no base URL or auth token — a background service may not inherit the variables your shell sets.</string>
     <string name="settings_no_auth_presets">Sign in with Claude, or save a preset below to point new sessions at an endpoint.</string>
     <string name="settings_no_auth_signin">Sign in with Claude to get started.</string>
     <string name="settings_sign_in">Sign in…</string>
@@ -1035,13 +1035,13 @@
     <string name="settings_presets">API presets</string>
     <string name="settings_presets_sub">Saved endpoints you can switch between. New sessions use the active one.</string>
     <string name="settings_presets_disconnected">Connect a computer to manage API presets.</string>
-    <string name="settings_presets_stale">Presets need the computer\'s daemon updated first.</string>
+    <string name="settings_presets_stale">Presets need the computer's daemon updated first.</string>
     <string name="settings_presets_loading">Loading presets…</string>
     <string name="settings_presets_info_oauth">Presets are for third-party API endpoints. Activating one runs new sessions on that key instead of your Claude login.</string>
-    <string name="settings_presets_empty">No presets yet. Save an endpoint to switch base URLs and keys without editing the computer\'s environment.</string>
+    <string name="settings_presets_empty">No presets yet. Save an endpoint to switch base URLs and keys without editing the computer's environment.</string>
     <string name="settings_preset_new">New preset</string>
     <string name="settings_presets_active_note">New sessions on %1$s use this preset. Sessions already open keep the endpoint they started with.</string>
-    <string name="settings_reach_error">Couldn\'t reach the computer — try again.</string>
+    <string name="settings_reach_error">Couldn't reach the computer — try again.</string>
     <string name="settings_presets_secret_note">Tokens are stored on the computer and never sent back to this app.</string>
     <string name="settings_preset_activating">Activating…</string>
     <string name="settings_preset_active">active</string>
@@ -1050,7 +1050,7 @@
     <string name="settings_preset_deactivate">Deactivate</string>
     <string name="form_name">Name</string>
     <string name="settings_preset_name_ph">Work proxy</string>
-    <string name="settings_preset_name_dup">A preset named \'%1$s\' already exists.</string>
+    <string name="settings_preset_name_dup">A preset named '%1$s' already exists.</string>
     <string name="settings_preset_name_required">Name is required.</string>
     <string name="settings_preset_url_invalid">Enter a valid http(s) URL.</string>
     <string name="settings_preset_token_required">Paste the API key or token.</string>
@@ -1061,7 +1061,7 @@
     <string name="settings_helper_baseurl">— where the CLI sends requests.</string>
     <string name="settings_helper_token">— stored on the computer, never shown here again.</string>
     <string name="settings_helper_model">— what new sessions run on.</string>
-    <string name="settings_helper_fast">— for the CLI\'s quick internal calls.</string>
+    <string name="settings_helper_fast">— for the CLI's quick internal calls.</string>
     <string name="settings_model_routing">Model routing</string>
     <string name="settings_model_route">Model route</string>
     <string name="settings_optional">(optional)</string>
@@ -1081,7 +1081,7 @@
     <!-- settings: computers / schedules / shortcuts / about -->
     <string name="settings_paired_computers">Paired computers</string>
     <string name="settings_no_computers">No paired computers yet.</string>
-    <string name="settings_schedules_stale">Update the computer\'s V77 Remote to use scheduled tasks.</string>
+    <string name="settings_schedules_stale">Update the computer's V77 Remote to use scheduled tasks.</string>
     <string name="settings_schedules_empty">No scheduled tasks. Schedule one from the phone composer (long-press send).</string>
     <string name="schedule_repeats">repeats</string>
     <string name="settings_shortcuts_title">Keyboard shortcuts</string>
@@ -1096,7 +1096,7 @@
     <string name="update_check_row">Check for updates</string>
     <string name="update_check_action">Check</string>
     <string name="update_checking">Checking for updates…</string>
-    <string name="update_latest">You\'re on the latest version (v%1$s)</string>
+    <string name="update_latest">You're on the latest version (v%1$s)</string>
     <string name="update_check_again">Check again</string>
     <string name="update_available">Update available</string>
     <string name="update_download_restart">Download &amp; restart</string>
@@ -1104,8 +1104,8 @@
     <string name="update_installed_with">Installed with %1$s — update it from a terminal:</string>
     <string name="update_view_release">View release</string>
     <string name="update_open_releases">Open the releases page to update.</string>
-    <string name="update_downloading">Downloading v%1$s… the app restarts when it\'s ready.</string>
-    <string name="update_reach_failed">Couldn\'t reach GitHub releases — check your network.</string>
+    <string name="update_downloading">Downloading v%1$s… the app restarts when it's ready.</string>
+    <string name="update_reach_failed">Couldn't reach GitHub releases — check your network.</string>
     <string name="update_failed">Update failed.</string>
     <string name="notify_turn_complete">Turn complete</string>
 
@@ -1117,14 +1117,14 @@
     <string name="chat_start_pick_project">Pick a project on the left first.</string>
     <string name="chat_start_choose">Choose a folder…</string>
     <string name="chat_start_opening">Starting the session — your prompt goes out the moment it is ready…</string>
-    <string name="chat_start_failed">Couldn\'t start the session. Your prompt is still here.</string>
-    <string name="chat_start_timeout">The session wasn\'t ready in time. Your prompt is still here.</string>
-    <string name="chat_start_send_failed">The session opened but the prompt wasn\'t sent — send it from the composer.</string>
+    <string name="chat_start_failed">Couldn't start the session. Your prompt is still here.</string>
+    <string name="chat_start_timeout">The session wasn't ready in time. Your prompt is still here.</string>
+    <string name="chat_start_send_failed">The session opened but the prompt wasn't sent — send it from the composer.</string>
     <string name="chat_opening">Opening session…</string>
     <string name="chat_opening_named">Opening %1$s…</string>
-    <string name="chat_open_failed">Couldn\'t open the session</string>
-    <string name="chat_open_failed_named">Couldn\'t open %1$s</string>
-    <string name="chat_open_failed_hint">The computer didn\'t respond.</string>
+    <string name="chat_open_failed">Couldn't open the session</string>
+    <string name="chat_open_failed_named">Couldn't open %1$s</string>
+    <string name="chat_open_failed_hint">The computer didn't respond.</string>
     <string name="chat_open_failed_hint_link">Not connected to the computer.</string>
     <string name="chat_you">You</string>
     <string name="msg_no_response_click">no response yet — click to resend</string>
@@ -1180,7 +1180,7 @@
     <string name="copy_path">copy path</string>
     <string name="file_failed_retry">upload failed · retry</string>
     <string name="cancel_upload">cancel upload</string>
-    <string name="drop_title">Drop to add to this session\'s workspace</string>
+    <string name="drop_title">Drop to add to this session's workspace</string>
     <string name="drop_sub">images · files · videos — up to 200 MB</string>
     <string name="agent_needs_permission">%1$s needs permission</string>
     <string name="agent_wants_edit">%1$s wants to edit files</string>
@@ -1254,7 +1254,7 @@
     <!-- skills & plugins overlay -->
     <string name="skills_title">Skills &amp; plugins</string>
     <string name="skills_count">%1$d skills · %2$d plugins</string>
-    <string name="skills_stale_title">Can\'t browse skills</string>
+    <string name="skills_stale_title">Can't browse skills</string>
     <string name="skills_stale_body">The V77 Remote daemon on this computer is too old. Update it to read installed skills and plugins.</string>
     <string name="skills_empty_title">Nothing installed</string>
     <string name="skills_empty_body">No skills or plugins found on this computer. Add a SKILL.md under .claude/skills or install a plugin from a marketplace.</string>
@@ -1285,7 +1285,7 @@
     <string name="wf_return">Return</string>
 
     <!-- embedded terminal dock -->
-    <string name="term_engine_unavailable">shell engine unavailable — use the header\'s open-external instead</string>
+    <string name="term_engine_unavailable">shell engine unavailable — use the header's open-external instead</string>
     <string name="term_open_external">Open in external terminal</string>
     <string name="term_collapse">Collapse terminal</string>
     <string name="term_close">Close terminal</string>
@@ -1322,7 +1322,7 @@
     <string name="bridge_tier_edit_sub">edits apply unprompted; shell still asks</string>
     <string name="bridge_manage_toggle">Let the daemon run the adapter</string>
     <string name="bridge_manage_on">It starts on boot, restarts on crash, and the credential never leaves this machine.</string>
-    <string name="bridge_manage_off">You\'ll get a credential to copy into an adapter you run yourself.</string>
+    <string name="bridge_manage_off">You'll get a credential to copy into an adapter you run yourself.</string>
     <string name="bridge_feishu_app">Feishu app</string>
     <string name="bridge_feishu_hint">from open.feishu.cn — the bot needs im:message + im:message:send_as_bot (+ im:resource to read images/videos), and event subscription im.message.receive_v1 in long-connection mode</string>
     <string name="bridge_ph_appid">cli_xxx  (App ID)</string>
@@ -1345,7 +1345,7 @@
     <string name="bridge_request_approval_hint">Each outsider request is shown on your phone before the agent sees it. Approve once and that request runs to completion; the next request starts locked again. Sensitive data is still withheld from the reply.</string>
     <string name="bridge_request_approval_tag">approves each request</string>
     <string name="bridge_no_approval">Allow group trust modes</string>
-    <string name="bridge_no_approval_hint">Off by default, and this alone trusts nobody: per group you then send /review for Smart Review (an AI screens each request — only clearly low-risk, on-purpose ones run without a card; the rest still ask you) or /trust for no-approval; every other group keeps per-request approval. Card-free runs stay confined to that project\'s reads, edits and searches. Shell commands are unchanged — dangerous ones refused, anything unproven still asks you — and every card-free run is logged.</string>
+    <string name="bridge_no_approval_hint">Off by default, and this alone trusts nobody: per group you then send /review for Smart Review (an AI screens each request — only clearly low-risk, on-purpose ones run without a card; the rest still ask you) or /trust for no-approval; every other group keeps per-request approval. Card-free runs stay confined to that project's reads, edits and searches. Shell commands are unchanged — dangerous ones refused, anything unproven still asks you — and every card-free run is logged.</string>
     <string name="bridge_no_approval_tag">trust modes allowed</string>
     <string name="approval_fab_label">Pending</string>
     <string name="approval_fab_a11y">%1$d pending approvals</string>
@@ -1375,7 +1375,7 @@
     <string name="dia_confirm_title">Reopen Dia with the debug port</string>
     <string name="dia_confirm_body">This quits the running Dia first (unsaved window state is lost), then reopens it with :9222 — so it can reuse your signed-in session.</string>
     <string name="action_launch">Launch</string>
-    <string name="dia_not_supported">Dia isn\'t installed (or this isn\'t macOS)</string>
+    <string name="dia_not_supported">Dia isn't installed (or this isn't macOS)</string>
     <string name="dia_ready">Dia debug port :%1$s is ready</string>
     <string name="dia_no_answer">Dia relaunched, but :%1$s never answered (timeout)</string>
     <string name="dia_launch_failed">Launch failed: %1$s</string>
@@ -1401,22 +1401,22 @@
     <!-- ── pairing status region: one outcome at a time, every failure actionable (issue #278 batch 2) ──── -->
     <string name="pair_verifying">Checking code…</string>
     <string name="pair_verifying_note">The field is locked while the code is checked.</string>
-    <string name="pair_err_code_title">That code didn\'t work</string>
+    <string name="pair_err_code_title">That code didn't work</string>
     <string name="pair_err_code_body">Codes expire after a short while. On the computer, run the command again to get a fresh one:</string>
     <string name="pair_try_again">Try again</string>
-    <string name="pair_err_net_title">Can\'t reach the pairing service</string>
-    <string name="pair_err_net_body">Check the phone\'s network — a VPN or proxy can block it — then retry.</string>
-    <string name="pair_err_link_title">That link isn\'t a pairing link</string>
+    <string name="pair_err_net_title">Can't reach the pairing service</string>
+    <string name="pair_err_net_body">Check the phone's network — a VPN or proxy can block it — then retry.</string>
+    <string name="pair_err_link_title">That link isn't a pairing link</string>
     <string name="pair_err_link_body">Scan the QR that v77-remote pair prints, or paste the full v77remote:// link.</string>
-    <string name="pair_err_other_title">Pairing didn\'t finish</string>
+    <string name="pair_err_other_title">Pairing didn't finish</string>
     <string name="pair_err_other_body">The attempt was refused, and not for a reason this app recognises. What it reported is below.</string>
-    <string name="pair_install_first">Don\'t have V77 Remote on the computer yet? Install it first</string>
+    <string name="pair_install_first">Don't have V77 Remote on the computer yet? Install it first</string>
     <string name="pair_help_sub">Support chat, no sign-in</string>
 
     <!-- ── the explicit scan route (the only camera surface) ────────────────── -->
     <string name="scan_title">Scan QR code</string>
     <string name="scan_unavailable_title">Camera unavailable</string>
-    <string name="scan_unavailable_body">V77 Remote can\'t use the camera on this device. Pairing does not need it.</string>
+    <string name="scan_unavailable_body">V77 Remote can't use the camera on this device. Pairing does not need it.</string>
     <string name="scan_open_settings">Open Settings</string>
     <string name="scan_without_camera">Pair without the camera</string>
     <string name="scan_without_camera_body">Scanning is one way in, not the way in. Both alternatives complete pairing on their own.</string>
@@ -1457,7 +1457,7 @@
     <string name="fl_attention_title">Needs you</string>
     <string name="fl_none_waiting">Nothing is waiting for you</string>
     <string name="fl_unlinked_title">Not connected to a computer</string>
-    <string name="fl_unlinked_body">Approvals can\'t be listed without a link. Something may be waiting on a computer right now.</string>
+    <string name="fl_unlinked_body">Approvals can't be listed without a link. Something may be waiting on a computer right now.</string>
     <string name="fl_sec_approval">Needs approval</string>
     <string name="fl_sec_finished">Recently finished</string>
     <string name="fl_clear_title">All clear</string>
@@ -1523,13 +1523,13 @@
 
     <!-- ── configure session (workdir → agent → model → mode → one Start) ────── -->
     <string name="cfg_model_reported">Model · reported by this computer</string>
-    <string name="cfg_model_follow">Follow the computer\'s default</string>
+    <string name="cfg_model_follow">Follow the computer's default</string>
     <string name="cfg_model_none">this computer reported no model list</string>
     <string name="cfg_permission">Permission</string>
     <!-- ── agent preset (issue #333; dsh standard / minimal / PTC / user-authored) ── -->
     <string name="label_agent_preset">Preset</string>
     <string name="cfg_preset">Preset · the toolset this session boots with</string>
-    <string name="cfg_preset_follow">Follow the computer\'s default</string>
+    <string name="cfg_preset_follow">Follow the computer's default</string>
     <string name="cfg_preset_custom">yours</string>
     <string name="cfg_preset_note">Chosen when the session starts. It cannot be changed once the session has replied.</string>
     <string name="cfg_start">Start session</string>
@@ -1584,10 +1584,10 @@
     <string name="new_task_browse_other">Browse other folders…</string>
     <string name="new_task_agent_unavailable">Unavailable</string>
     <string name="new_task_opening">Opening the session…</string>
-    <string name="new_task_no_projects">Choose a project first — this computer hasn\'t reported one yet.</string>
+    <string name="new_task_no_projects">Choose a project first — this computer hasn't reported one yet.</string>
     <string name="new_task_timeout">The session never opened. Your prompt is still here.</string>
-    <string name="new_task_send_failed">The session opened but wouldn\'t take the prompt. It is still here.</string>
-    <string name="new_task_failed">Couldn\'t start the task. Your prompt is still here.</string>
+    <string name="new_task_send_failed">The session opened but wouldn't take the prompt. It is still here.</string>
+    <string name="new_task_failed">Couldn't start the task. Your prompt is still here.</string>
     <!-- new session from a chat (new-session-from-chat-v1): the chat header's "+" opens this same sheet -->
     <string name="new_session_unavailable">New session, unavailable</string>
     <string name="new_session_attachments_staged">Send or remove the attachments first</string>
@@ -1623,10 +1623,10 @@
     <string name="rewind_caption_rewound">rewound → %1$s</string>
     <string name="rewind_err_stale">The transcript changed — reload and try again.</string>
     <string name="rewind_err_not_idle">The session is still working — stop the current turn first.</string>
-    <string name="rewind_err_unsupported">This session\'s agent can\'t rewind.</string>
+    <string name="rewind_err_unsupported">This session's agent can't rewind.</string>
     <string name="rewind_err_external">Someone else is writing this session right now.</string>
-    <string name="rewind_err_first">That\'s the first message — start a new session instead.</string>
-    <string name="rewind_err_generic">Couldn\'t rewind this session.</string>
+    <string name="rewind_err_first">That's the first message — start a new session instead.</string>
+    <string name="rewind_err_generic">Couldn't rewind this session.</string>
 
     <!-- Git panel (issue #280) — the third tab beside Files and Diff -->
     <string name="git_tab">Git</string>
@@ -1660,11 +1660,11 @@
     <string name="git_clean_caption">In sync with %1$s.</string>
     <string name="git_clean_caption_plain">Nothing staged, nothing changed.</string>
     <string name="git_truncated">Long list — some paths were left out.</string>
-    <string name="git_not_a_repo">This folder isn\'t a git repository.</string>
-    <string name="git_unavailable">This computer can\'t answer Git yet — update the desktop app.</string>
+    <string name="git_not_a_repo">This folder isn't a git repository.</string>
+    <string name="git_unavailable">This computer can't answer Git yet — update the desktop app.</string>
     <string name="git_push_rejected">Push rejected</string>
     <string name="git_pull_refused">Needs a merge — finish this on the computer</string>
-    <string name="git_action_failed">That didn\'t go through</string>
+    <string name="git_action_failed">That didn't go through</string>
     <string name="git_dismiss">Dismiss</string>
     <string name="git_conflict_both_modified">Both modified</string>
     <string name="git_conflict_both_added">Both added</string>
@@ -1727,7 +1727,7 @@
     <string name="wt_remove_note_clean">Only this checkout directory is deleted. The branch and its commits are never touched.</string>
     <string name="wt_remove">Remove</string>
     <string name="wt_part_of">part of %1$s</string>
-    <string name="wt_unavailable">This computer can\'t answer worktrees yet — update the desktop app.</string>
+    <string name="wt_unavailable">This computer can't answer worktrees yet — update the desktop app.</string>
     <string name="wt_creating">Creating worktree…</string>
     <string name="wt_removing">Removing worktree…</string>
     <string name="wt_search">Search worktrees</string>
@@ -1742,7 +1742,7 @@
     <string name="privacy_gate_who_title">Who processes it</string>
     <string name="privacy_gate_who_body">The coding agent CLI you installed and signed in on your computer (for example Claude Code). It talks to its model provider under your own account and terms. V77 Remote includes no third-party AI service and holds no AI credentials.</string>
     <string name="privacy_gate_voice_title">Voice dictation</string>
-    <string name="privacy_gate_voice_body">Transcribed by Apple\'s speech service by default, or optionally on your own computer — never by any cloud AI service of ours.</string>
+    <string name="privacy_gate_voice_body">Transcribed by Apple's speech service by default, or optionally on your own computer — never by any cloud AI service of ours.</string>
     <string name="privacy_gate_demo">Demo mode runs entirely on this device with sample data.</string>
     <string name="privacy_gate_diagram_e2e">end-to-end encrypted</string>
     <string name="privacy_gate_diagram_phone">phone</string>
@@ -1867,9 +1867,9 @@
     <string name="tool_process_latest">Latest</string>
     <!-- context status (issue #320-A): name the evidence shape, never guess a value or claim "unsupported" -->
     <string name="context_status_no_data">No context data yet</string>
-    <string name="context_status_no_data_detail">The backend hasn\'t returned a usable value for this session yet. This doesn\'t mean it\'s unsupported.</string>
+    <string name="context_status_no_data_detail">The backend hasn't returned a usable value for this session yet. This doesn't mean it's unsupported.</string>
     <string name="context_status_window_unknown">Window size unknown, so no percentage is shown.</string>
-    <string name="context_status_used_pending">Usage not received yet. It isn\'t counted as 0.</string>
+    <string name="context_status_used_pending">Usage not received yet. It isn't counted as 0.</string>
     <string name="context_status_window_override">This window is a value you set, not one reported by the backend.</string>
     <string name="context_status_gauge_no_data">Context data not available yet — open session info</string>
     <string name="context_status_open_details">Context status — show details</string>
@@ -1877,55 +1877,55 @@
     <!-- managed sessions (issue #360 stage 2): importing registers a reference only — no prompt, no takeover -->
     <string name="managed_sessions_import_entry">Import from local history…</string>
     <string name="managed_sessions_import_title">Import from local history</string>
-    <string name="managed_sessions_import_hint">Importing only adds the session to this list. Nothing is sent, and a session running elsewhere isn\'t taken over.</string>
+    <string name="managed_sessions_import_hint">Importing only adds the session to this list. Nothing is sent, and a session running elsewhere isn't taken over.</string>
     <string name="managed_sessions_close">Close</string>
     <string name="managed_sessions_search_hint">Search by title or ID</string>
-    <string name="managed_sessions_loading">Searching this computer\'s history…</string>
+    <string name="managed_sessions_loading">Searching this computer's history…</string>
     <string name="managed_sessions_empty">No sessions to import</string>
     <string name="managed_sessions_empty_query">No sessions match “%1$s”</string>
-    <string name="managed_sessions_failed">Couldn\'t load history</string>
+    <string name="managed_sessions_failed">Couldn't load history</string>
     <string name="managed_sessions_retry">Retry</string>
     <string name="managed_sessions_load_more">Load more</string>
-    <string name="managed_sessions_load_more_failed">Couldn\'t load more</string>
+    <string name="managed_sessions_load_more_failed">Couldn't load more</string>
     <string name="managed_sessions_import">Import</string>
     <string name="managed_sessions_importing">Importing…</string>
     <string name="managed_sessions_imported">Imported</string>
     <string name="managed_sessions_import_failed">Import failed</string>
-    <string name="managed_sessions_partial_scan_error">Some history couldn\'t be read, so this list may be incomplete.</string>
+    <string name="managed_sessions_partial_scan_error">Some history couldn't be read, so this list may be incomplete.</string>
     <string name="managed_sessions_partial_truncated">Too many results. Only part of the history is shown; refine the search.</string>
-    <string name="managed_sessions_partial_permission">Some history isn\'t readable on this computer, so this list may be incomplete.</string>
+    <string name="managed_sessions_partial_permission">Some history isn't readable on this computer, so this list may be incomplete.</string>
     <string name="managed_sessions_partial_unknown">This list may be incomplete.</string>
-    <string name="managed_sessions_error_unsupported">This computer\'s V77 Remote doesn\'t support importing yet. Update it on that computer.</string>
+    <string name="managed_sessions_error_unsupported">This computer's V77 Remote doesn't support importing yet. Update it on that computer.</string>
     <string name="managed_sessions_error_denied">Only the owner of this computer can import sessions.</string>
-    <string name="managed_sessions_error_invalid_workdir">This project folder isn\'t available on this computer.</string>
+    <string name="managed_sessions_error_invalid_workdir">This project folder isn't available on this computer.</string>
     <string name="managed_sessions_error_not_found">The session no longer exists in local history.</string>
     <string name="managed_sessions_error_disconnected">Not connected to the computer.</string>
-    <string name="managed_sessions_error_timeout">The computer didn\'t respond in time.</string>
+    <string name="managed_sessions_error_timeout">The computer didn't respond in time.</string>
     <string name="managed_sessions_error_internal">Something went wrong. Try again.</string>
-    <string name="managed_sessions_error_scan_incomplete">This computer couldn\'t read its full history, so nothing was changed.</string>
+    <string name="managed_sessions_error_scan_incomplete">This computer couldn't read its full history, so nothing was changed.</string>
     <string name="managed_sessions_error_capacity">This list is full. Remove sessions you no longer need first.</string>
-    <string name="managed_sessions_error_store">This computer can\'t read or save its session list right now. Nothing was changed.</string>
+    <string name="managed_sessions_error_store">This computer can't read or save its session list right now. Nothing was changed.</string>
     <string name="managed_sessions_error_cursor_expired">The results changed. Reloading from the top.</string>
     <string name="managed_sessions_unavailable">Original record unavailable</string>
     <string name="managed_sessions_enable_title">Keep this list stable</string>
     <string name="managed_sessions_enable_body">Your current sessions stay. Once this is on for an agent, sessions started outside V77 Remote no longer join this list or reorder it; import them here when you need them. Older V77 Remote apps keep showing the full native history.</string>
     <string name="managed_sessions_enable_for">Turn on for %1$s</string>
     <string name="managed_sessions_enabling">Turning on…</string>
-    <string name="managed_sessions_list_loading">Loading this project\'s session list…</string>
-    <string name="managed_sessions_error_store_corrupt">This computer\'s session list file is damaged, so it is read-only. It needs to be repaired on that computer before imports or removals can be saved.</string>
-    <string name="managed_sessions_read_only">This list is read-only: its file on the computer is damaged. Imports and removals can\'t be saved until it is repaired.</string>
+    <string name="managed_sessions_list_loading">Loading this project's session list…</string>
+    <string name="managed_sessions_error_store_corrupt">This computer's session list file is damaged, so it is read-only. It needs to be repaired on that computer before imports or removals can be saved.</string>
+    <string name="managed_sessions_read_only">This list is read-only: its file on the computer is damaged. Imports and removals can't be saved until it is repaired.</string>
     <string name="managed_sessions_group_ambiguous">Group unclear</string>
     <string name="managed_sessions_error_unconfirmed">Not confirmed. You can try again — importing the same session twice never creates a copy.</string>
     <string name="managed_sessions_checking">Checking…</string>
     <string name="managed_sessions_status_pending">Checking whether this computer can import…</string>
-    <string name="managed_sessions_status_failed">Couldn\'t check whether importing is possible</string>
-    <string name="managed_sessions_list_stale">Couldn\'t refresh the session list — showing the last result.</string>
-    <string name="managed_sessions_remove_confirm_body">Removing doesn\'t touch the original record on the computer. You can import it again later, but its place in the list isn\'t kept.</string>
+    <string name="managed_sessions_status_failed">Couldn't check whether importing is possible</string>
+    <string name="managed_sessions_list_stale">Couldn't refresh the session list — showing the last result.</string>
+    <string name="managed_sessions_remove_confirm_body">Removing doesn't touch the original record on the computer. You can import it again later, but its place in the list isn't kept.</string>
     <string name="managed_sessions_remove_confirm">Remove</string>
     <string name="managed_sessions_cancel">Cancel</string>
-    <string name="managed_sessions_remove_failed">Couldn\'t remove</string>
+    <string name="managed_sessions_remove_failed">Couldn't remove</string>
     <string name="managed_sessions_removing">Removing…</string>
-    <string name="managed_sessions_unavailable_open">The original record of “%1$s” is unavailable, so it can\'t be opened. You can remove it from this list.</string>
+    <string name="managed_sessions_unavailable_open">The original record of “%1$s” is unavailable, so it can't be opened. You can remove it from this list.</string>
     <string name="managed_sessions_remove">Remove from list</string>
     <string name="managed_sessions_dismiss">OK</string>
     <string name="managed_sessions_enable_required">Turn this on for %1$s before importing its sessions.</string>
@@ -1981,7 +1981,7 @@
     <string name="memo_consent_1">The recording is encrypted and sent to your computer for local transcription</string>
     <string name="memo_consent_2">When an organizing agent is available, the transcript goes to it and may reach its model service</string>
     <string name="memo_consent_3">Tasks are dispatched only after you confirm them</string>
-    <string name="memo_consent_note">Currently organized by %1$s with your computer\'s configuration; it only organizes, runs nothing, and nothing is dispatched automatically.</string>
+    <string name="memo_consent_note">Currently organized by %1$s with your computer's configuration; it only organizes, runs nothing, and nothing is dispatched automatically.</string>
     <string name="memo_consent_accept">Got it, start recording</string>
     <string name="memo_consent_decline">Not now</string>
     <string name="memo_rec_live">Recording</string>
@@ -2020,7 +2020,7 @@
     <string name="memo_step_organize">Organize to-dos</string>
     <string name="memo_step_upload_detail">%1$s · encrypted transfer</string>
     <string name="memo_step_transcribe_detail">Whisper · runs on %1$s, not over the network</string>
-    <string name="memo_step_organize_detail">%1$s · computer\'s configuration · no tools</string>
+    <string name="memo_step_organize_detail">%1$s · computer's configuration · no tools</string>
     <string name="memo_step_waiting">Waiting</string>
     <string name="memo_step_running">In progress</string>
     <string name="memo_step_not_started">Not started</string>
@@ -2073,7 +2073,7 @@
     <string name="memo_issue_busy_body">The computer is processing other memos and cannot take this one now. The recording is saved on this phone; process it again later.</string>
     <string name="memo_issue_cancelled_title">Processing cancelled</string>
     <string name="memo_issue_cancelled_body">The recording is still saved on this phone. Any job already started on the computer is told to stop; you can process it again later.</string>
-    <string name="memo_issue_incompatible_title">The computer\'s reply could not be read</string>
+    <string name="memo_issue_incompatible_title">The computer's reply could not be read</string>
     <string name="memo_issue_incompatible_body">This version of the app cannot read what the computer returned. What is on this phone was kept unchanged. Update the app or the computer, then try again.</string>
     <string name="memo_issue_waiting_title">Waiting for the computer</string>
     <string name="memo_issue_waiting_body">The request was sent and the computer has not answered yet. Processing is still under way; nothing needs to be resent, and the state is asked again when you come back.</string>
@@ -2154,13 +2154,13 @@
     <string name="memo_target_reason_observing">Observe mode can view but not send</string>
     <string name="memo_target_reason_no_permission">You do not have permission to send in this project</string>
     <string name="memo_target_reason_offline">The session process is not running</string>
-    <string name="memo_target_reason_takeover">The session is waiting to be taken over in the computer\'s terminal</string>
+    <string name="memo_target_reason_takeover">The session is waiting to be taken over in the computer's terminal</string>
     <string name="memo_notice_title">Voice memo · %1$s</string>
     <string name="memo_notice_opening">Opening the session…</string>
     <string name="memo_notice_opening_sub">%1$d will be sent one by one once it opens</string>
     <string name="memo_notice_sending">Sending %1$d of %2$d</string>
     <string name="memo_notice_sending_sub">Delivered one by one. Leaving this page pauses the rest.</string>
-    <string name="memo_notice_done_sub">All delivered. %1$s\'s reply appears below.</string>
+    <string name="memo_notice_done_sub">All delivered. %1$s's reply appears below.</string>
     <string name="memo_notice_open_failed">The target session did not open; nothing was sent</string>
     <string name="memo_notice_open_failed_sub">Every to-do is still a draft. Go back to the memo to choose a session again.</string>
     <string name="memo_notice_nothing">Nothing sent</string>
@@ -2176,7 +2176,7 @@
     <string name="memo_notice_stop_save">Dispatch stopped because the send record could not be saved. Go back to the memo to check.</string>
     <string name="memo_return">Back to memo</string>
     <string name="memo_exp_toggle">Voice memo to tasks</string>
-    <string name="memo_exp_toggle_sub">Speak a few things, have them transcribed on your computer and organized into to-dos, then review and dispatch them to sessions. When on, “Voice memos” appears in the phone\'s session list menu; V77 Remote on the computer does not show it.</string>
+    <string name="memo_exp_toggle_sub">Speak a few things, have them transcribed on your computer and organized into to-dos, then review and dispatch them to sessions. When on, “Voice memos” appears in the phone's session list menu; V77 Remote on the computer does not show it.</string>
     <string name="memo_exp_off_note">Off by default. Turning it on never records, uploads or dispatches anything by itself.</string>
     <string name="memo_exp_readiness">Readiness</string>
     <string name="memo_exp_row_computer">Paired computer</string>
@@ -2191,12 +2191,12 @@
     <string name="memo_exp_transcribe_converter_missing">Audio converter · not installed</string>
     <string name="memo_exp_transcribe_unsupported">Not supported on this computer</string>
     <string name="memo_exp_transcribe_unchecked">Cannot check right now</string>
-    <string name="memo_exp_organize_value">%1$s · computer\'s configuration</string>
+    <string name="memo_exp_organize_value">%1$s · computer's configuration</string>
     <string name="memo_exp_next">Next · %1$s</string>
     <string name="memo_exp_data">Where data goes</string>
     <string name="memo_exp_data_body">The recording is encrypted and sent to your computer for local transcription; when an organizing agent is available, the transcript goes to it and may reach its model service; tasks are dispatched only after you confirm them.</string>
     <string name="memo_exp_no_model_choice">Organizing uses an agent available on the computer (currently %1$s); it only organizes and runs nothing. There is no separate model option here.</string>
-    <string name="memo_rd_not_owner_title">Only the owner\'s phone can use this</string>
+    <string name="memo_rd_not_owner_title">Only the owner's phone can use this</string>
     <string name="memo_rd_not_owner_body">This connection is not from the phone that owns %1$s, so voice memos are unavailable here.</string>
     <string name="memo_rd_not_owner_next">Use voice memos on the phone paired with this computer.</string>
     <string name="memo_rd_offline_title">%1$s is offline</string>
@@ -2222,7 +2222,7 @@
     <string name="memo_rd_encryption_next">Reconnect or pair again, then check here.</string>
     <string name="memo_rd_unknown_title">Unavailable right now</string>
     <string name="memo_rd_unknown_body">The computer reported a state this app does not recognize.</string>
-    <string name="memo_rd_unknown_next">Update the app or check the computer\'s setup.</string>
+    <string name="memo_rd_unknown_next">Update the app or check the computer's setup.</string>
     <string name="memo_rd_full_title">The memo library is full</string>
     <string name="memo_rd_full_body">This phone already holds %1$d memos.</string>
     <string name="memo_rd_full_next">Delete memos you no longer need, then record a new one.</string>
@@ -2235,7 +2235,7 @@
     <string name="memo_new_blocked_converter">%1$s has no audio converter</string>
     <string name="memo_new_blocked_platform">%1$s does not support local transcription</string>
     <string name="memo_new_blocked_encryption">The connection is not end-to-end encrypted; recordings cannot be uploaded</string>
-    <string name="memo_new_blocked_unknown">Unavailable right now; update the app or check the computer\'s setup</string>
+    <string name="memo_new_blocked_unknown">Unavailable right now; update the app or check the computer's setup</string>
     <string name="memo_new_blocked_full">%1$d memos saved; delete some before recording a new one</string>
     <string name="memo_toast_copied">Copied as a new to-do; the original is unchanged</string>
     <string name="memo_toast_save_failed">Not saved; your edit stays on this page</string>
@@ -2272,9 +2272,9 @@
     <string name="memo_permission_readonly_note">The default from App settings, read-only here · You can change the default in Settings</string>
     <string name="memo_permission_app_default">App settings default</string>
     <string name="memo_pick_new_session">Use as target session</string>
-    <string name="memo_project_loading">Reading this project\'s sessions…</string>
+    <string name="memo_project_loading">Reading this project's sessions…</string>
     <string name="memo_project_failed_title">Could not read the sessions</string>
-    <string name="memo_project_failed_body">This project\'s session list did not arrive. It is not shown as empty; try again.</string>
+    <string name="memo_project_failed_body">This project's session list did not arrive. It is not shown as empty; try again.</string>
     <string name="memo_project_empty">This project has no sessions yet.</string>
     <string name="memo_target_new_session">New session</string>
     <string name="memo_dispatch_new_n">Create session and dispatch %1$d</string>
@@ -2284,7 +2284,7 @@
     <string name="memo_confirm_mode_line">Permission mode · %1$s</string>
     <string name="memo_notice_creating">Creating the session…</string>
     <string name="memo_notice_creating_sub">Creating a %2$s session in %1$s; once it exists, %3$d will be sent one by one, item 1 as its first message.</string>
-    <string name="memo_notice_done_created_sub">Session created, all delivered. %1$s\'s reply appears below.</string>
+    <string name="memo_notice_done_created_sub">Session created, all delivered. %1$s's reply appears below.</string>
     <string name="memo_open_failed_create_title">Could not create the session</string>
     <string name="memo_open_failed_title">The target session did not open</string>
     <string name="memo_open_failed_tail">Nothing was sent; %1$d items are still drafts. Nothing retries on its own; dispatch again, or change the target.</string>
@@ -2328,7 +2328,7 @@
     <string name="memo_unavailable_cd">%1$s, unavailable: %2$s</string>
     <string name="memo_no_todos_raw">No to-dos yet.</string>
     <string name="memo_organized_by">Organized by %1$s</string>
-    <string name="memo_whole_transcript_note">The whole transcript; the target session\'s agent will sort it out</string>
+    <string name="memo_whole_transcript_note">The whole transcript; the target session's agent will sort it out</string>
     <string name="memo_degraded_next">Organize it again, or add to-dos by hand.</string>
     <string name="memo_degraded_next_manual">Add to-dos by hand.</string>
     <string name="quota_reset_cards">Codex usage resets: %1$d available</string>
