@@ -5,7 +5,7 @@
     <text x="112" y="230" font-size="96" font-weight="700" fill="#eef3fb" letter-spacing="-2">V77 Remote</text>
     <text x="112" y="300" font-size="30" fill="#7d95c4">Claude Code, Codex, Antigravity (soon)</text>
     <text x="112" y="346" font-size="32" fill="#7d95c4">on your Linux machine, from your phone.</text>
-    <text x="112" y="500" font-size="26" fill="#378add">Target: your tailnet only. Prototype.</text>
+    <text x="112" y="500" font-size="26" fill="#378add">Your tailnet only. No relay. Prototype.</text>
   </g>
   <g fill="none" stroke="#378add" stroke-width="4">
     <rect x="112" y="400" width="44" height="64" rx="6"/>

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>V77 Remote – Claude Code on your Linux box, from your phone</title>
-<meta name="description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Aiming for a Tailscale-only connection with no hosted relay, no telemetry. MIT, a fork of Pairlet. Prototype.">
+<meta name="description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Tailscale only, no hosted relay, no telemetry. MIT, a fork of Pairlet. Prototype.">
 <meta name="theme-color" content="#050d26">
 <link rel="canonical" href="https://v77remote.vniverse77.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="V77 Remote">
-<meta property="og:description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Prototype fork of Pairlet, moving to a Tailscale-only connection.">
+<meta property="og:description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Prototype fork of Pairlet. Tailscale only, no hosted relay.">
 <meta property="og:url" content="https://v77remote.vniverse77.com/">
 <meta property="og:image" content="https://v77remote.vniverse77.com/og.png">
 <meta property="og:image:alt" content="V77 Remote: a phone connected directly to a Linux machine over your own Tailscale network.">
@@ -35,7 +35,7 @@
       <div>
         <h1>V77 Remote</h1>
         <p class="sub">Drive Claude&nbsp;Code and Codex on your Linux machine from your Android phone. Antigravity is next.</p>
-        <p class="lede">Built to run over your own Tailscale network, with nothing in between. <span class="soon">in development</span></p>
+        <p class="lede">Runs over your own Tailscale network, with nothing in between.</p>
         <div class="actions">
           <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases">Download</a>
           <a class="textlink" href="https://github.com/Vniverse77/v77-remote">View on GitHub</a>
@@ -43,7 +43,7 @@
       </div>
       <figure class="diagram" style="margin:0">
         <svg class="line" viewBox="0 0 320 120" width="320" height="120" role="img" aria-labelledby="dt">
-          <title id="dt">Target design: a phone connected directly to a Linux machine through a Tailscale tunnel, with no relay server in between.</title>
+          <title id="dt">A phone connected directly to a Linux machine through a Tailscale tunnel, with no relay server in between.</title>
           <rect class="stroke dev" x="12" y="28" width="40" height="64" rx="5"/>
           <line class="stroke" x1="26" y1="82" x2="38" y2="82"/>
           <rect class="stroke dev" x="244" y="32" width="64" height="48" rx="3"/>
@@ -57,13 +57,13 @@
           <text aria-hidden="true" x="32" y="112" text-anchor="middle">phone</text>
           <text aria-hidden="true" x="276" y="112" text-anchor="middle">linux</text>
         </svg>
-        <figcaption>Target design: no hosted relay, traffic stays inside your tailnet. Not shipped yet.</figcaption>
+        <figcaption>No hosted relay: traffic stays inside your tailnet.</figcaption>
       </figure>
     </section>
   </div>
 
   <div class="status">
-    <div class="wrap"><p><strong>Prototype</strong> &mdash; Tailscale-only mode and Antigravity support are in development. Until then the daemon still connects through the upstream Pairlet relay: content stays end-to-end encrypted, the relay sees metadata such as your IP.</p></div>
+    <div class="wrap"><p><strong>Prototype</strong> &mdash; The APK is debug-signed and there are no push notifications yet. Antigravity support is in development.</p></div>
   </div>
 
   <div class="wrap">
@@ -77,7 +77,7 @@
         <div>
           <h3 style="margin-bottom:16px">What we do differently</h3>
           <ul class="diff">
-            <li><b>Tailscale only<span class="soon">in development</span></b><span>No hosted relay. Traffic stays inside your tailnet and keeps Pairlet&rsquo;s end-to-end encryption.</span></li>
+            <li><b>Tailscale only</b><span>No hosted relay. Traffic stays inside your tailnet and keeps Pairlet&rsquo;s end-to-end encryption.</span></li>
             <li><b>Antigravity (agy)<span class="soon">in development</span></b><span>Gemini model and effort picker.</span></li>
             <li><b>No telemetry</b><span>No Firebase, no Sentry, no analytics.</span></li>
             <li><b>No silent auto-update</b><span>You decide when to upgrade.</span></li>
