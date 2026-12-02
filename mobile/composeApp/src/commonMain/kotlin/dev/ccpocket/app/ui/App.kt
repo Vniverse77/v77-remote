@@ -3270,7 +3270,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     when {
                         // delivered, but the agent produced no turn within the deadline (issue #104): the prompt
                         // was swallowed (wedged / mid-relaunch). Offer a resend instead of an endless spinner.
-                        repo.turnStalled.value -> item { NoResponseRow { repo.resendStalledPrompt() } }
+                        repo.turnStalled.value && !repo.focusedHumanOnly -> item { NoResponseRow { repo.resendStalledPrompt() } }
                         // sent mid-turn and the running turn has gone quiet: the prompt is queued, not swallowed
                         repo.turnQueued.value -> item { QueuedRow() }
                         repo.streaming.value && !liveFoldAtEnd -> item { if (liveContent) PulseDot(Tok.accent) else WorkingRow() }

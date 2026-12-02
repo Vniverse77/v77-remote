@@ -761,6 +761,7 @@ class SidePanes(
      */
     fun resendStalled(pane: SidePane) {
         if (controlsBlocked()) return
+        if (pane.agent == AgentKind.AGY) return // agy only ever gets prompts the human typed
         if (!pane.sendStalled.value && !pane.turnStalled.value) return
         val convo = pane.convoId.value ?: return
         val text = pane.promptRetryText ?: return

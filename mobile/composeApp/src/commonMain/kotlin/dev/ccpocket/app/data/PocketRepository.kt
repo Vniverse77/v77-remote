@@ -330,6 +330,7 @@ private data class PendingGrantMutation(
 /** The tool name every backend's transcript replay files an AskUserQuestion under (the daemon's own
  *  `TranscriptReplay.ASK_TOOL` / `DshTranscriptReplay.ASK_TOOL`, and the live `AskQuestions.TOOL`). It is
  *  a display key on the wire, not an enum, so the client matches the same literal. */
+internal const val HUMAN_ONLY_NOT_RESENT = "The session ended. Your last message was NOT re-sent; send it again if you want."
 internal const val ASK_QUESTION_TOOL = "AskUserQuestion"
 
 /** How long an [OpenSession] may go unanswered before the surface that asked stops saying "Opening…" and
@@ -1818,6 +1819,11 @@ class PocketRepository(
         val refusedByUpdate: Boolean = false,
     )
     private var promptRetry: PromptRetry? = null
+    /** Google policy: the Antigravity CLI (agy) must only ever receive prompts the human typed. Every AUTOMATIC
+     *  resend/replay site (SessionGone recovery, post-repair re-drive) and the stall-resend cue is off for it. */
+    fun isHumanOnly(agent: AgentKind?): Boolean = agent == AgentKind.AGY
+    /** The focused session is human-only: no automatic or cued re-send of a stored prompt. */
+    val focusedHumanOnly: Boolean get() = isHumanOnly(sessionAgent.value)
     private var promptResendArmed = false // set by SessionGone: the next matching SessionLive resends promptRetry
     private var promptPending = false // a User bubble is marked pending until the daemon shows signs of life
     /** The newest prompt whose receipt/start state may still change the global watchdogs. PromptAck can race
@@ -4450,7 +4456,12 @@ class PocketRepository(
                 sessionDegraded.value = f.degraded
                 if (!f.degraded) degradedSendArmed = false
                 val retry = promptRetry
-                if (promptResendArmed && retry != null && !retry.refusedByUpdate && !f.observing && f.workdir == retry.workdir) {
+                if (promptResendArmed && retry != null && isHumanOnly(f.agent ?: sessionAgent.value)) {
+                    // agy never receives a prompt the human did not type: drop the retry, do not resend
+                    promptRetry = null; promptResendArmed = false
+                    promptEvidence(exactPrompt = true); finishThinking(); streaming.value = false
+                    messages.add(ChatItem.Sys(HUMAN_ONLY_NOT_RESENT))
+                } else if (promptResendArmed && retry != null && !retry.refusedByUpdate && !f.observing && f.workdir == retry.workdir) {
                     promptRetry = null; promptResendArmed = false
                     activePromptId = retry.promptId
                     promptPending = true
@@ -4708,8 +4719,13 @@ class PocketRepository(
                     repairProgress.value = (cur ?: RepairProgress(cid, f.agent, running = false))
                         .copy(running = false, done = true, ok = f.ok, error = f.error)
                     if (f.ok) {
-                        messages.add(ChatItem.Sys("${f.agent.name.lowercase()} reinstalled — retrying your message…"))
-                        resendAfterRepair()
+                        if (focusedHumanOnly) {
+                            promptRetry = null; promptResendArmed = false
+                            messages.add(ChatItem.Sys("${f.agent.name.lowercase()} reinstalled. Your last message was NOT re-sent; send it again if you want."))
+                        } else {
+                            messages.add(ChatItem.Sys("${f.agent.name.lowercase()} reinstalled — retrying your message…"))
+                            resendAfterRepair()
+                        }
                     } else {
                         messages.add(ChatItem.Sys("couldn't reinstall ${f.agent.name.lowercase()}: ${f.error ?: "unknown error"}. As a fallback, run `npm i -g @deepseek-ai/dsh@latest` in a terminal."))
                     }
@@ -4732,7 +4748,12 @@ class PocketRepository(
                 } else {
                     val sid = sessionKey.value ?: currentSessionId
                     val wd = workdir.value
-                    if (promptRetry != null && !promptResendArmed && sid != null && wd != null) {
+                    if (promptRetry != null && !promptResendArmed && sid != null && wd != null && focusedHumanOnly) {
+                        // agy: reopen is fine, but the prompt is never re-sent — clear it and say so
+                        promptRetry = null; promptResendArmed = false
+                        promptEvidence(exactPrompt = true); finishThinking(); streaming.value = false
+                        messages.add(ChatItem.Sys(HUMAN_ONLY_NOT_RESENT))
+                    } else if (promptRetry != null && !promptResendArmed && sid != null && wd != null) {
                         promptResendArmed = true
                         // lastEventSeq (issue #147): the transcript is still on screen — delta reattach
                         scope.launch { send(resumeOpenSession(wd, sid)) }
@@ -6111,6 +6132,7 @@ class PocketRepository(
      *  install. No new "You" bubble — the original send's bubble is still on screen. */
     private fun resendAfterRepair() {
         val c = convoId.value ?: return
+        if (focusedHumanOnly) { promptRetry = null; promptResendArmed = false; return }
         val retry = promptRetry ?: return
         val freshId = newPromptId()
         promptRetry = PromptRetry(retry.text, retry.images, retry.workdir, freshId)
@@ -7332,6 +7354,7 @@ class PocketRepository(
      *  User bubble is added (that duplicate "You" is the very symptom #104 is about); we just re-run the turn. */
     fun resendStalledPrompt() {
         if (daemonControlsBlocked || !turnStalled.value) return
+        if (focusedHumanOnly) return // agy: the only way to resend is typing it again
         val c = convoId.value ?: run { turnStalled.value = false; return }
         val retry = promptRetry ?: run { turnStalled.value = false; return }
         if (activePromptId != retry.promptId) { clearTurnWatchdogState(); return }
