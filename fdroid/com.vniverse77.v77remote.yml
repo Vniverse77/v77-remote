@@ -1,6 +1,6 @@
 Categories:
-  - Development
   - Connectivity
+  - Development
 License: MIT
 AuthorName: Vniverse77
 WebSite: https://v77remote.vniverse77.com/
@@ -20,6 +20,10 @@ Builds:
     subdir: mobile/androidApp
     gradle:
       - yes
+    rm:
+      - support/openclaw
+    prebuild: sed -i -e '/foojay-resolver/d' -e '/packages.jetbrains.team/,/^        }$/d'
+      ../../settings.gradle.kts
     gradleprops:
       - appVersion=0.2.2
 

@@ -72,8 +72,6 @@ import dev.ccpocket.app.ui.session.StateMarkGlyph
 import dev.ccpocket.app.ui.session.StateTone
 import dev.ccpocket.app.voice.openAppSettings
 import org.jetbrains.compose.resources.stringResource
-import qrscanner.CameraLens
-import qrscanner.QrScanner
 
 /** The desktop command that mints a pairing code — quoted verbatim, never paraphrased. */
 internal const val PAIR_COMMAND = "v77-remote pair"
@@ -321,17 +319,7 @@ private fun Viewfinder(onScanned: (String) -> Unit, onFailure: (String) -> Unit)
             .background(Brush.radialGradient(listOf(Color(0xFF15171A), Color(0xFF0B0C0D))))
             .border(Metric.hairline, Tok.hair, RoundedCornerShape(16.dp)),
     ) {
-        QrScanner(
-            modifier = Modifier.fillMaxSize(),
-            flashlightOn = false,
-            cameraLens = CameraLens.Back,
-            openImagePicker = false,
-            onCompletion = onScanned,
-            imagePickerHandler = {},
-            onFailure = onFailure,
-            overlayColor = Color.Transparent,      // suppress qr-kit's own dimming; we draw the frame
-            overlayBorderColor = Color.Transparent,
-        )
+        PlatformQrScanner(Modifier.fillMaxSize(), onScanned, onFailure)
         Canvas(Modifier.fillMaxSize().padding(2.dp)) {
             val len = 30.dp.toPx(); val th = 3.dp.toPx(); val w = size.width; val h = size.height
             fun l(a: Offset, b: Offset) = drawLine(Tok.accent, a, b, th, StrokeCap.Round)
