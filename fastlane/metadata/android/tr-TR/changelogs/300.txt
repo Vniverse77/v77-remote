@@ -1,0 +1,3 @@
+Arka planda Tailscale üzerinden çalışan, İzin ver / Reddet düğmeli onay bildirimleri (isteğe bağlı).
+Açık kaynak QR okuyucu (CameraX + ZXing), Google ML Kit yok.
+V77 Remote sürüm anahtarıyla imzalanan ilk sürüm.
