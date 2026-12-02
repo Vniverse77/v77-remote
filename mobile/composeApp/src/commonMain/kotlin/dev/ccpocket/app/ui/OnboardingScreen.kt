@@ -72,8 +72,8 @@ private const val INSTALL_ONELINER =
 
 /** The manual route: the release tarball, verbatim. Linux only — V77 Remote publishes no other desktop build. */
 private const val INSTALL_MANUAL =
-    "# download v77-remote-daemon-*-linux-x86_64.tar.gz from\n" +
-        "# https://github.com/Vniverse77/v77-remote/releases/latest\n" +
+    "# download the tarball\n" +
+        "# from GitHub Releases\n" +
         "tar -xzf v77-remote-daemon-*-linux-x86_64.tar.gz\n" +
         "cd v77-remote-daemon-*\n" +
         "bin/v77-remote service-install --apply\n" +
@@ -148,14 +148,16 @@ fun OnboardingScreen(
         derivedStateOf { ((scroll.value - FADE_START) / (FADE_END - FADE_START)).coerceIn(0f, 1f) }
     }
 
-    Column(Modifier.fillMaxSize().background(Tok.base)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            CollapsedHead(onBack) { barAlpha }
-        }
+    // With a back arrow the content starts below the 44 dp strip; as the root screen (no arrow) there is nothing
+    // to reserve and the label sits right under the status bar. Either way the strip is a constant, drawn as an
+    // overlay, so its fade never changes the content height.
+    val headInset = if (onBack != null) 44.dp + Metric.gapS else 0.dp
 
+    Column(Modifier.fillMaxSize().background(Tok.base)) {
+      Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
-            Modifier.weight(1f).verticalScroll(scroll)
-                .padding(horizontal = Metric.gutter).padding(top = Metric.gapS),
+            Modifier.fillMaxSize().verticalScroll(scroll)
+                .padding(horizontal = Metric.gutter).padding(top = headInset),
         ) {
             Text(
                 WORDMARK, color = Tok.muted,
@@ -233,6 +235,8 @@ fun OnboardingScreen(
             }
             Spacer(Modifier.height(Metric.gap))
         }
+        CollapsedHead(onBack) { barAlpha }
+      }
 
         // the one filled action: always pinned, never moved between inline and docked.
         Column(Modifier.fillMaxWidth().background(Tok.base)) {
