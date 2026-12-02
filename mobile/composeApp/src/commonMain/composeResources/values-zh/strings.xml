@@ -2331,4 +2331,14 @@
     <string name="quota_reset_expires">有效期至：%1$s</string>
     <string name="quota_reset_retry">重试确认兑换结果</string>
     <string name="updates_daemon_controls_paused">电脑守护端正在更新，新消息和新会话已暂停。你仍可查看历史、处理已有任务的审批或问题，以及停止运行中的任务。</string>
+    <string name="bg_notify_title">后台通知</string>
+    <string name="bg_notify_sub">应用关闭时保持连接，并以通知形式显示审批请求（允许一次 / 拒绝）。不会向任何云服务发送数据。</string>
+    <string name="bg_notify_finished">一轮完成时通知</string>
+    <string name="bg_notify_finished_sub">应用在后台时显示智能体已完成的提醒。</string>
+    <string name="bg_notify_channels">通知渠道</string>
+    <string name="bg_notify_channel_approvals">审批</string>
+    <string name="bg_notify_channel_finished">已完成</string>
+    <string name="bg_notify_channel_service">连接</string>
+    <string name="bg_notify_battery_hint">如果通知到达延迟，请将 V77 Remote 设为不受限制的电池使用。</string>
+    <string name="bg_notify_battery_open">电池设置</string>
 </resources>

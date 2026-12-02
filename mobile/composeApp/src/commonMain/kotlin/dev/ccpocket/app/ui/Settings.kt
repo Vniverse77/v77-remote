@@ -343,12 +343,7 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
     }
 
     SectionLabel(stringResource(Res.string.notifications_section))
-    ToggleRow(
-        label = stringResource(Res.string.notify_on_complete),
-        sub = stringResource(Res.string.notify_on_complete_sub),
-        checked = repo.notificationsOn.value,
-        onChange = { repo.setNotificationsEnabled(it) },
-    )
+    // (the upstream cloud-push "Notify when a task finishes" switch is gone: there is no FCM/relay push here)
     // (no cloud push in V77 Remote: the push status row is intentionally not shown)
     BackgroundNotifySection()
 
