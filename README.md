@@ -1,3 +1,5 @@
+<img src="assets/icon/v77-remote-icon.svg" alt="V77 Remote icon" width="64" height="64">
+
 # V77 Remote
 
 V77 Remote lets you drive the coding agents that run on your own Linux machine from an Android phone. The agent stays on your computer; the phone shows the output, answers permission prompts, continues sessions and reads diffs. Traffic is end-to-end encrypted. This is a prototype.

@@ -137,3 +137,4 @@ footer { margin-top: var(--section); border-top: 1px solid var(--hair); padding:
 footer p { max-width: 65ch; }
 footer p + p { margin-top: 8px; }
 footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.brand-mark { width: 28px; height: 28px; margin-right: 10px; border-radius: 7px; }

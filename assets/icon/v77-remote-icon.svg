@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<title>V77 Remote</title>
+<rect width="128" height="128" rx="28" fill="#050d26"/>
+<g transform="translate(64 64) scale(1.28) translate(-54 -54)">
+<rect x="37.0" y="25.0" width="34" height="58" rx="9" fill="none" stroke="#378add" stroke-width="5.5"/>
+<path d="M45.5 46.5 L53.5 54 L45.5 61.5" fill="none" stroke="#eef3fb" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M57.5 62 H63.5" fill="none" stroke="#eef3fb" stroke-width="5.5" stroke-linecap="round"/>
+</g>
+</svg>
