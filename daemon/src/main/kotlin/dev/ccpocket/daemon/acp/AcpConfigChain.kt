@@ -67,6 +67,9 @@ class AcpConfigChain(
         val value: String,
         val announce: Boolean,
         val required: Boolean = false,
+        /** Send as `session/set_model {sessionId, modelId}` instead of `session/set_config_option` (agy: the model
+         *  id carries its own effort, and set_model is what moves both; it answers `{}`, no read-back). */
+        val viaSetModel: Boolean = false,
     )
 
     /** The backend-specific half. Everything runs on the parse pump. */
@@ -181,6 +184,13 @@ class AcpConfigChain(
 
     private suspend fun send(sid: String, id: Long, write: Write) {
         scope?.launch { watch(id) }
+        if (write.viaSetModel) {
+            client.rpc.send(id, "session/set_model", buildJsonObject {
+                put("sessionId", sid)
+                put("modelId", write.value)
+            })
+            return
+        }
         client.rpc.send(id, "session/set_config_option", buildJsonObject {
             put("sessionId", sid)
             put("configId", write.configId) // NOT optionId (a zod error on dsh)

@@ -539,6 +539,7 @@ object SessionFilesService {
             AgentKind.KIMI -> { /* KIMI Changes preview is P1 no-op (like OPENCODE); ACP transcript scan is P2 */ }
             AgentKind.ZCODE -> { /* verified DB evidence uses BackendSessionFiles */ }
             AgentKind.DSH -> { /* verified compressed evidence uses BackendSessionFiles */ }
+            AgentKind.AGY -> { /* MVP: no on-disk transcript is read for Antigravity */ }
         }
         return seen
     }
@@ -638,6 +639,7 @@ object SessionFilesService {
                 AgentKind.OPENCODE -> null // OpenCode sessions are in SQLite, not individual files
                 AgentKind.KIMI -> null // KIMI file-preview is P1 no-op (transcript format unverified pre-auth)
                 AgentKind.ZCODE, AgentKind.DSH -> null // resolved as verified evidence, never synthetic paths
+                AgentKind.AGY -> null // MVP: no file preview for Antigravity
             }?.takeIf { it.exists() }
         }.getOrNull() ?: return null
         // Bind the pair: the in-tree read lane is rooted at the CLIENT's workdir, so that workdir must be the

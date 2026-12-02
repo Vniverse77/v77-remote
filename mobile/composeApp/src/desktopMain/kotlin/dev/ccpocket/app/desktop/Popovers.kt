@@ -150,6 +150,7 @@ internal fun desktopModeChoices(agent: AgentKind, autoAvailable: Boolean = false
     // divergence, not a design: picking "Accept edits" here started the session on plain DEFAULT and the
     // label lied about it for the session's whole life.
     AgentKind.KIMI, AgentKind.DSH -> CLAUDE_MODES.filterNot { it.mode == PermissionMode.ACCEPT_EDITS }
+    AgentKind.AGY -> CLAUDE_MODES.filterNot { it.mode == PermissionMode.BYPASS_PERMISSIONS }
     AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.ZCODE -> CLAUDE_MODES
 }
 
@@ -674,6 +675,7 @@ fun ModelPopover(model: DesktopModel, onDismiss: () -> Unit) {
             // contract as Kimi/ZCode. The switch is applied LIVE by the daemon (`session.selectModel`) —
             // there is no relaunch behind these rows.
             AgentKind.DSH -> model.modelsForAgent(AgentKind.DSH).map { it to it }
+            AgentKind.AGY -> model.modelsForAgent(AgentKind.AGY).map { it to it }
             // Claude keeps its static alias rows (labels + the 1M/200K semantics live in the shared
             // table) — the daemon's list for Claude is config-default + the same aliases anyway.
             AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { (label, alias) -> label to alias }

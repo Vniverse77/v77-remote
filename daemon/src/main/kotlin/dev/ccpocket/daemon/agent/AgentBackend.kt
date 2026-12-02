@@ -227,6 +227,13 @@ enum class AgentPromptDelivery {
     STDIN_REPLAY,
     /** The turn prompt is baked into process launch argv; session/turn start is enough to mark it consumed. */
     INITIAL_ARG_ONE_SHOT,
+    /**
+     * Google Antigravity (`agy`): ONLY a prompt a human typed, once. Never queued behind a running turn, never
+     * redelivered to a fresh process, never retried, scheduled, healed or continued. A process that dies with an
+     * unconsumed prompt LOSES it (the user is told); the human decides whether to send it again.
+     * Enforced in Conversation (deliverLocked / launchStarted / death path) and in AcpClient.allowQueueing.
+     */
+    HUMAN_ONLY,
 }
 
 /** Builds a fresh [AgentBackend] per conversation. One factory per [AgentKind], registered in the daemon core. */

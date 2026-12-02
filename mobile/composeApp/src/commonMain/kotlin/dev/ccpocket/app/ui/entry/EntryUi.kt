@@ -143,6 +143,7 @@ fun modeChoiceSet(agent: AgentKind): ModeChoiceSet = when (agent) {
     AgentKind.ZCODE -> ModeChoiceSet.CLAUDE_LADDER
     // DSH (issue #255): shares Kimi's shape, and for the same reason — see [agentModeChoices].
     AgentKind.DSH -> ModeChoiceSet.KIMI_LADDER
+    AgentKind.AGY -> ModeChoiceSet.CLAUDE_LADDER
     AgentKind.OPENCODE -> ModeChoiceSet.OPENCODE_AUTOMATIC
 }
 
@@ -188,6 +189,12 @@ fun agentModeChoices(
         ModeChoice(PermissionMode.PLAN),
         ModeChoice(PermissionMode.BYPASS_PERMISSIONS, danger = true),
     )
+    // AGY: agy's own modes default / accept-edits / plan. No bypass rung: nothing here is auto-approved for Antigravity.
+    AgentKind.AGY -> listOf(
+        ModeChoice(PermissionMode.DEFAULT),
+        ModeChoice(PermissionMode.ACCEPT_EDITS),
+        ModeChoice(PermissionMode.PLAN),
+    )
     AgentKind.ZCODE -> listOf(
         ModeChoice(PermissionMode.DEFAULT),
         ModeChoice(PermissionMode.ACCEPT_EDITS),
@@ -212,7 +219,7 @@ fun agentModeChoices(
 fun agentDefaultMode(agent: AgentKind): PermissionMode = when (agent) {
     AgentKind.OPENCODE -> PermissionMode.BYPASS_PERMISSIONS
     // exhaustive (no `else`) so a new backend's fallback rung is a decision, not an accident
-    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH -> PermissionMode.DEFAULT
+    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> PermissionMode.DEFAULT
 }
 
 /**

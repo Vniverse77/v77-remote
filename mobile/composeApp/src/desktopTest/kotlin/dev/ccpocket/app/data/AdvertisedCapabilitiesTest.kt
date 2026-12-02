@@ -36,7 +36,7 @@ internal fun currentDaemonModels(agent: AgentKind): ModelsList = when (agent) {
         models = listOf("deepseek-v4"),
         modelCapabilities = listOf(ModelCapabilities("deepseek-v4", reasoningEfforts = listOf("high"))),
     )
-    AgentKind.KIMI, AgentKind.OPENCODE, AgentKind.ZCODE -> ModelsList(agent = agent, models = listOf("m"))
+    AgentKind.KIMI, AgentKind.OPENCODE, AgentKind.ZCODE, AgentKind.AGY -> ModelsList(agent = agent, models = listOf("m"))
 }
 
 /** An older daemon: the same list with every capability field absent (decoded to its default). */

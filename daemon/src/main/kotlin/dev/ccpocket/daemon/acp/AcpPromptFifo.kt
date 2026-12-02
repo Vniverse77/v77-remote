@@ -76,6 +76,21 @@ class AcpPromptFifo(private val nextId: () -> Long) {
         }
     }
 
+    /**
+     * [admit] for a backend that never queues (agy, human-only): the ONE prompt that triggered the lazy start may
+     * wait behind a still-shut gate, but nothing may join a prompt that is already in flight or already waiting.
+     * Returns [REJECTED] in that case, null when queued behind the gate, else the reserved request id.
+     */
+    suspend fun admitExclusive(prompt: AcpPrompt): Long? = lock.withLock {
+        if (inFlight.isNotEmpty() || queue.isNotEmpty()) return@withLock REJECTED
+        if (!gateOpen) {
+            queue.addLast(prompt)
+            null
+        } else {
+            reserveLocked(prompt.text)
+        }
+    }
+
     /** Reserve an id for a prompt that will settle WITHOUT being written (a refusal) — it still holds the
      *  FIFO until that settle, like an in-flight prompt. */
     suspend fun reserve(text: String): Long = lock.withLock { reserveLocked(text) }
@@ -164,3 +179,6 @@ fun acpErrorEvents(message: String): List<AgentEvent> = listOf(
 fun acpImageRefusal(product: String, imageCount: Int): String =
     "not sent: $product did not advertise image input for this session, so nothing reached the agent. " +
         "Send the message again without the ${if (imageCount == 1) "image" else "$imageCount images"}."
+
+/** [AcpPromptFifo.admitExclusive] verdict: the prompt was refused, never queued. */
+const val REJECTED = -1L

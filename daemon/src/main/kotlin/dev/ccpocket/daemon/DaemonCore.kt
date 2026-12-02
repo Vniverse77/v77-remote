@@ -56,6 +56,7 @@ class DaemonCore(
      *  the quota reader use — a catalog read off a different codex install would describe another account. */
     codexModels: CodexModelService = CodexModelService(codexBin = codexBin),
     dshModels: dev.ccpocket.daemon.dsh.DshModelService = dev.ccpocket.daemon.dsh.DshModelService(),
+    agyModels: dev.ccpocket.daemon.agy.AgyModelService = dev.ccpocket.daemon.agy.AgyModelService(),
     /** Project-pin sync (issue #362). The file store reads lazily — an embedded core that never receives a pin
      *  request never touches ~/.cc-pocket — and tests hand in a temp-file or in-memory store instead. */
     projectPinStore: dev.ccpocket.daemon.pins.ProjectPinStore =
@@ -255,6 +256,7 @@ class DaemonCore(
         zcodeModels = zcodeModels,
         codexModels = codexModels,
         dshModels = dshModels,
+        agyModels = agyModels,
         claudeModels = ClaudeModelService(claudeConfigDir, presetEnv = { runCatching { presetStore.activeEnv() }.getOrNull() }),
         approvals = approvals,
         grants = grants,

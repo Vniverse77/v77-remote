@@ -352,7 +352,7 @@ class EntryUiTest {
         assertEquals(
             setOf(
                 AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.OPENCODE,
-                AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH,
+                AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY,
             ),
             AgentKind.entries.toSet(),
         )

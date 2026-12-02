@@ -356,6 +356,7 @@ private fun GeneralPane(model: DesktopModel) {
                 // the "CLI default" row above remains. Kept on the shared shape so adding a catalog later
                 // is a daemon-side change, not a UI one.
                 AgentKind.DSH -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
+                AgentKind.AGY -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
             }
             options.forEach { (label, id) ->
                 PrefRow(label, id, selected = defaultModel == id) { model.setDefaultModelFor(defaultAgent, id) }

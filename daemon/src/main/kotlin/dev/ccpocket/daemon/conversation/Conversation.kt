@@ -2155,6 +2155,10 @@ class Conversation(
         // its stdin (or its internal mid-turn queue) that never produced a consumption replay — is
         // re-handed to this fresh process, oldest first, before anything else rides it. This is the old
         // healSessionLock resend generalized to EVERY spawn: crash, shutdown, settings relaunch, lock heal.
+        // HUMAN_ONLY (agy, Google policy): nothing is EVER re-handed to a fresh process. Whatever the dead process
+        // took with it is forgotten here (and the user was told at its death); only the one prompt the human just
+        // typed (initialSend, recorded below) goes out. The whole branch is pinned by AgyHumanOnlyTest.
+        if (backend.promptDelivery == AgentPromptDelivery.HUMAN_ONLY) clearPromptLedger()
         val redeliver = if (backend.promptDelivery == AgentPromptDelivery.STDIN_REPLAY) {
             promptsForRedelivery(launchGeneration)
         } else {
@@ -2927,6 +2931,14 @@ class Conversation(
             // workflows died with the process — settle them so no card pulses forever (#106)
             for (taskId in workflows.killRunning(System.currentTimeMillis())) emitWorkflow(taskId)
             backend.onProcessEnded(sessionId)
+            if (backend.promptDelivery == AgentPromptDelivery.HUMAN_ONLY) {
+                // Google policy: a prompt the dead process never consumed is NOT re-sent by the daemon. Drop it and say so;
+                // the human decides whether to send it again.
+                if (hasUnconsumedPrompts()) {
+                    sink.emit(AssistantChunk(convoId, seq.getAndIncrement(), StreamPiece.Text(HUMAN_ONLY_LOST_NOTICE)))
+                }
+                clearPromptLedger()
+            }
             if (healSessionLock(p)) return
             // opencode "Session not found" after state DB relocation or stale resume id
             // (e.g. XDG_STATE_HOME change): clear the resume lineage so the next spawn creates a
@@ -2996,6 +3008,7 @@ class Conversation(
      * heal surfaces its own PocketError.
      */
     private suspend fun healSessionLock(p: AgentProcess): Boolean {
+        if (backend.promptDelivery == AgentPromptDelivery.HUMAN_ONLY) return false // never re-hand a prompt (agy)
         // the refusal hint is not necessarily the LAST line — a runtime footer or a second complaint
         // printed after it used to bury the marker and cost the heal entirely (issue #328)
         if (lockForkRetried || p.stderrTail().none { it.contains(SESSION_LOCK_MARKER) }) return false
@@ -3240,6 +3253,16 @@ class Conversation(
             clearTurnWork()
             promptId?.let { synchronized(seenPromptIds) { seenPromptIds.remove(it) } }
             sink.emit(PocketError("agent_unavailable", "agent failed to start (${error.message})", convoId))
+            return null
+        }
+        // HUMAN_ONLY (agy): exactly one human prompt at a time. A message sent while a turn runs (or while an earlier
+        // one is still unconsumed) is REFUSED, not queued — queueing would later deliver it without the person
+        // being present at the moment it runs. The client may resend once the reply has finished.
+        if (backend.promptDelivery == AgentPromptDelivery.HUMAN_ONLY && proc != null &&
+            (turnWork.executing || hasUnconsumedPrompts())
+        ) {
+            promptId?.let { synchronized(seenPromptIds) { seenPromptIds.remove(it) } }
+            sink.emit(PocketError("turn_busy", HUMAN_ONLY_BUSY_MESSAGE, convoId))
             return null
         }
         // approval design M2 §5.4 / §18.1 P1-4: EVERY top-level user prompt begins a new task — the
@@ -3994,6 +4017,10 @@ class Conversation(
 
         // prepended to the healed turn so the fork isn't silent — the user sees why a new session
         // id appears in their list instead of suspecting the "duplicate sessions" bug class
+        const val HUMAN_ONLY_BUSY_MESSAGE =
+            "Antigravity takes one message at a time and only from you. Wait for the current reply to finish, then send it again."
+        const val HUMAN_ONLY_LOST_NOTICE =
+            "Antigravity stopped before it took your last message. It was NOT re-sent automatically; send it again if you still want it."
         const val FORK_NOTICE = "⑂ This session is held by another running claude (`claude agents`), " +
             "so your message continues in a forked copy.\n\n"
 

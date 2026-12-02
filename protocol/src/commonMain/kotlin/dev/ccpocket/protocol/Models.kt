@@ -47,6 +47,7 @@ enum class AgentKind {
     @SerialName("kimi") KIMI,
     @SerialName("zcode") ZCODE,
     @SerialName("dsh") DSH,
+    @SerialName("agy") AGY,
 }
 
 /** OPENCODE's wire name, shared by [ClientCaps.supportsAgents] declarations on both ends — the
@@ -67,6 +68,10 @@ const val AGENT_WIRE_ZCODE = "zcode"
  * emit `agent:"dsh"` to a peer whose [ClientCaps.supportsAgents] listed it. */
 const val AGENT_WIRE_DSH = "dsh"
 
+/** Google Antigravity CLI (`agy acp`). Same post-baseline contract as the others above. HUMAN-ONLY: the daemon never
+ * sends an agy prompt that a person did not type (no queue, redelivery, schedule or retry). */
+const val AGENT_WIRE_AGY = "agy"
+
 /** Agent backends this daemon build knows how to route. Unlike [ClientCaps] (app -> daemon), this
  * list is advertised in [DaemonInfo] so a newer app never sends a post-baseline enum value to an
  * older daemon that would coerce it to Claude. Keep the baseline names too: the field is an honest
@@ -78,6 +83,7 @@ val DAEMON_SUPPORTED_AGENT_WIRES = listOf(
     AGENT_WIRE_KIMI,
     AGENT_WIRE_ZCODE,
     AGENT_WIRE_DSH,
+    AGENT_WIRE_AGY,
 )
 
 /** Last-resort Codex presets when the daemon cannot read Codex's own model cache. The normal picker is
@@ -119,6 +125,8 @@ fun isModelCompatibleWithAgent(agent: AgentKind, model: String?): Boolean {
         // reach it — the daemon migrates it only when exactly one provider offers that name, and refuses to
         // send otherwise. So only the Claude alias family is blocked here, like KIMI.
         AgentKind.DSH -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
+        // AGY: ids come from `agy models` (e.g. gemini-4-neon-high, claude-sonnet-5-5-low); only Claude aliases are meaningless.
+        AgentKind.AGY -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
         AgentKind.CLAUDE -> true // gateway users run arbitrary ids, slashed OpenRouter-style included
     }
 }

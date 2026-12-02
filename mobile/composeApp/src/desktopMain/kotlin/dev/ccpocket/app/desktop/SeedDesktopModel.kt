@@ -329,6 +329,7 @@ open class SeedDesktopModel : DesktopModel {
         // #333 lifted #255's scope-out: dsh names its model on the wire and the chip is switchable, so the
         // seed shows a real id like every other backend.
         AgentKind.DSH -> "deepseek-v4-flash"
+        AgentKind.AGY -> "gemini-4-neon-high"
         AgentKind.CLAUDE, AgentKind.KIMI -> "sonnet"
     }
     override val chatMode = PermissionMode.DEFAULT

@@ -134,7 +134,7 @@ internal enum class ModelCatalogNotice { LOADING, EMPTY, ERROR }
  *  picker must say which of the three states it is in rather than render a bare empty column. ZCode
  *  (#228) and dsh (#333) both read their catalogue off the live backend; Claude/Codex have fallbacks and
  *  OpenCode keeps its own older surface below. */
-private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.ZCODE, AgentKind.DSH)
+private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY)
 
 /**
  * Whether typing an arbitrary model id can actually switch [agent] (issue #54's field, gated by #333).
@@ -145,7 +145,7 @@ private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.ZCODE, AgentKind.DSH)
  * model it had. A text field that accepts anything and does nothing is worse than no field — the listed
  * rows are the entire vocabulary there.
  */
-internal fun supportsCustomModelId(agent: AgentKind): Boolean = agent != AgentKind.DSH
+internal fun supportsCustomModelId(agent: AgentKind): Boolean = agent != AgentKind.DSH && agent != AgentKind.AGY // AGY ids (model + thinking level) come only from `agy models`
 
 internal fun modelCatalogNotice(agent: AgentKind, result: ModelsList?, hasSelectableModels: Boolean): ModelCatalogNotice? {
     if (agent !in DYNAMIC_MODEL_CATALOG_AGENTS) return null
@@ -287,7 +287,7 @@ fun modelLabelForAgent(agent: AgentKind?, model: String?): String {
     if (m.isEmpty()) return ""
     return when (agent ?: AgentKind.CLAUDE) {
         AgentKind.CLAUDE -> modelAlias(m)
-        AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH -> m
+        AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> m
     }
 }
 
@@ -925,6 +925,11 @@ internal fun modelChoicesFor(agent: AgentKind, daemonModels: List<String>?): Lis
     // dsh providers cannot route, and the switch would fail after the row was already tapped.
     AgentKind.DSH -> (daemonModels ?: emptyList())
         .filter { isModelCompatibleWithAgent(AgentKind.DSH, it) }
+        .map { ModelChoice(it, it, it, "", false) }
+    // AGY: ids straight from `agy models` (the thinking level is part of the id, e.g. gemini-4-neon-high). No static
+    // list: an invented one would offer models the signed-in Google account cannot run.
+    AgentKind.AGY -> (daemonModels ?: emptyList())
+        .filter { isModelCompatibleWithAgent(AgentKind.AGY, it) }
         .map { ModelChoice(it, it, it, "", false) }
     // window pill derives from the protocol table, so registering a new alias THERE is the only edit
     AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { (name, alias) ->

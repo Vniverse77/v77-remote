@@ -210,6 +210,7 @@ import dev.ccpocket.protocol.ActivatePreset
 import dev.ccpocket.protocol.DeletePreset
 import dev.ccpocket.protocol.FetchAuthStatus
 import dev.ccpocket.protocol.FetchModels
+import dev.ccpocket.protocol.AGENT_WIRE_AGY
 import dev.ccpocket.protocol.AGENT_WIRE_DSH
 import dev.ccpocket.protocol.AGENT_WIRE_KIMI
 import dev.ccpocket.protocol.AGENT_WIRE_OPENCODE
@@ -731,6 +732,7 @@ class PocketRepository(
         AgentKind.KIMI -> defaultKimiEffort.value
         AgentKind.ZCODE -> defaultZCodeEffort.value
         AgentKind.DSH -> defaultDshEffort.value
+        AgentKind.AGY -> null
     }
     /** Default Codex service tier for new sessions (`priority` = Fast); null follows the account default. */
     val defaultServiceTier = mutableStateOf(SecureStore.getString(K_DEFAULT_SERVICE_TIER)?.takeIf { it.isNotEmpty() })
@@ -748,6 +750,7 @@ class PocketRepository(
     /** DSH (issue #255) has no model switching in v1, so this stays null in practice. It exists anyway so the
      *  scoped-storage invariant holds structurally: nothing can fall through to another backend's key. */
     private val defaultDshModel = mutableStateOf(SecureStore.getString(K_DEFAULT_DSH_MODEL)?.takeIf { it.isNotEmpty() })
+    private val defaultAgyModel = mutableStateOf(SecureStore.getString(K_DEFAULT_AGY_MODEL)?.takeIf { it.isNotEmpty() })
 
     fun defaultModelFor(agent: AgentKind): String? = when (agent) {
         // stored verbatim: a bare alias follows the CLI's own resolution, a full id is the user's explicit pin
@@ -757,6 +760,7 @@ class PocketRepository(
         AgentKind.KIMI -> defaultKimiModel.value
         AgentKind.ZCODE -> defaultZCodeModel.value
         AgentKind.DSH -> defaultDshModel.value
+        AgentKind.AGY -> defaultAgyModel.value
     }
 
     /** Persisted context-window override (tokens) used as the usage statusline's denominator, or null to follow
@@ -2586,6 +2590,7 @@ class PocketRepository(
             AgentKind.KIMI -> defaultKimiEffort to K_DEFAULT_KIMI_EFFORT
             AgentKind.ZCODE -> defaultZCodeEffort to K_DEFAULT_ZCODE_EFFORT
             AgentKind.DSH -> defaultDshEffort to K_DEFAULT_DSH_EFFORT
+            AgentKind.AGY -> return // AGY has no separate effort: the level is part of its model id
         }
         if (v == state.value) return
         state.value = v
@@ -2610,6 +2615,7 @@ class PocketRepository(
             AgentKind.KIMI -> defaultKimiModel
             AgentKind.ZCODE -> defaultZCodeModel
             AgentKind.DSH -> defaultDshModel
+            AgentKind.AGY -> defaultAgyModel
         }
         if (v == state.value) return
         state.value = v
@@ -2622,6 +2628,7 @@ class PocketRepository(
                 AgentKind.KIMI -> K_DEFAULT_KIMI_MODEL
                 AgentKind.ZCODE -> K_DEFAULT_ZCODE_MODEL
                 AgentKind.DSH -> K_DEFAULT_DSH_MODEL
+                AgentKind.AGY -> K_DEFAULT_AGY_MODEL
             },
             v ?: "",
         )
@@ -3365,6 +3372,7 @@ class PocketRepository(
         defaultKimiModel.value = from.defaultKimiModel.value
         defaultZCodeModel.value = from.defaultZCodeModel.value
         defaultDshModel.value = from.defaultDshModel.value
+        defaultAgyModel.value = from.defaultAgyModel.value
         // This repository keeps the promoted MACHINE's capability catalog. Reconcile the shell defaults
         // copied from the outgoing machine against that truth now, so Settings and the next OpenSession
         // cannot disagree until another ModelsList happens to arrive.
@@ -3649,7 +3657,7 @@ class PocketRepository(
 
     /** What this build declares to the daemon. One definition, because it is sent from two places. */
     private fun clientCaps() =
-        ClientCaps(supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE, AGENT_WIRE_DSH), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
+        ClientCaps(supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE, AGENT_WIRE_DSH, AGENT_WIRE_AGY), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
             // lean history (SLOW-LINK-RESILIENCE §6): both are promises about what the chat UI does, so they
             // follow the UI that is running — see [leanHistory]
             supportsImagePreviews = leanHistory, supportsShortHistoryWindow = leanHistory,
@@ -4581,7 +4589,8 @@ class PocketRepository(
                 noteModelUnavailable(sessionAgent.value, f.error) // Codex refused the model → re-check the catalog, keep the error + choice
                 // usage-limit hit with a parsed reset moment (issue #137): light the one-tap
                 // "auto-continue after reset" banner. Null (ordinary error / old daemon) = no offer.
-                if (f.error != null) {
+                // AGY is human-only (Google policy): never offer an auto-continue/scheduled resend for it
+                if (f.error != null && sessionAgent.value != AgentKind.AGY) {
                     f.usageLimitResetAt?.let {
                         limitOffer.value = LimitOffer(f.convoId, sessionKey.value ?: currentSessionId, workdir.value ?: "", it)
                     }
@@ -9333,6 +9342,7 @@ class PocketRepository(
         const val K_DEFAULT_OPENCODE_MODEL = "default_session_model_opencode" // SecureStore: OpenCode provider/model id for new sessions
         const val K_DEFAULT_KIMI_MODEL = "default_session_model_kimi" // SecureStore: Kimi model alias for new sessions (issue #206)
         const val K_DEFAULT_ZCODE_MODEL = "default_session_model_zcode" // SecureStore: ZCode model id for new sessions (issue #228)
+        const val K_DEFAULT_AGY_MODEL = "default_session_model_agy" // SecureStore: AGY model id from `agy models`
         const val K_DEFAULT_DSH_MODEL = "default_session_model_dsh" // SecureStore: DSH model id — reserved; v1 has no model switching (issue #255)
         private val LEGACY_EFFORT_OPTIONS = listOf("low", "medium", "high", "xhigh", "max")
         const val K_CONTEXT_WINDOW_OVERRIDE = "context_window_override" // SecureStore: LEGACY global statusline denominator in tokens ("" = follow derived window); now the fallback tier under K_CONTEXT_WINDOW_OVERRIDES
