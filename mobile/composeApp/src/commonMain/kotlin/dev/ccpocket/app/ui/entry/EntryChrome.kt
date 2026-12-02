@@ -234,7 +234,7 @@ fun CopyableCommand(
             .padding(start = Metric.gap, end = Metric.gapXs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(command, color = Tok.tx, style = TypeRole.bodyMono, modifier = Modifier.weight(1f))
+        Text(command, color = Tok.tx, style = TypeRole.bodyMono, modifier = Modifier.weight(1f).padding(vertical = Metric.gapS))
         if (copied) Text(
             stringResource(Res.string.pair_copied), color = Tok.ok, style = TypeRole.caption.merge(tightCenter(TypeRole.caption.fontSize)),
             modifier = Modifier.padding(end = Metric.gapS),
