@@ -9,11 +9,11 @@ V77 Remote lets you drive the coding agents that run on your own Linux machine f
 ## What is different from Pairlet
 
 - **No telemetry:** no Firebase, GA4, Sentry or analytics in the app or daemon, and no cloud push in the app (no FCM). No account.
-- **Upstream relay is still used for now.** Until the Tailscale-only phase lands, the daemon still connects through the upstream Pairlet relay. Message content stays end-to-end encrypted, but that relay can see metadata such as your IP address and when you connect. The daemon may also still ask it to send push notifications.
+- **Tailscale only, no hosted relay.** The daemon runs its own small broker bound to your machine's Tailscale address, and the phone connects to it directly over your tailnet. Pairing codes and links carry the tailnet host. Hosts outside Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48, `*.ts.net`) are refused. Pairlet's end-to-end encryption is kept unchanged. Design: [docs/v77/tailnet-direct.md](docs/v77/tailnet-direct.md).
+- **No push notifications for now** (the hosted push path is gone; a local Android notification service is planned).
 - **No automatic updates:** you install new builds yourself.
 - **Linux and Android only.** iOS, macOS, Windows and HarmonyOS packaging are not maintained here.
 - **Renamed:** app "V77 Remote", CLI `v77-remote`, daemon `v77-remote-daemon`, state directory `~/.v77-remote`, link scheme `v77remote://`.
-- **Tailscale-only transport: in development.** The goal is devices connecting only over your tailnet, with no hosted relay. Not finished yet.
 - **Google Antigravity CLI (`agy`) backend: in development.** Human-driven prompts only. Not available yet.
 - **Blue V77 theme.**
 
@@ -21,7 +21,7 @@ V77 Remote lets you drive the coding agents that run on your own Linux machine f
 
 - A Linux machine (x86_64) with the coding agent CLI you want to use already installed and logged in.
 - An Android phone.
-- Tailscale on both is recommended; it will be required once Tailscale-only mode ships.
+- Tailscale on both, signed in to the same tailnet (required). Anything on your tailnet can reach the daemon's ports (default 8765 and 8766); pairing and end-to-end keys protect them, and Tailscale ACLs can limit who reaches them.
 
 ## Install
 
@@ -34,7 +34,9 @@ bin/v77-remote service-install --apply   # optional: run the daemon as a service
 bin/v77-remote pair
 ```
 
-Install the APK on your phone, open it and scan the QR code that `pair` prints.
+Install the APK on your phone, open it and scan the QR code that `pair` prints (or type the host and 6-digit code).
+
+If the Pairlet daemon also runs on the same machine, its ports collide with the defaults: run V77 Remote with `run --port 18765 --relay-port 18766 --pair-port 18799` and pass the same `--pair-port` to `pair`.
 
 ## Supported agents
 
