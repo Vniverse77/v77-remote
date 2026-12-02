@@ -18,17 +18,18 @@ android {
             .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }.coerceAtLeast(1)
         versionName = appVersionName // single source of truth (see top); lockstep with iOS CFBundleShortVersionString
     }
-    // release signing comes from ~/.gradle/gradle.properties (V77REMOTE_KEYSTORE*, CCPOCKET_KEYSTORE* still
-    // accepted) — keys never live in the repo; on machines without them the release build falls back to unsigned
-    fun prop(name: String): String? =
-        providers.gradleProperty("V77REMOTE_$name").orNull ?: providers.gradleProperty("CCPOCKET_$name").orNull
-    val releaseKeystore = prop("KEYSTORE")?.let(::File)
-    if (releaseKeystore?.exists() == true) {
+    // Release signing comes ONLY from the environment (see docs/v77/android-signing.md): the key lives outside
+    // the repo and outside every synced folder, and the password is never written to a file or a command line.
+    // Without them the release APK is left unsigned (see below); it never falls back to the debug key.
+    val releaseKeystore = System.getenv("V77_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }?.let(::File)
+    val releaseAlias = System.getenv("V77_ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val releasePass = System.getenv("V77_ANDROID_KS_PASS")?.takeIf { it.isNotEmpty() }
+    if (releaseKeystore?.exists() == true && releaseAlias != null && releasePass != null) {
         signingConfigs.create("release") {
             storeFile = releaseKeystore
-            storePassword = prop("KEYSTORE_PASSWORD")!!
-            keyAlias = prop("KEY_ALIAS")!!
-            keyPassword = prop("KEY_PASSWORD")!!
+            storePassword = releasePass
+            keyAlias = releaseAlias
+            keyPassword = releasePass // PKCS12: one password for store and key
         }
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }
@@ -36,6 +37,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Without the V77_ANDROID_* variables the release build is UNSIGNED (F-Droid and other packagers sign it
+// themselves). It never falls back to the debug key; our own releases go through scripts/release-android.sh,
+// which refuses to run without the key.
+val releaseSigningReady = System.getenv("V77_ANDROID_KEYSTORE")?.let { File(it).exists() } == true &&
+    !System.getenv("V77_ANDROID_KEY_ALIAS").isNullOrBlank() && !System.getenv("V77_ANDROID_KS_PASS").isNullOrEmpty()
+if (!releaseSigningReady) {
+    logger.lifecycle("V77 release signing: V77_ANDROID_* not set -> release APK will be UNSIGNED (never the debug key)")
 }
 
 // The Android entry activity and platform implementations live in the shared KMP library.

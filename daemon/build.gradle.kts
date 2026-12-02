@@ -119,4 +119,23 @@ tasks.register<Exec>("packageDaemon") {
         if (isWindows) add("--win-console")
     }
     commandLine(jpackageArgs)
+    // Linux: the jpackage launcher forks a helper that loads libapplauncher.so, and that helper dies in a static
+    // destructor ("pure virtual method called / terminate called without an active exception" on stderr of EVERY
+    // launch, even `--version`; exit code and the app itself are unaffected). The helper only reads the launcher
+    // config and is thrown away, so skip its exit-time destructors: point libapplauncher's __cxa_atexit import at
+    // getpid (same 12-byte slot, same GLIBC_2.2.5 version, return value ignored by the static initialisers).
+    // No-op when the symbol is absent (other JDK builds) or on other OSes.
+    doLast {
+        if (isWindows || System.getProperty("os.name").lowercase().contains("mac")) return@doLast
+        val lib = out.get().asFile.resolve("v77-remote-daemon/lib/libapplauncher.so")
+        if (!lib.isFile) return@doLast
+        val bytes = lib.readBytes()
+        val needle = "\u0000__cxa_atexit\u0000".toByteArray(Charsets.ISO_8859_1)
+        val at = (0..bytes.size - needle.size).firstOrNull { i -> needle.indices.all { bytes[i + it] == needle[it] } }
+            ?: return@doLast
+        val repl = "getpid\u0000\u0000\u0000\u0000\u0000\u0000".toByteArray(Charsets.ISO_8859_1)
+        repl.copyInto(bytes, at + 1)
+        lib.writeBytes(bytes)
+        logger.lifecycle("patched libapplauncher.so: skip exit-time static destructors (jpackage helper crash)")
+    }
 }
