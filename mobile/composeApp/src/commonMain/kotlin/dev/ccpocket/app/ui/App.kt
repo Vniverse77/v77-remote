@@ -1396,6 +1396,8 @@ internal fun DirectoryScreen( // internal: the Entry Flow hierarchy is asserted 
     val flatRows = remember(visibleDirs, query, pinnedSnapshot, openSessionsLabel, projectsLabel) {
         buildDirRows(visibleDirs, query, pinnedSnapshot, pinnedLabel, openSessionsLabel, projectsLabel)
     }
+    // stable row identities: a snapshot that adds/removes rows above the viewport must not move what is on screen
+    val flatKeys = remember(flatRows) { dirRowKeys(flatRows) }
     // at the root, also surface projects OUTSIDE it (other drives / off-home) as plain leaves
     val treeRows = remember(visibleDirs, base, root) { buildTree(visibleDirs, base, includeOrphans = base == root) }
     // when drilled into a folder that is itself a project, buildTree leads with its own leaf — split it out
@@ -1589,8 +1591,8 @@ internal fun DirectoryScreen( // internal: the Entry Flow hierarchy is asserted 
                     val leadingHeader = flatRows.firstOrNull() is DirRow.Header
                     // the bare toggle row, when it exists, is row 0 of the landing cascade
                     val flatBase = if (leadingHeader) 0 else 1
-                    if (!leadingHeader) item { LandingReveal(0, landing) { SectionLabel(null, true, tree) { repo.setTreeView(!tree) } } }
-                    itemsIndexed(flatRows) { i, row ->
+                    if (!leadingHeader) item(key = "toggle") { LandingReveal(0, landing) { SectionLabel(null, true, tree) { repo.setTreeView(!tree) } } }
+                    itemsIndexed(flatRows, key = { i, _ -> flatKeys[i] }) { i, row ->
                         LandingReveal(flatBase + i, landing) {
                             when (row) {
                                 is DirRow.Header -> SectionLabel(row.label, leadingHeader && i == 0, tree) { repo.setTreeView(!tree) }
