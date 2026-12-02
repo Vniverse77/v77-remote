@@ -27,7 +27,7 @@ class AgentAvailabilityUiTest {
     fun advertisingEveryGatedWireRestoresTheFullPicker() {
         assertEquals(
             AgentKind.entries,
-            availableAgentsFromDaemon(setOf(AGENT_WIRE_ZCODE, AGENT_WIRE_DSH)),
+            availableAgentsFromDaemon(setOf(AGENT_WIRE_ZCODE, AGENT_WIRE_DSH, dev.ccpocket.protocol.AGENT_WIRE_AGY)),
         )
     }
 

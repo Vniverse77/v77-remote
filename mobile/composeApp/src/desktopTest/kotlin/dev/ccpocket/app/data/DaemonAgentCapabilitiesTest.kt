@@ -63,7 +63,7 @@ class DaemonAgentCapabilitiesTest {
     fun legacyAgentsRemainSendableWithoutAnAdvertisement() {
         // ZCode and DSH are the two post-baseline agents: both are deny-by-omission, so neither belongs
         // in the set that an old daemon must still accept.
-        AgentKind.entries.filterNot { it == AgentKind.ZCODE || it == AgentKind.DSH }.forEach { agent ->
+        AgentKind.entries.filterNot { it == AgentKind.ZCODE || it == AgentKind.DSH || it == AgentKind.AGY }.forEach { agent ->
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             val sent = mutableListOf<Frame>()
             val repo = PocketRepository(scope).apply { onSendForTest = { sent += it } }

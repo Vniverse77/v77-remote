@@ -75,7 +75,8 @@ class DshModelCatalogTest {
     @Test
     fun the_custom_model_id_field_is_offered_only_where_an_arbitrary_id_can_route() {
         assertTrue(!supportsCustomModelId(AgentKind.DSH))
-        for (agent in AgentKind.entries - AgentKind.DSH) {
+        assertTrue(!supportsCustomModelId(AgentKind.AGY)) // AGY ids come only from `agy models`
+        for (agent in AgentKind.entries - AgentKind.DSH - AgentKind.AGY) {
             assertTrue(supportsCustomModelId(agent), "$agent still takes a hand-written id")
         }
     }

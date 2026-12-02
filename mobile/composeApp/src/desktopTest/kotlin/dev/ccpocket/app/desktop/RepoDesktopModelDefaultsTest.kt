@@ -132,7 +132,9 @@ class RepoDesktopModelDefaultsTest {
 
         val repo = PocketRepository(CoroutineScope(Dispatchers.Unconfined))
 
-        AgentKind.entries.forEach { agent -> assertEquals("high", repo.defaultEffortFor(agent), "$agent preserves old behavior") }
+        // AGY has no separate effort (the level is part of its model id), so the legacy shared value never seeds it
+        AgentKind.entries.filter { it != AgentKind.AGY }.forEach { agent -> assertEquals("high", repo.defaultEffortFor(agent), "$agent preserves old behavior") }
+        assertNull(repo.defaultEffortFor(AgentKind.AGY))
         listOf(
             PocketRepository.K_DEFAULT_CODEX_EFFORT,
             PocketRepository.K_DEFAULT_OPENCODE_EFFORT,
@@ -203,7 +205,7 @@ class RepoDesktopModelDefaultsTest {
         SecureStore.putString(PocketRepository.K_DEFAULT_EFFORT, "xhigh")
 
         val repo = PocketRepository(CoroutineScope(Dispatchers.Unconfined))
-        AgentKind.entries.forEach { agent -> assertEquals("xhigh", repo.defaultEffortFor(agent)) }
+        AgentKind.entries.filter { it != AgentKind.AGY }.forEach { agent -> assertEquals("xhigh", repo.defaultEffortFor(agent)) }
 
         SecureStore.putString(PocketRepository.K_DEFAULT_EFFORT, "low")
         val reloaded = PocketRepository(CoroutineScope(Dispatchers.Unconfined))
@@ -220,7 +222,7 @@ class RepoDesktopModelDefaultsTest {
         SecureStore.putString(PocketRepository.K_DEFAULT_EFFORT, "medium")
 
         val repo = PocketRepository(CoroutineScope(Dispatchers.Unconfined))
-        AgentKind.entries.forEach { agent -> assertEquals("medium", repo.defaultEffortFor(agent)) }
+        AgentKind.entries.filter { it != AgentKind.AGY }.forEach { agent -> assertEquals("medium", repo.defaultEffortFor(agent)) }
 
         SecureStore.putString(PocketRepository.K_DEFAULT_EFFORT, "low")
         val reloaded = PocketRepository(CoroutineScope(Dispatchers.Unconfined))

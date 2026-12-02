@@ -706,8 +706,6 @@ class PocketRepository(
     private val defaultKimiEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_KIMI_EFFORT))
     private val defaultZCodeEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_ZCODE_EFFORT))
     private val defaultDshEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_DSH_EFFORT))
-    /** AGY has no separate effort: the thinking level is part of the model id from `agy models`. */
-    private val defaultAgyEffort = mutableStateOf<String?>(null)
 
     /**
      * One-time compatibility migration from the build where every backend read the same effort preference.
@@ -2592,7 +2590,7 @@ class PocketRepository(
             AgentKind.KIMI -> defaultKimiEffort to K_DEFAULT_KIMI_EFFORT
             AgentKind.ZCODE -> defaultZCodeEffort to K_DEFAULT_ZCODE_EFFORT
             AgentKind.DSH -> defaultDshEffort to K_DEFAULT_DSH_EFFORT
-            AgentKind.AGY -> defaultAgyEffort to K_DEFAULT_AGY_EFFORT
+            AgentKind.AGY -> return // AGY has no separate effort: the level is part of its model id
         }
         if (v == state.value) return
         state.value = v
@@ -9344,7 +9342,6 @@ class PocketRepository(
         const val K_DEFAULT_OPENCODE_MODEL = "default_session_model_opencode" // SecureStore: OpenCode provider/model id for new sessions
         const val K_DEFAULT_KIMI_MODEL = "default_session_model_kimi" // SecureStore: Kimi model alias for new sessions (issue #206)
         const val K_DEFAULT_ZCODE_MODEL = "default_session_model_zcode" // SecureStore: ZCode model id for new sessions (issue #228)
-        const val K_DEFAULT_AGY_EFFORT = "default_session_effort_agy" // SecureStore: unused (effort lives in the AGY model id)
         const val K_DEFAULT_AGY_MODEL = "default_session_model_agy" // SecureStore: AGY model id from `agy models`
         const val K_DEFAULT_DSH_MODEL = "default_session_model_dsh" // SecureStore: DSH model id — reserved; v1 has no model switching (issue #255)
         private val LEGACY_EFFORT_OPTIONS = listOf("low", "medium", "high", "xhigh", "max")

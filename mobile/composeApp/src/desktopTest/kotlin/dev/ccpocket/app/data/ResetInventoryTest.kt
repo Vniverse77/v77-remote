@@ -467,6 +467,7 @@ class ResetInventoryTest {
             defaultKimiModel             K K K K K K K K
             defaultZCodeModel            K K K K K K K K
             defaultDshModel              K K K K K K K K
+            defaultAgyModel              K K K K K K K K
             contextWindowOverride        K K K K K K K K
             contextWindowOverrides       K K K K K K K K
             defaultAgent                 K K K K K K K K

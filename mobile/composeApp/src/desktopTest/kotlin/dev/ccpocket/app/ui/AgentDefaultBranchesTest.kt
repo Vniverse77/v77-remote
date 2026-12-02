@@ -22,7 +22,7 @@ class AgentDefaultBranchesTest {
         val currentDaemon = DAEMON_SUPPORTED_AGENT_WIRES.toSet()
         val expectedOld = mapOf(
             AgentKind.CLAUDE to true, AgentKind.CODEX to true, AgentKind.OPENCODE to true,
-            AgentKind.KIMI to true, AgentKind.ZCODE to false, AgentKind.DSH to false,
+            AgentKind.KIMI to true, AgentKind.ZCODE to false, AgentKind.DSH to false, AgentKind.AGY to false,
         )
         assertEquals(AgentKind.entries.toSet(), expectedOld.keys, "the table must name every backend")
         for (agent in AgentKind.entries) {
