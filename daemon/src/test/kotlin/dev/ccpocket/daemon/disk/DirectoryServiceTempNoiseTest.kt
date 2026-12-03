@@ -31,11 +31,7 @@ class DirectoryServiceTempNoiseTest {
 
     private fun service() = DirectoryService(
         projectsRoot = { projects },
-        codexCwds = { emptyMap() },
-        opencodeCwds = { mapOf(work.toString() to now, realWork.toString() to now) },
-        kimiCwds = { emptyMap() },
-        zcodeCwds = { emptyMap() },
-        dshCwds = { emptyMap() },
+        codexCwds = { mapOf(work.toString() to now, realWork.toString() to now) },
         liveClaudeCwds = { emptySet() },
         tempNoiseRoots = listOf(tempRoot.toString()),
     )

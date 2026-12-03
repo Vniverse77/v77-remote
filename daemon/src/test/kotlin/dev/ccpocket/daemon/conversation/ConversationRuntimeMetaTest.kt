@@ -65,7 +65,7 @@ class ConversationRuntimeMetaTest {
             return read()
         }
 
-        override val kind = AgentKind.DSH
+        override val kind = AgentKind.CODEX
         private var io: AgentIo? = null
         override fun processBuilder(spec: AgentSpec): ProcessBuilder =
             ProcessBuilder("sh", "-c", "read go; cat '${script.absolutePathString()}'; sleep 30")

@@ -3,7 +3,6 @@ package dev.ccpocket.daemon.approval
 import dev.ccpocket.daemon.diagnostics.storageReadFailed
 import dev.ccpocket.daemon.diagnostics.storageWriteFailed
 import dev.ccpocket.daemon.identity.Identity
-import dev.ccpocket.daemon.feishu.SecretRedactor
 import dev.ccpocket.daemon.util.logger
 import dev.ccpocket.protocol.ApprovalHistoryItem
 import kotlinx.serialization.json.Json

@@ -47,23 +47,15 @@ class DirectoryServiceMergeTest {
 
     private fun service(
         codex: Map<String, Long> = emptyMap(),
-        opencode: Map<String, Long> = emptyMap(),
         liveCodex: Set<String> = emptySet(),
         activeCodexSessions: (Set<String>) -> Map<String, SessionSummary> = { emptyMap() },
-        zcode: Map<String, Long> = emptyMap(),
         liveClaudeCwds: () -> Set<String> = { emptySet() },
         nowMillis: () -> Long = System::currentTimeMillis,
     ) = DirectoryService(
         projectsRoot = { projects },
         codexCwds = { codex },
-        opencodeCwds = { opencode },
         liveCodexCwds = { liveCodex },
         activeCodexSessions = activeCodexSessions,
-        kimiCwds = { emptyMap() },
-        zcodeCwds = { zcode },
-        // pinned empty like kimi above: without it the default would read the DEVELOPER's real
-        // ~/.dsh store, so this test would pass or fail depending on whose machine ran it
-        dshCwds = { emptyMap() },
         liveClaudeCwds = liveClaudeCwds,
         nowMillis = nowMillis,
         // the fixture workdirs above live under the REAL system temp — opt out of the #290 noise filter
@@ -75,14 +67,14 @@ class DirectoryServiceMergeTest {
     fun variant_spellings_across_backends_merge_into_one_row() {
         claudeProject(work.toString()) // claude: the raw temp spelling
         val svc = service(
-            codex = mapOf("$link/" to future), // codex: symlinked + trailing slash
-            opencode = mapOf(work.toRealPath().toString() to future + 1), // opencode: fully realpath'd
+            // codex: the symlinked + trailing-slash spelling and the fully realpath'd one
+            codex = mapOf("$link/" to future, work.toRealPath().toString() to future + 1),
         )
         val rows = svc.listDirectories(null)
         assertEquals(1, rows.size, "all three spellings are ONE directory, got: ${rows.map { it.path }}")
         assertEquals(future + 1, rows.single().lastModified, "the merged row sorts by the newest source")
         assertEquals(
-            listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.OPENCODE),
+            listOf(AgentKind.CLAUDE, AgentKind.CODEX),
             rows.single().sessionAgents,
             "the merged row reports every backend with resumable history for project-level filtering",
         )
@@ -92,41 +84,20 @@ class DirectoryServiceMergeTest {
     fun external_only_variants_collapse_to_one_row_keeping_the_newest_mtime() {
         // no claude history at all — the codex/opencode variants alone must still be one row
         val svc = service(
-            codex = mapOf(link.toString() to 100L),
-            opencode = mapOf("$work/" to 200L),
+            codex = mapOf(link.toString() to 100L, "$work/" to 200L),
         )
         val row = svc.listDirectories(null).single()
         assertEquals(200L, row.lastModified, "the group keeps its max mtime")
         assertEquals("$work/", row.path, "the newest variant's spelling is the row identity")
         assertTrue(row.hasSessions)
-        assertEquals(listOf(AgentKind.CODEX, AgentKind.OPENCODE), row.sessionAgents)
-    }
-
-    @Test
-    fun opencode_only_rows_are_dropped_for_clients_without_the_capability() {
-        claudeProject(work.toString())
-        val ocOnly = Files.createTempDirectory("ccp-oc-only")
-        try {
-            // one dir is claude+opencode (spelling variant), the other is opencode-ONLY
-            val svc = service(opencode = mapOf(ocOnly.toString() to 50L, "$work/" to future))
-            val without = svc.listDirectories(null, includeOpencode = false)
-            assertEquals(
-                listOf(work.toString()), without.map { it.path },
-                "an opencode-only dir must not reach a client whose session list strips opencode",
-            )
-            val with = svc.listDirectories(null, includeOpencode = true)
-            assertEquals(setOf(work.toString(), ocOnly.toString()), with.map { it.path }.toSet())
-            assertEquals(listOf(AgentKind.OPENCODE), with.single { it.path == ocOnly.toString() }.sessionAgents)
-        } finally {
-            ocOnly.toFile().deleteRecursively()
-        }
+        assertEquals(listOf(AgentKind.CODEX), row.sessionAgents)
     }
 
     @Test
     fun live_enrichment_lands_on_the_merged_row_across_spellings() {
         claudeProject(link.toString()) // claude recorded the SYMLINK spelling…
         val live = ActiveSession(
-            "sid-1", executing = true, agent = AgentKind.OPENCODE, executingAuthoritative = true,
+            "sid-1", executing = true, agent = AgentKind.CODEX, executingAuthoritative = true,
         )
         // …while the daemon conversation's workdir is the realpath (OpenSession canonicalizes on open)
         val rows = service().listDirectories(null, liveByCwd = mapOf(work.toRealPath().toString() to listOf(live)))

@@ -36,8 +36,6 @@ import dev.ccpocket.protocol.PendingApproval
 import dev.ccpocket.protocol.PermissionMode
 import dev.ccpocket.protocol.PermissionVerdict
 import dev.ccpocket.protocol.PocketError
-import dev.ccpocket.protocol.AgentRepairOffer
-import dev.ccpocket.daemon.dsh.DshLauncher
 import dev.ccpocket.protocol.PromptAck
 import dev.ccpocket.protocol.SessionLive
 import dev.ccpocket.protocol.StreamPiece
@@ -356,8 +354,6 @@ class Conversation(
         ONE_SHOT_AFTER_NULL,
         /** stopProcess, right after the process shutdown returned and before the handle is dropped. */
         STOP_AFTER_SHUTDOWN,
-        /** The OpenCode startup watchdog, after it killed its process and `awaitExit` returned. */
-        WATCHDOG_AFTER_EXIT,
         /** pumpCrashed, after its process shutdown returned. */
         PUMP_CRASHED_AFTER_SHUTDOWN,
     }
@@ -1913,12 +1909,6 @@ class Conversation(
     }
 
     private suspend fun launchProcessLocked(rawSpec: AgentSpec, armExecuting: Boolean, initialSend: InitialSend?) {
-        // OpenCode requires a message argument — can't launch without one (opencode run exits with error).
-        // Defer to sendPrompt() which always provides initialPrompt.
-        if (backend.kind == AgentKind.OPENCODE && rawSpec.initialPrompt == null) {
-            log.info("$convoId skip launch (OpenCode needs a prompt — deferring to sendPrompt)")
-            return
-        }
         val bridgePrompt = if (origin != null && pathScope == null) BRIDGE_SENSITIVE_OUTPUT_PROMPT else null
         val securedSpec = if (bridgePrompt != null) {
             rawSpec.copy(
@@ -2080,14 +2070,7 @@ class Conversation(
             },
             // a bridge-origin ask is a one-off human decision (issue #91): never offer/honor "always
             // allow", so one owner approval can't be replayed by later attacker-supplied prompts.
-            // dsh joins it for a different reason (issue #291): its approval vocabulary is literally
-            // `allowed-once | rejected` — there IS no "always allow" to grant. Offering one would be the
-            // daemon inventing standing authority the agent never agreed to, and every later tool call
-            // would skip a card dsh still expects a human to answer. This bounds REMEMBERING only;
-            // bypassPermissions still auto-allows ordinary dsh tools exactly as it does for every other
-            // backend (and dsh is itself launched danger-full-access in that mode), which is the user's
-            // own explicit choice rather than an authority this bridge minted.
-            forceNeverRemember = origin != null || backend.kind == AgentKind.DSH,
+            forceNeverRemember = origin != null,
             // bridge defense-in-depth (issue #91): Bash gated by BridgeCommandPolicy + structured file tools
             // confined to the bound workdir (a bridge Read must not escape to ~/.ssh). Bridge only.
             bridgeSession = origin != null && pathScope == null,
@@ -2188,62 +2171,7 @@ class Conversation(
                 queuedWork = redeliver.isNotEmpty(),
             )
         }
-        // OpenCode startup watchdog: if the process hangs on launch (bad model, resume failure, etc.)
-        // with zero stdout for OPENCODE_STARTUP_TIMEOUT_MS, kill it and surface an error — the pump
-        // would otherwise block on `for (line in p.stdout)` forever (issue: opencode run with an
-        // invalid --model on a resumed session exits neither stdout nor stderr, just hangs).
         failIfClosedDuringLaunch() // the redelivery writes above suspend — re-check before anything goes live
-        if (backend.kind == AgentKind.OPENCODE) {
-            scope.launch(CoroutineName("opencode-watchdog-$convoId")) {
-                val windowMs = System.getProperty(OPENCODE_WATCHDOG_PROP)?.toLongOrNull() ?: OPENCODE_STARTUP_TIMEOUT_MS
-                delay(windowMs)
-                // STARTUP-only guard: fires only when the process produced ZERO stdout since launch.
-                // A healthy long turn (streaming well past the window) has sawStdout=true and is never
-                // touched — without this check every >45s turn would be killed mid-stream and misreported
-                // as a startup timeout. Same-process check: a relaunch already replaced it → no-op.
-                if (proc === p && p.isAlive() && !p.sawStdout) {
-                    // S4: the kill is a lifecycle transition — re-checked and performed under the lock, so a
-                    // prompt cannot spawn the replacement while this process is still being torn down.
-                    val killed = lifecycleLocked {
-                        if (proc !== p || !p.isAlive() || p.sawStdout) return@lifecycleLocked false
-                        log.warn("$convoId OpenCode watchdog: no stdout in ${windowMs}ms, killing process ${p.pid}")
-                        s.retired = true // a deliberate kill: its pump's end is not a death transition
-                        revokeAllBridgeGrants()
-                        p.shutdown(eofGraceMs = 1_000, termGraceMs = 1_000, forceGraceMs = 1_000)
-                        p.awaitExit()
-                        awaitDrained(s) // drain before the next launch attaches (S5)
-                        true
-                    }
-                    if (!killed) return@launch
-                    lifecycleProbe?.invoke(LifecyclePoint.WATCHDOG_AFTER_EXIT)
-                    // Same-process check AGAIN, in a fresh lifecycle step: a /clear or directory switch plus the
-                    // next prompt may have replaced this process since the kill. Nulling `proc` / clearing the turn
-                    // now would orphan that replacement (lifecycle design D3').
-                    val settled = lifecycleLocked {
-                        if (proc !== p) {
-                            log.info("$convoId OpenCode watchdog: process ${p.pid} was replaced while it was being killed — leaving the new one alone")
-                            return@lifecycleLocked false
-                        }
-                        // Null proc + clear state so the next sendPrompt triggers a fresh relaunch
-                        // (without this, subsequent prompts would write into the dead stdin and be lost)
-                        proc = null
-                        clearTurnWork()
-                        bridge?.cancelAll()
-                        bridge = null
-                        true
-                    }
-                    if (!settled) return@launch
-                    // Surface the stderr tail's diagnosis (often the real cause) + a clear message
-                    val why = p.stderrDiagnostic()?.let { " — $it" } ?: ""
-                    sink.emit(PocketError(
-                        "opencode_startup_timeout",
-                        "OpenCode did not produce any output within ${windowMs / 1000}s ($why). " +
-                            "The model may be invalid or the session may be corrupted. Try a new session or a different model.",
-                        convoId,
-                    ))
-                }
-            }
-        }
         scope.launch(CoroutineName("pump-$convoId")) {
             try {
                 pump(p, b, launchGeneration, s)
@@ -2499,11 +2427,6 @@ class Conversation(
                             // content — this is what the phone turns into an openable "open file" chip and it also
                             // reads far better in the transcript (read-doc-inline handoff, Component 2).
                             ev.name in FILE_PATH_TOOLS -> ToolMetadata.of(ev.name, ev.input).preview
-                            // OpenCode's question tool (issue #210): send the parsed questions JSON in
-                            // FULL — the client renders a read-only question card from it, so the 280-char
-                            // cap (which would truncate the JSON unparseable) must not apply. An old client
-                            // just shows this JSON string in a tool row, no worse than the raw JSON today.
-                            dev.ccpocket.protocol.isOpenCodeQuestionTool(ev.name) -> ev.input?.toString() ?: "question"
                             else -> ev.input?.toString()?.take(280)
                         }
                         if (subagent && ev.id != null) rememberSubagent(ev.id, ev.name, ev.input.boolField("run_in_background"))
@@ -2959,20 +2882,11 @@ class Conversation(
             // init (bad session id, context overflow) used to surface as a bare "agent process ended",
             // and a multi-line runtime crash used to surface as only its version footer (issue #328)
             val why = p.stderrDiagnostic()?.let { " — $it" } ?: ""
-            // dsh incomplete-install (confirmed on a real Windows box, 2026-09): a `npm i -g` that dropped a
-            // nested dependency makes dsh's node process crash at boot with an ERR_MODULE_NOT_FOUND / loader
-            // failure. It is repairable by reinstalling dsh, so ride a one-tap [AgentRepairOffer] on the same
-            // error the user already sees, instead of the bare cryptic stderr. Scan the whole retained tail:
-            // the decisive line is often above the version footer stderrDiagnostic surfaces.
-            val dshRepair = if (backend.kind == AgentKind.DSH &&
-                DshLauncher.looksLikeIncompleteInstall(p.stderrTail().joinToString("\n")))
-                AgentRepairOffer(AgentKind.DSH, DshLauncher.incompleteInstallHint(), DshLauncher.REPAIR_COMMAND) else null
-            val summary = ((if (dshRepair != null) DshLauncher.incompleteInstallHint() + " " else "") +
-                "agent process ended (exit ${p.exitCode() ?: "?"})$why").take(MAX_EXIT_SUMMARY_CHARS)
+            val summary = ("agent process ended (exit ${p.exitCode() ?: "?"})$why").take(MAX_EXIT_SUMMARY_CHARS)
             Diagnostics.report(ErrorPath.TURN, Stage.EXIT, ErrorCode.PROCESS_EXITED,
                 metrics = SafeMetrics(exitCode = p.exitCode(), backend = AgentBackendLabel.entries.firstOrNull { it.name == backend.kind.name }), isError = true)
             promptDiagnostics.processExited(generation)
-            sink.emit(PocketError("process_exited", summary, convoId, repair = dshRepair))
+            sink.emit(PocketError("process_exited", summary, convoId))
             // an UNEXPECTED death is exactly what a locked phone must hear about (issue #138): the
             // session died with no TurnDone push coming. Same hook + presence gate as a failed turn;
             // stderr rides as the error summary (a usage-limit refusal printed there words the push).
@@ -4130,7 +4044,6 @@ class Conversation(
         // no exit) — the pump would block forever without this watchdog. Startup only: once any stdout
         // arrived (sawStdout) the watchdog stands down — turn LENGTH is unbounded by design. Overridable
         // (system property) so tests can exercise the window without a 45s wait.
-        const val OPENCODE_STARTUP_TIMEOUT_MS = 45_000L
 
         /** How long a stop waits for the stopped process's pump to leave its read loop (S5 drain-before-attach).
          *  After the shutdown the stdout channel is closed and a retired pump skips lines unparsed, so the bound
@@ -4140,7 +4053,6 @@ class Conversation(
         /** How long [close] waits for a launch it found holding the lifecycle lock to roll back and stop: one
          *  shutdown ladder (EOF 3 s + TERM 2 s + KILL 2 s) plus the drain bound, with headroom. */
         const val CLOSE_LAUNCH_WAIT_MS = 12_000L
-        const val OPENCODE_WATCHDOG_PROP = "ccpocket.opencode.watchdogMs"
 
         // a process death this soon after a TurnResult is the SAME failure the turn's push already
         // reported (a fatal error result is often followed by the CLI exiting) — no second alert (#138)

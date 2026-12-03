@@ -20,8 +20,7 @@ class UsageServiceTest {
     /**
      * [UsageService.aggregate] with EVERY disk seam defaulted to empty.
      *
-     * The seams' production defaults read the developer's real stores (~/.zcode, ~/.kimi-code, the
-     * OpenCode db), so calling `aggregate` directly makes a test's numbers depend on whoever runs it —
+     * The seams' production defaults read the developer's real stores , so calling `aggregate` directly makes a test's numbers depend on whoever runs it —
      * exactly how the local ZCode store started inflating the request counts here (issue #258). Tests
      * opt IN to a backend by passing its fixture; everything else stays silent.
      */
@@ -29,12 +28,8 @@ class UsageServiceTest {
         days: Int,
         projectsRoot: Path,
         codexFiles: List<Path> = emptyList(),
-        openCodeTurns: (Long) -> List<dev.ccpocket.daemon.opencode.OpenCodeTranscriptScanner.UsageTurn> = { emptyList() },
-        zcodeTurns: (Long) -> List<dev.ccpocket.daemon.zcode.ZCodeTranscriptScanner.UsageTurn> = { emptyList() },
-        kimiRecords: (Long) -> List<dev.ccpocket.daemon.kimi.KimiUsageScanner.UsageRecord> = { emptyList() },
-        dshRecords: (Long) -> List<dev.ccpocket.daemon.dsh.DshUsageScanner.UsageRecord> = { emptyList() },
         agent: AgentKind? = null,
-    ) = UsageService.aggregate(days, projectsRoot, codexFiles, openCodeTurns, zcodeTurns, kimiRecords, dshRecords, agent)
+    ) = UsageService.aggregate(days, projectsRoot, codexFiles, agent)
 
     private fun withProjects(block: (Path) -> Unit) {
         val root = Files.createTempDirectory("ccp-usage-projects")
@@ -254,55 +249,6 @@ class UsageServiceTest {
         }
     }
 
-    // issue #217: OpenCode turns feed the same aggregation, and their model gets the OPENCODE badge
-    // (not the codex/gpt string heuristic — an OpenCode "openai/…" model must stay OPENCODE).
-    @Test
-    fun opencode_turns_count_and_classify_as_opencode() {
-        withProjects { root ->
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            fun ms(hour: Int) = today.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-            val turns = listOf(
-                dev.ccpocket.daemon.opencode.OpenCodeTranscriptScanner.UsageTurn(
-                    id = "oc1", whenEpochMs = ms(4), model = "zhipuai/glm-4.6",
-                    input = 100, output = 40, cacheRead = 60,
-                ),
-                // an OpenCode session on an openai model — must NOT be mis-badged CODEX
-                dev.ccpocket.daemon.opencode.OpenCodeTranscriptScanner.UsageTurn(
-                    id = "oc2", whenEpochMs = ms(4), model = "openai/gpt-5.1",
-                    input = 10, output = 10, cacheRead = 0,
-                ),
-            )
-            val u = hermetic(1, projectsRoot = root, codexFiles = emptyList(), openCodeTurns = { turns })
-
-            assertEquals(220L, u.tokensToday, "100+40+60 + 10+10")
-            assertEquals(2L, u.requestsToday)
-            val glm = u.models.single { it.model == "zhipuai/glm-4.6" }
-            assertEquals(200L, glm.tokens)
-            assertEquals(AgentKind.OPENCODE, glm.agent)
-            val gpt = u.models.single { it.model == "openai/gpt-5.1" }
-            assertEquals(AgentKind.OPENCODE, gpt.agent, "OpenCode's model stays OPENCODE, not CODEX")
-            // cache-read splits out of input just like the other backends
-            assertEquals(220L, u.hours!![4].tokens)
-        }
-    }
-
-    // dedup by message id: the same OpenCode turn seen twice contributes once.
-    @Test
-    fun opencode_turns_dedup_by_message_id() {
-        withProjects { root ->
-            val zone = ZoneId.systemDefault()
-            val ms = LocalDate.now(zone).atTime(5, 0).atZone(zone).toInstant().toEpochMilli()
-            val one = dev.ccpocket.daemon.opencode.OpenCodeTranscriptScanner.UsageTurn(
-                id = "dup", whenEpochMs = ms, model = "anthropic/claude-sonnet-4-5",
-                input = 50, output = 50, cacheRead = 0,
-            )
-            val u = hermetic(1, projectsRoot = root, codexFiles = emptyList(), openCodeTurns = { listOf(one, one) })
-            assertEquals(100L, u.tokensToday, "duplicate id counted once")
-            assertEquals(1L, u.requestsToday)
-        }
-    }
-
     // ── issue #323: sub-agent transcripts live two levels deeper and were never scanned ─────────
 
     /** A sidechain assistant turn as the CLI writes it into `<sessionId>/subagents/agent-*.jsonl`:
@@ -391,105 +337,7 @@ class UsageServiceTest {
         }
     }
 
-    // ── issue #258: ZCode + Kimi join the total, and one agent can be viewed alone ──────────────
-
-    private fun msToday(hour: Int): Long =
-        LocalDate.now(ZoneId.systemDefault()).atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-    private fun zTurn(id: String, hour: Int, model: String, input: Long, output: Long, cacheCreation: Long = 0, cacheRead: Long = 0) =
-        dev.ccpocket.daemon.zcode.ZCodeTranscriptScanner.UsageTurn(id, msToday(hour), model, input, output, cacheCreation, cacheRead)
-
-    private fun kRecord(id: String, hour: Int, model: String, input: Long, output: Long, cacheCreation: Long = 0, cacheRead: Long = 0) =
-        dev.ccpocket.daemon.kimi.KimiUsageScanner.UsageRecord(id, msToday(hour), model, input, output, cacheCreation, cacheRead)
-
-    /** issue #279: dsh's records arrive with cache read already split out of input (DshUsageScanner does the
-     *  OpenAI→Claude normalization), so they feed this aggregation on the same footing as every other backend. */
-    private fun dRecord(id: String, hour: Int, model: String, input: Long, output: Long, cacheRead: Long = 0) =
-        dev.ccpocket.daemon.dsh.DshUsageScanner.UsageRecord(id, msToday(hour), model, input, output, cacheCreation = 0, cacheRead = cacheRead)
-
-    @Test
-    fun zcode_requests_count_and_classify_as_zcode() {
-        withProjects { root ->
-            val turns = listOf(
-                zTurn("u1", 6, "anthropic/glm-5", input = 100, output = 40, cacheCreation = 10, cacheRead = 50),
-                // a ZCode session on an anthropic-hosted model must NOT fall into the claude/codex heuristic
-                zTurn("u2", 6, "anthropic/claude-sonnet-4-5", input = 10, output = 10),
-            )
-            val u = hermetic(1, projectsRoot = root, codexFiles = emptyList(), zcodeTurns = { turns })
-
-            assertEquals(220L, u.tokensToday, "100+40+10+50 + 10+10 — cache CREATION counts in the total")
-            assertEquals(2L, u.requestsToday)
-            assertEquals(220L, u.hours!![6].tokens)
-            val glm = u.models.single { it.model == "anthropic/glm-5" }
-            assertEquals(200L, glm.tokens)
-            assertEquals(AgentKind.ZCODE, glm.agent)
-            assertEquals(AgentKind.ZCODE, u.models.single { it.model == "anthropic/claude-sonnet-4-5" }.agent)
-            // cache read splits out of input, so the shared cache-hit formula sees 50 / (110 + 50)
-            assertEquals(31, u.cacheHitPct)
-        }
-    }
-
-    @Test
-    fun kimi_records_count_and_classify_as_kimi() {
-        withProjects { root ->
-            val records = listOf(
-                kRecord("k1", 8, "kimi-code/k3", input = 0, output = 76),
-                kRecord("k2", 8, "kimi-code/k3", input = 100, output = 20, cacheRead = 30),
-            )
-            val u = hermetic(1, projectsRoot = root, codexFiles = emptyList(), kimiRecords = { records })
-
-            assertEquals(226L, u.tokensToday, "76 + (100+20+30)")
-            assertEquals(2L, u.requestsToday)
-            val m = u.models.single()
-            assertEquals("kimi-code/k3", m.model)
-            assertEquals(AgentKind.KIMI, m.agent)
-            assertEquals(226L, m.tokens)
-        }
-    }
-
-    // issue #279: dsh joins the total. Its chip existed from #255 but nothing fed it, so every DeepSeek bar
-    // read 0 while the spend sat on disk.
-    @Test
-    fun dsh_records_count_and_classify_as_dsh() {
-        withProjects { root ->
-            val records = listOf(
-                dRecord("d1", 7, "deepseek-v4-flash", input = 100, output = 40, cacheRead = 60),
-                dRecord("d2", 7, "deepseek-v4-reasoner", input = 10, output = 10),
-            )
-            val u = hermetic(1, projectsRoot = root, codexFiles = emptyList(), dshRecords = { records })
-
-            assertEquals(220L, u.tokensToday, "100+40+60 + 10+10")
-            assertEquals(2L, u.requestsToday)
-            assertEquals(220L, u.hours!![7].tokens)
-            val flash = u.models.single { it.model == "deepseek-v4-flash" }
-            assertEquals(200L, flash.tokens)
-            // the legacy string heuristic would have mis-badged a "deepseek-…" key as CLAUDE; the badge must
-            // come from the backend recorded at accumulation
-            assertEquals(AgentKind.DSH, flash.agent)
-            assertEquals(AgentKind.DSH, u.models.single { it.model == "deepseek-v4-reasoner" }.agent)
-            // cache read is already split out of input, so the shared formula sees 60 / (110 + 60)
-            assertEquals(35, u.cacheHitPct)
-            assertNull(u.costUsdToday, "dsh stamps no cost — the column stays blank rather than estimated")
-        }
-    }
-
-    @Test
-    fun zcode_and_kimi_dedup_by_their_own_ids() {
-        withProjects { root ->
-            val z = zTurn("dup", 9, "anthropic/glm-5", input = 50, output = 50)
-            val k = kRecord("dup", 9, "kimi-code/k3", input = 5, output = 5)
-            val u = hermetic(
-                1, projectsRoot = root, codexFiles = emptyList(),
-                zcodeTurns = { listOf(z, z) }, kimiRecords = { listOf(k, k) },
-            )
-            // each duplicate is collapsed, and the two backends' identical ids do NOT collide with each other
-            assertEquals(110L, u.tokensToday)
-            assertEquals(2L, u.requestsToday)
-        }
-    }
-
-    // The by-agent view (issue #258): a filtered aggregate reports ONLY that backend — and never even
-    // touches the others' seams, so the scan cost drops with the scope.
+    // The by-agent view (issue #258): a filtered aggregate reports ONLY that backend.
     @Test
     fun agent_filter_scopes_the_whole_aggregation_to_one_backend() {
         withProjects { root ->
@@ -499,37 +347,9 @@ class UsageServiceTest {
             proj.resolve("s1.jsonl").writeText(
                 """{"type":"assistant","timestamp":"${today.atTime(7, 0).atZone(zone).toInstant()}","requestId":"r1","message":{"id":"m1","model":"claude-opus-4-8","usage":{"input_tokens":500,"output_tokens":0}}}""" + "\n",
             )
-            var openCodeScanned = false
-            fun aggregate(agent: AgentKind?) = hermetic(
-                1, projectsRoot = root, codexFiles = emptyList(),
-                openCodeTurns = { openCodeScanned = true; emptyList() },
-                zcodeTurns = { listOf(zTurn("u1", 6, "anthropic/glm-5", input = 100, output = 0)) },
-                kimiRecords = { listOf(kRecord("k1", 8, "kimi-code/k3", input = 0, output = 76)) },
-                dshRecords = { listOf(dRecord("d1", 10, "deepseek-v4-flash", input = 200, output = 0)) },
-                agent = agent,
-            )
-
-            val all = aggregate(null)
-            assertEquals(876L, all.tokensToday, "unfiltered stays the sum of every backend")
-            assertEquals(4, all.models.size)
-            assertTrue(openCodeScanned, "the unfiltered pass reads every backend")
-
-            openCodeScanned = false
-            val zcodeOnly = aggregate(AgentKind.ZCODE)
-            assertEquals(100L, zcodeOnly.tokensToday)
-            assertEquals(1L, zcodeOnly.requestsToday)
-            assertEquals(AgentKind.ZCODE, zcodeOnly.models.single().agent)
-            assertEquals(100L, zcodeOnly.days.last().tokens, "the trend follows the filter too")
-            assertFalse(openCodeScanned, "a narrowed request must not scan the other backends' stores")
-
-            assertEquals(76L, aggregate(AgentKind.KIMI).tokensToday, "the Kimi view must not pick up dsh's 200")
-            assertEquals(500L, aggregate(AgentKind.CLAUDE).tokensToday)
-            val dshOnly = aggregate(AgentKind.DSH)
-            assertEquals(200L, dshOnly.tokensToday)
-            assertEquals(1L, dshOnly.requestsToday)
-            assertEquals(AgentKind.DSH, dshOnly.models.single().agent)
-            assertEquals(200L, dshOnly.days.last().tokens, "the trend follows the dsh filter too")
-            assertEquals(0L, aggregate(AgentKind.CODEX).tokensToday, "a backend with no records reads as empty, not as everything")
+            assertEquals(500L, hermetic(1, projectsRoot = root, agent = null).tokensToday)
+            assertEquals(500L, hermetic(1, projectsRoot = root, agent = AgentKind.CLAUDE).tokensToday)
+            assertEquals(0L, hermetic(1, projectsRoot = root, agent = AgentKind.CODEX).tokensToday, "a backend with no records reads as empty, not as everything")
         }
     }
 }

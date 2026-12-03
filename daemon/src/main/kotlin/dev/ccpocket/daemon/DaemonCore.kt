@@ -12,7 +12,6 @@ import dev.ccpocket.daemon.conversation.KeyedSink
 import dev.ccpocket.daemon.conversation.OutboundSink
 import dev.ccpocket.daemon.claude.ClaudeModelService
 import dev.ccpocket.daemon.codex.CodexModelService
-import dev.ccpocket.daemon.opencode.OpenCodeModelService
 import dev.ccpocket.daemon.presets.PresetService
 import dev.ccpocket.daemon.presets.PresetStore
 import dev.ccpocket.daemon.schedule.ScheduleExecutor
@@ -49,13 +48,9 @@ class DaemonCore(
     codexBin: String? = null,
     presetStore: PresetStore = PresetStore.load(),
     scheduleStore: ScheduleStore = ScheduleStore.load(),
-    openCodeModels: OpenCodeModelService = OpenCodeModelService(),
-    kimiModels: dev.ccpocket.daemon.kimi.KimiModelService = dev.ccpocket.daemon.kimi.KimiModelService(),
-    zcodeModels: dev.ccpocket.daemon.zcode.ZCodeModelService = dev.ccpocket.daemon.zcode.ZCodeModelService(),
     /** Codex model catalog (cache + background check). Defaulted to resolve the same `--codex-bin` the backend and
      *  the quota reader use — a catalog read off a different codex install would describe another account. */
     codexModels: CodexModelService = CodexModelService(codexBin = codexBin),
-    dshModels: dev.ccpocket.daemon.dsh.DshModelService = dev.ccpocket.daemon.dsh.DshModelService(),
     agyModels: dev.ccpocket.daemon.agy.AgyModelService = dev.ccpocket.daemon.agy.AgyModelService(),
     /** Project-pin sync (issue #362). The file store reads lazily — an embedded core that never receives a pin
      *  request never touches ~/.cc-pocket — and tests hand in a temp-file or in-memory store instead. */
@@ -251,11 +246,7 @@ class DaemonCore(
         registry, dirs, transcribe, inbox, shell, exports, scope, auth, prefs, presets, scheduler,
         // presetEnv shares PresetStore with the DaemonInfo gateway pill (Main.kt): the host we ask for a
         // model list must be the host the client is showing, with that layer's own credential (#167 ②).
-        openCodeModels = openCodeModels,
-        kimiModels = kimiModels,
-        zcodeModels = zcodeModels,
         codexModels = codexModels,
-        dshModels = dshModels,
         agyModels = agyModels,
         claudeModels = ClaudeModelService(claudeConfigDir, presetEnv = { runCatching { presetStore.activeEnv() }.getOrNull() }),
         approvals = approvals,

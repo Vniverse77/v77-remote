@@ -62,10 +62,10 @@ class SessionRegistryScanSessionsTest {
 
     @Test
     fun a_backend_that_cannot_prove_completeness_is_unverified_and_an_unregistered_one_is_an_error() {
-        val reg = registry(AgentKind.KIMI to StubBackend(AgentKind.KIMI) { listOf(row("k1", AgentKind.KIMI)) })
-        val kimi = reg.scanSessions(workdir, AgentKind.KIMI)
-        assertEquals(ScanCompleteness.UNVERIFIED, kimi.completeness)
-        assertEquals(listOf("k1"), kimi.items.map { it.sessionId })
+        val reg = registry(AgentKind.AGY to StubBackend(AgentKind.AGY) { listOf(row("a1", AgentKind.AGY)) })
+        val agy = reg.scanSessions(workdir, AgentKind.AGY)
+        assertEquals(ScanCompleteness.UNVERIFIED, agy.completeness)
+        assertEquals(listOf("a1"), agy.items.map { it.sessionId })
         assertEquals(ScanCompleteness.ERROR, reg.scanSessions(workdir, AgentKind.CLAUDE).completeness)
     }
 

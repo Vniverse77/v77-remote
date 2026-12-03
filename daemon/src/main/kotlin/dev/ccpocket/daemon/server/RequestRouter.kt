@@ -18,7 +18,6 @@ import dev.ccpocket.daemon.disk.SessionFilesService
 import dev.ccpocket.daemon.disk.SessionGroups
 import dev.ccpocket.daemon.disk.SkillCatalogService
 import dev.ccpocket.daemon.disk.UsageService
-import dev.ccpocket.daemon.opencode.OpenCodeModelService
 import dev.ccpocket.daemon.presets.PresetService
 import dev.ccpocket.daemon.schedule.SchedulerService
 import dev.ccpocket.daemon.session.SessionRegistry
@@ -29,14 +28,7 @@ import dev.ccpocket.protocol.ApprovalAttentionHeartbeat
 import dev.ccpocket.protocol.ApprovalGrantMutationResult
 import dev.ccpocket.protocol.RevokeGrant
 import dev.ccpocket.protocol.AgentKind
-import dev.ccpocket.protocol.AgentRepairStart
-import dev.ccpocket.protocol.AgentRepairProgress
-import dev.ccpocket.daemon.dsh.DshRepairService
 import dev.ccpocket.protocol.AGENT_WIRE_AGY
-import dev.ccpocket.protocol.AGENT_WIRE_DSH
-import dev.ccpocket.protocol.AGENT_WIRE_KIMI
-import dev.ccpocket.protocol.AGENT_WIRE_OPENCODE
-import dev.ccpocket.protocol.AGENT_WIRE_ZCODE
 import dev.ccpocket.protocol.ScheduleState
 import dev.ccpocket.protocol.CLAUDE_QUOTA_NO_TOKEN
 import dev.ccpocket.protocol.ClaudeQuota
@@ -146,12 +138,8 @@ class RequestRouter(
     private val prefs: DaemonPrefs,
     private val presets: PresetService,
     private val scheduler: SchedulerService,
-    private val openCodeModels: OpenCodeModelService = OpenCodeModelService(),
-    private val kimiModels: dev.ccpocket.daemon.kimi.KimiModelService = dev.ccpocket.daemon.kimi.KimiModelService(),
-    private val zcodeModels: dev.ccpocket.daemon.zcode.ZCodeModelService = dev.ccpocket.daemon.zcode.ZCodeModelService(),
     private val codexModels: CodexModelService = CodexModelService(),
     private val claudeModels: ClaudeModelService = ClaudeModelService(),
-    private val dshModels: dev.ccpocket.daemon.dsh.DshModelService = dev.ccpocket.daemon.dsh.DshModelService(),
     private val agyModels: dev.ccpocket.daemon.agy.AgyModelService = dev.ccpocket.daemon.agy.AgyModelService(),
     // the daemon-wide pending-approval ledger (approval design M1): the single verdict routing point;
     // defaulted so router tests that never touch approvals need no wiring
@@ -260,18 +248,6 @@ class RequestRouter(
      *  already-shipped client hard-fails the whole Envelope on an unknown [AgentKind], so opencode
      *  rows must never reach a peer that didn't declare them. */
     class ClientCapsHolder {
-        @Volatile var supportsOpencode: Boolean = false
-
-        /** issue #206: the client decodes AgentKind.KIMI — same gate as [supportsOpencode]. KIMI was added
-         *  after the baseline vocabulary, so its rows must not reach a peer that never declared it. */
-        @Volatile var supportsKimi: Boolean = false
-
-        /** issue #228: the client decodes AgentKind.ZCODE. */
-        @Volatile var supportsZcode: Boolean = false
-
-        /** issue #255: the client decodes AgentKind.DSH. */
-        @Volatile var supportsDsh: Boolean = false
-
         /** The client decodes AgentKind.AGY (Google Antigravity, human-only). */
         @Volatile var supportsAgy: Boolean = false
 
@@ -343,10 +319,6 @@ class RequestRouter(
         /** Whether this peer can decode [agent]. CLAUDE/CODEX are the baseline vocabulary every shipped
          *  client understands; OPENCODE/KIMI are post-baseline additions each guarded by its own cap. */
         fun allows(agent: AgentKind): Boolean = when (agent) {
-            AgentKind.OPENCODE -> supportsOpencode
-            AgentKind.KIMI -> supportsKimi
-            AgentKind.ZCODE -> supportsZcode
-            AgentKind.DSH -> supportsDsh
             AgentKind.AGY -> supportsAgy
             AgentKind.CLAUDE, AgentKind.CODEX -> true
         }
@@ -554,10 +526,6 @@ class RequestRouter(
             // so a burst's first list can still race the declaration: worst case one filtered snapshot,
             // corrected by the client's next fetch.
             is ClientCaps -> {
-                caps?.supportsOpencode = AGENT_WIRE_OPENCODE in frame.supportsAgents
-                caps?.supportsKimi = AGENT_WIRE_KIMI in frame.supportsAgents // issue #206: gates KIMI rows
-                caps?.supportsZcode = AGENT_WIRE_ZCODE in frame.supportsAgents // issue #228: gates ZCODE rows
-                caps?.supportsDsh = AGENT_WIRE_DSH in frame.supportsAgents // issue #255: gates DSH rows
                 caps?.supportsAgy = AGENT_WIRE_AGY in frame.supportsAgents // gates AGY rows
                 caps?.supportsDiagnostics = frame.supportsDiagnostics
                 caps?.supportsApprovalV2 = frame.supportsApprovalV2 // P2-3: gates the V2 approval frames
@@ -573,7 +541,7 @@ class RequestRouter(
             }
 
             is ListDirectories ->
-                sink.emit(Directories(filterDirs(dirs.listDirectories(frame.root, registry.busyCwds(), registry.liveByCwd(), includeOpencode = caps?.supportsOpencode == true, includeKimi = caps?.supportsKimi == true, includeZcode = caps?.supportsZcode == true, includeDsh = caps?.supportsDsh == true), caps)))
+                sink.emit(Directories(filterDirs(dirs.listDirectories(frame.root, registry.busyCwds(), registry.liveByCwd()), caps)))
 
             // Owner control-plane pull: push is alert-only, so every foreground client can reconstruct the
             // complete queue even if APNs/FCM was delayed or lost. Restricted credentials must never learn
@@ -846,37 +814,8 @@ class RequestRouter(
                 val wd = dirs.validateOrCreateWorkdir(frame.workdir)
                 when {
                     wd == null -> sink.emit(PocketError("bad_workdir", "not a readable directory: ${frame.workdir}"))
-                    // OpenCode runs `--auto` (no approval protocol): every tool call is CLI-approved, so the
-                    // PermissionBridge that enforces a bridge's workdir fence / command policy is never
-                    // consulted. Until opencode exposes an enforceable approval channel, a RESTRICTED origin
-                    // (bridge #91) must not be able to open one — it would be unsandboxed
-                    // full-auto under a credential whose whole design is scoped, per-call consent.
-                    // KIMI (issue #206): P1 fail-closed alongside OpenCode. Its ACP approval channel COULD
-                    // route a bridge's workdir fence through PermissionBridge, but that path is unverified (probe
-                    // blocked on device-code auth), so a restricted credential must not open one yet. P2
-                    // re-evaluates once the ACP approval face is proven end-to-end.
-                    // DSH: still fail-closed AFTER the approval bridge landed (issue #291) and after the
-                    // dsh 0.1.2 ACP switch, and this is deliberately NOT the moment to lift it. A dsh
-                    // ask does reach PermissionBridge, and on the ACP wire it even carries the tool's real
-                    // `rawInput` now — but the walls a restricted session depends on all key on CLAUDE
-                    // tool SPELLINGS, and dsh matches none of them:
-                    //   - the bridge path wall reads `file_path`/`path`/`notebook_path` out of the
-                    //     tool input; dsh happens to spell its write target `file_path`, but nothing keeps
-                    //     the two vocabularies in step, so the match is a coincidence rather than a wall.
-                    //   - `BridgeCommandPolicy` only classifies `toolName == "Bash"` with an `input.command`;
-                    //     dsh's shell tool is `bash`, so every command classifies as unknown.
-                    // A restricted session would therefore run tool calls the daemon cannot even name.
-                    // Lifting this needs tool-name normalization + real target extraction FIRST, not just
-                    // the presence of an approval channel.
-                    // The error code stays `share_forbidden` (and the text as it was): it is what a bridge — the
-                    // Feishu engine included — has always received here, and adapters key on the code.
-                    origin != null &&
-                        (
-                            frame.agent == AgentKind.OPENCODE || frame.agent == AgentKind.KIMI ||
-                                frame.agent == AgentKind.ZCODE || frame.agent == AgentKind.DSH ||
-                                // AGY is human-only: a bridge / remote-execution / shared origin is not a person typing.
-                                frame.agent == AgentKind.AGY
-                            ) ->
+                    // AGY is human-only: a bridge / remote-execution / shared origin is not a person typing.
+                    origin != null && frame.agent == AgentKind.AGY ->
                         sink.emit(PocketError("share_forbidden", "${frame.agent} sessions are not available over shared/bridge access yet"))
                     else -> {
                         dirs.noteRecent(wd.toString())
@@ -889,10 +828,6 @@ class RequestRouter(
                             }?.let { SessionOpenDiagnostics(sink, it) } ?: sink,
                             origin,
                             // null caps (legacy ingress / bridges) = undeclared, same as everywhere else here
-                            peerSupportsOpencode = caps?.supportsOpencode == true,
-                            peerSupportsKimi = caps?.supportsKimi == true,
-                            peerSupportsZcode = caps?.supportsZcode == true,
-                            peerSupportsDsh = caps?.supportsDsh == true,
                             peerSupportsAgy = caps?.supportsAgy == true,
                             bridgeAllowedCommands = bridgeAllowedCommands,
                             bridgeContextPreamble = bridgeContextPreamble, // #242, bridge opens only
@@ -925,19 +860,6 @@ class RequestRouter(
             }
             is SwitchMode -> registry.switchMode(frame)
             is SwitchServiceTier -> registry.switchServiceTier(frame)
-            // dsh incomplete-install one-tap repair (rides [PocketError.repair]): reinstall the CLI whose
-            // broken npm install crashed the session, then the next prompt respawns it clean. OWNER-only —
-            // a global `npm i -g` is a machine-wide side effect no restricted credential may
-            // trigger (their capability whitelists already default-deny this unknown frame; this is the
-            // in-router echo of that boundary). Off the inbound loop like RunShellCommand: the reinstall
-            // takes minutes and must never wedge the shared socket.
-            is AgentRepairStart -> if (isOwner(origin)) {
-                if (frame.agent == AgentKind.DSH) {
-                    scope.launch(Dispatchers.IO) { DshRepairService.repair(frame.convoId, sink::emit) }
-                } else {
-                    sink.emit(AgentRepairProgress(frame.convoId, frame.agent, done = true, ok = false, error = "auto-repair is only available for DeepSeek Harness"))
-                }
-            }
             // §18.1 P1-7: "clear this rule" must reach BOTH stores that can hold it — the conversation's
             // agent allowRules AND the quick terminal's — or tightening leaves a shadow rule auto-running
             is ClearAllowRule -> {
@@ -1117,17 +1039,8 @@ class RequestRouter(
                     return@launch
                 }
                 sink.emit(when (frame.agent) {
-                    AgentKind.OPENCODE -> openCodeModels.fetch()
-                    AgentKind.KIMI -> kimiModels.fetch()
-                    AgentKind.ZCODE -> zcodeModels.fetch()
                     AgentKind.CODEX -> error("handled above")
                     AgentKind.CLAUDE -> claudeModels.fetch(frame.workdir)
-                    // issue #333 lifted the #255 scope-out: dsh's own `llm.models` + `agentPreset.list`
-                    // answer without a session, so the picker gets real rows (and the agent-preset row)
-                    // instead of the "not supported yet" placeholder. Failures still come back as an
-                    // explicit ModelsList.error — never silence, which would hang the picker.
-                    // the picker's workdir picks the live session it describes; a manual refresh re-reads
-                    AgentKind.DSH -> dshModels.fetch(frame.workdir, frame.forceRefresh)
                     AgentKind.AGY -> agyModels.fetch(frame.forceRefresh)
                 })
             }

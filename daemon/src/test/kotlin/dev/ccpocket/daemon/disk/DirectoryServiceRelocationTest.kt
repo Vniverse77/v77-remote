@@ -36,8 +36,7 @@ class DirectoryServiceRelocationTest {
 
     private fun service() = DirectoryService(
         projectsRoot = { projects },
-        codexCwds = { emptyMap() }, opencodeCwds = { emptyMap() }, kimiCwds = { emptyMap() },
-        zcodeCwds = { emptyMap() }, dshCwds = { emptyMap() },
+        codexCwds = { emptyMap() },
         liveClaudeCwds = { emptySet() }, liveCodexCwds = { emptySet() },
         activeCodexSessions = { emptyMap() },
         tempNoiseRoots = emptyList(), // fixtures live under the real system temp

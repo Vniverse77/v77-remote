@@ -93,10 +93,10 @@ fun daemonHostName(): String? {
  * boot with claude missing (and vice versa) — but with NEITHER resolvable the daemon has nothing to drive,
  * so refuse to start with an actionable message. Null = at least one agent found, start normally.
  */
-internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java.nio.file.Path?, opencodeExe: java.nio.file.Path?, kimiExe: java.nio.file.Path? = null, zcodeExe: java.nio.file.Path? = null, dshExe: java.nio.file.Path? = null, agyExe: java.nio.file.Path? = null): String? =
-    if (claudeExe == null && codexExe == null && opencodeExe == null && kimiExe == null && zcodeExe == null && dshExe == null && agyExe == null) {
-        "none of claude, codex, opencode, kimi, zcode, dsh, or agy was found — install a supported agent CLI or ZCode, " +
-            "or point the daemon at one with --claude-bin / --codex-bin / --opencode-bin / --kimi-bin / --zcode-bin / --dsh-bin / --agy-bin."
+internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java.nio.file.Path?, agyExe: java.nio.file.Path? = null): String? =
+    if (claudeExe == null && codexExe == null && agyExe == null) {
+        "none of claude, codex, or agy was found — install a supported agent CLI, " +
+            "or point the daemon at one with --claude-bin / --codex-bin / --agy-bin."
     } else {
         null
     }
@@ -164,10 +164,6 @@ internal class RunCmd(
     private val port by option().int().default(8765)
     private val claudeBin by option("--claude-bin", help = "claude executable (default: auto-detect the installed Claude Code)")
     private val codexBin by option("--codex-bin", help = "codex executable (default: auto-detect the installed Codex CLI)")
-    private val opencodeBin by option("--opencode-bin", help = "opencode executable (default: auto-detect the installed OpenCode)")
-    private val kimiBin by option("--kimi-bin", help = "kimi executable (default: auto-detect the installed Kimi Code CLI)")
-    private val zcodeBin by option("--zcode-bin", help = "zcode executable (default: auto-detect the official ZCode app/CLI)")
-    private val dshBin by option("--dsh-bin", help = "dsh executable (default: auto-detect the installed DeepSeek Harness)")
     private val agyBin by option("--agy-bin", help = "agy executable (default: auto-detect the installed Google Antigravity CLI)")
     private val relayOpt by option("--relay", help = "broker base URL. Default `tailnet`: the daemon serves its own broker on its Tailscale address. A custom URL must be a Tailscale host (100.x.y.z or *.ts.net)").default(DEFAULT_RELAY)
     private val relayPort by option("--relay-port", help = "port of the embedded tailnet broker (bound to the Tailscale IP only)").int().default(DEFAULT_RELAY_PORT)
@@ -210,13 +206,7 @@ internal class RunCmd(
         // instance would orphan), dials peer inboxes, writes identity/claude-home, binds the direct port.
         // A refused start must leave no trace — launchd replays it every ThrottleInterval.
         val tookOver = SingleInstance.ensureSolo(pairPort, takeover, exit) { echo(it) }
-        // Loaded before the agent probes because they already need it: `config --dsh-bin` is the pinned
-        // path a service-managed daemon carries across restarts (issue #365), so it has to be in hand
-        // before the first resolveExecutable call, not after.
         val prefs = DaemonPrefs.load()
-        // Flag beats pref beats the env/PATH search — the same precedence every other --*-bin follows,
-        // with the persisted pin slotted in just under the explicit command line.
-        val dshBinEffective = dshBin ?: prefs.dshBin
         dev.ccpocket.daemon.diagnostics.DaemonDiagnostics.start(dev.ccpocket.daemon.update.UpdateState.current)
         // Both agent CLIs are optional individually (issue #130): probe each for the banner, but resolve
         // lazily per session so a missing one never blocks startup — codex-only machines used to crash-loop
@@ -224,13 +214,9 @@ internal class RunCmd(
         // clear PocketError instead. Only BOTH missing refuses to start (nothing this daemon could drive).
         val exe = runCatching { ClaudeLauncher.resolveExecutable(claudeBin) }.getOrNull()
         val codexExe = runCatching { CodexLauncher.resolveExecutable(codexBin) }.getOrNull()
-        val opencodeExe = runCatching { dev.ccpocket.daemon.opencode.OpenCodeLauncher.resolveExecutable(opencodeBin) }.getOrNull()
-        val kimiExe = runCatching { dev.ccpocket.daemon.kimi.KimiLauncher.resolveExecutable(kimiBin) }.getOrNull()
-        val zcodeExe = runCatching { dev.ccpocket.daemon.zcode.ZCodeLauncher.resolveExecutable(zcodeBin) }.getOrNull()
-        val dshExe = runCatching { dev.ccpocket.daemon.dsh.DshLauncher.resolveExecutable(dshBinEffective) }.getOrNull()
         val agyExe = runCatching { dev.ccpocket.daemon.agy.AgyLauncher.resolveExecutable(agyBin) }.getOrNull()
         if (agyExe == null) echo("agy (Google Antigravity CLI) not found: the Antigravity agent will be unavailable. Install it and run `agy` once to log in.")
-        missingAgentsMessage(exe, codexExe, opencodeExe, kimiExe, zcodeExe, dshExe, agyExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
+        missingAgentsMessage(exe, codexExe, agyExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
         // credential isolation (issue #69, opt-in via `config --isolated-claude-auth on` or the env
         // toggle): the daemon's claude gets its own CLAUDE_CONFIG_DIR — its OAuth token refreshes can't
         // log out a terminal claude sharing the machine. History/settings stay shared (symlinks).
@@ -250,10 +236,6 @@ internal class RunCmd(
             mapOf(
                 AgentKind.CLAUDE to AgentBackendFactory { ClaudeBackend(claudeBin, claudeHome, presetStore::activeEnv) }, // resolves the binary lazily on first launch
                 AgentKind.CODEX to AgentBackendFactory { CodexBackend(codexBin, codexModels) }, // resolves the binary lazily on first launch
-                AgentKind.OPENCODE to AgentBackendFactory { dev.ccpocket.daemon.opencode.OpenCodeBackend(opencodeBin) }, // resolves the binary lazily on first launch
-                AgentKind.KIMI to AgentBackendFactory { dev.ccpocket.daemon.kimi.KimiBackend(kimiBin) }, // resolves the binary lazily on first launch
-                AgentKind.ZCODE to AgentBackendFactory { dev.ccpocket.daemon.zcode.ZCodeBackend(zcodeBin) },
-                AgentKind.DSH to AgentBackendFactory { dev.ccpocket.daemon.dsh.DshBackend(dshBinEffective) }, // resolves the binary lazily on first launch
                 AgentKind.AGY to AgentBackendFactory { dev.ccpocket.daemon.agy.AgyBackend(agyBin) }, // human-only; resolves the binary lazily
             ),
             prefs = prefs,
@@ -263,10 +245,6 @@ internal class RunCmd(
             codexModels = codexModels,
             voiceMemoWorkRoot = dev.ccpocket.daemon.memo.MemoWorkDir.defaultRoot(),
             presetStore = presetStore,
-            openCodeModels = dev.ccpocket.daemon.opencode.OpenCodeModelService(opencodeBin),
-            kimiModels = dev.ccpocket.daemon.kimi.KimiModelService(kimiBin),
-            zcodeModels = dev.ccpocket.daemon.zcode.ZCodeModelService(),
-            dshModels = dev.ccpocket.daemon.dsh.DshModelService(dshBinEffective),
             agyModels = dev.ccpocket.daemon.agy.AgyModelService(agyBin),
         )
         if (claudeHome != null) {
@@ -330,7 +308,7 @@ internal class RunCmd(
         // credentials are cleared by the credential registry the relay client builds next (BridgeRegistry).
         RetiredPeerLinks.clear(Identity.defaultPath().parentFile)
         val relayClient = RelayClient(relay, identity, core, lanUrl = directUrl, hostname = hostName, gatewayBaseUrl = gatewayUrl)
-        echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — opencode=${opencodeExe ?: "(not found)"} — zcode=${zcodeExe ?: "(not found)"} — relay=$relay")
+        echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — agy=${agyExe ?: "(not found)"} — relay=$relay")
         echo("account id: ${identity.accountId}")
         echo("(run `v77-remote pair` in another terminal to add a phone)")
         // E2E-gated direct listener beside the relay: paired devices on this machine/LAN connect
@@ -366,8 +344,7 @@ internal class RunCmd(
                 add("run"); add("--relay"); add(relay)
                 claudeBin?.let { add("--claude-bin"); add(it) }
                 codexBin?.let { add("--codex-bin"); add(it) }
-                zcodeBin?.let { add("--zcode-bin"); add(it) }
-            },
+                },
         )?.let { echo(it) }
         // the single-instance check ran first thing in run(); claim the pair port it probed
         PairLoopback(relayClient, relay, identity.e2ePubB64, pairPort, core, directStatus = {
@@ -785,20 +762,6 @@ internal class ConfigCmd(
             "builds and Windows never auto-apply regardless. Takes effect on daemon restart.",
     )
 
-    private val dshBin by option(
-        "--dsh-bin",
-        help = "PATH — pin the `dsh` executable the DeepSeek Harness backend launches (issue #365). Use this " +
-            "when dsh is only ever run through `npx` (no `dsh` file exists to find) or lives somewhere a " +
-            "background service's PATH never reaches. Unlike the `run --dsh-bin` flag this survives restarts " +
-            "and daemon updates. Clear it with --clear-dsh-bin. Takes effect on daemon restart.",
-        metavar = "PATH",
-    )
-
-    private val clearDshBin by option(
-        "--clear-dsh-bin",
-        help = "forget the pinned dsh path and go back to auto-detection",
-    ).flag()
-
     private val directConnect by option(
         "--direct-connect",
         help = "tailscale|local|off — who can reach the daemon's end-to-end encrypted direct listener (port 8765), " +
@@ -824,11 +787,6 @@ internal class ConfigCmd(
             "default", "unset" -> prefs.setAutoUpdate(null)
             else -> throw com.github.ajalt.clikt.core.CliktError("--auto-update takes on|off")
         }
-        if (clearDshBin && dshBin != null) {
-            throw com.github.ajalt.clikt.core.CliktError("pass either --dsh-bin or --clear-dsh-bin, not both")
-        }
-        if (clearDshBin) prefs.setDshBin(null)
-        dshBin?.let { prefs.setDshBin(it) }
         directConnect?.let { raw ->
             when (raw.trim().lowercase()) {
                 "default", "unset" -> prefs.setDirectConnect(null)
@@ -845,7 +803,6 @@ internal class ConfigCmd(
             pref = prefs.autoUpdate,
         )
         echo("auto-update: ${if (autoEffective) "on" else "off"}${if (prefs.autoUpdate == null) " (default)" else ""}")
-        echo("dsh-bin: ${prefs.dshBin ?: "(auto-detect)"}")
         val directMode = prefs.directConnect ?: DirectConnect.DEFAULT
         echo("direct-connect: ${directMode.wire}${if (prefs.directConnect == null) " (default)" else ""}")
         if (directConnect != null) {
@@ -855,7 +812,7 @@ internal class ConfigCmd(
                 DirectConnectMode.LOCAL, DirectConnectMode.TAILSCALE -> {}
             }
         }
-        if (isolatedClaudeAuth != null || autoUpdate != null || dshBin != null || clearDshBin || directConnect != null) {
+        if (isolatedClaudeAuth != null || autoUpdate != null || directConnect != null) {
             // The background service has to be RESTARTED (not just started — it is already running), and never
             // replaced by a hand-run `v77-remote run` next to it: that makes two daemons fight over one account.
             echo("restart the daemon for this to take effect:")
@@ -872,10 +829,6 @@ internal class ServiceInstallCmd : CliktCommand(name = "service-install") {
     private val relay by option("--relay").default(DEFAULT_RELAY)
     private val claudeBin by option("--claude-bin")
     private val codexBin by option("--codex-bin")
-    private val opencodeBin by option("--opencode-bin")
-    private val kimiBin by option("--kimi-bin")
-    private val zcodeBin by option("--zcode-bin")
-    private val dshBin by option("--dsh-bin")
     private val apply by option("--apply", help = "actually write + load the service (default: print only)").flag()
 
     override fun run() {
@@ -884,7 +837,7 @@ internal class ServiceInstallCmd : CliktCommand(name = "service-install") {
         if ((pairPort ?: 8799) == (port ?: 8765)) throw com.github.ajalt.clikt.core.CliktError("--pair-port and --port must be different")
         val launcher = exec ?: resolveLauncher()
         // Every backend `run` accepts a --*-bin for must pass through here (issue #286): the launcher
-        // resolvers tell users to "pass --dsh-bin", and for a service-managed daemon THIS command is the
+        // resolvers tell users to pass a --*-bin flag, and for a service-managed daemon THIS command is the
         // only place that flag can be baked in.
         val runArgs = buildList {
             add("run")
@@ -893,10 +846,6 @@ internal class ServiceInstallCmd : CliktCommand(name = "service-install") {
             port?.let { add("--port"); add(it.toString()) }
             claudeBin?.let { add("--claude-bin"); add(it) }
             codexBin?.let { add("--codex-bin"); add(it) }
-            opencodeBin?.let { add("--opencode-bin"); add(it) }
-            kimiBin?.let { add("--kimi-bin"); add(it) }
-            zcodeBin?.let { add("--zcode-bin"); add(it) }
-            dshBin?.let { add("--dsh-bin"); add(it) }
         }
         echo(ServiceInstaller.install(launcher, runArgs, apply))
     }

@@ -860,7 +860,7 @@ class ExecutionGrantG0Test {
         assertEquals(ExecutionTarget.Approval.Refused("ceiling_bypass_forbidden"), target.approve(draft(PermissionMode.BYPASS_PERMISSIONS)))
         assertEquals(
             ExecutionTarget.Approval.Refused("agent_unsupported"),
-            target.approve(draft().copy(allowedAgents = listOf(AgentKind.CLAUDE, AgentKind.OPENCODE))),
+            target.approve(draft().copy(allowedAgents = listOf(AgentKind.CLAUDE, AgentKind.AGY))),
         )
         assertEquals(0, relay.mints)
         assertTrue(store.all().isEmpty())

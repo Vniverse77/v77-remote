@@ -59,13 +59,11 @@ class DaemonPrefsDirectConnectTest {
     fun `writing another pref keeps the setting, and setting it keeps the others`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
         DaemonPrefs.load(file).setAutoUpdate(false)
-        DaemonPrefs.load(file).setDshBin("/opt/dsh")
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
         DaemonPrefs.load(file).setPushEnabled(false)
         val reloaded = DaemonPrefs.load(file)
         assertEquals(DirectConnectMode.LAN, reloaded.directConnect)
         assertEquals(false, reloaded.autoUpdate)
-        assertEquals("/opt/dsh", reloaded.dshBin)
         assertFalse(reloaded.pushEnabled)
     }
 

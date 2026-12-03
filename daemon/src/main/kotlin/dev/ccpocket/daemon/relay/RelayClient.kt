@@ -50,7 +50,7 @@ import io.ktor.websocket.Frame as WsFrame
 
 /**
  * Start the autostart-marked managed adapters without holding up the relay loop (audit F1). An adapter's
- * start() is blocking code — the Feishu SDK's one can sit in its reconnect loop until Feishu is reachable —
+ * start() is blocking code —
  * and [RelayClient.run] lives on Main's single `runBlocking` thread, so a plain sibling `launch` would still
  * freeze connectOnce(). Off that thread, a stuck adapter delays only itself.
  */
@@ -252,11 +252,6 @@ class RelayClient(
         // execution frame on the transport), through the same installer, once per process.
         core.offerExecution(::installExecutionPlanes) {
             dev.ccpocket.daemon.execution.ExecutionUsage.defaults(core.executionRunRoot).reason(sessions.bridges)
-        }
-        // register the BUILT-IN engines by wire kind (issue #91 follow-up): in-process, driven through the
-        // same guard + router an external bridge passes — see FeishuEngine. A new IM adds one line here.
-        bridgeRunners.registerEngine(dev.ccpocket.protocol.RUNNER_KIND_FEISHU) { name, spec, env, dir, logLine ->
-            dev.ccpocket.daemon.feishu.FeishuEngine(name, spec, env, core, dir, logLine)
         }
         // Managed adapters come up only once the relay link exists: an external adapter started earlier
         // would just burn its redeem attempts against a daemon that can't yet carry its handshake.

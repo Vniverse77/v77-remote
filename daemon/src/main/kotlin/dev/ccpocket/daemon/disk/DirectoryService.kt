@@ -20,10 +20,6 @@ import kotlin.io.path.isWritable
 class DirectoryService(
     private val projectsRoot: () -> Path = ProjectPaths::projectsRoot,
     private val codexCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.codex.CodexTranscriptScanner.cwdsByNewest() },
-    private val opencodeCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.opencode.OpenCodeTranscriptScanner.cwdsByNewest() },
-    private val kimiCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.kimi.KimiTranscriptScanner.cwdsByNewest() },
-    private val zcodeCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.zcode.ZCodeTranscriptScanner.cwdsByNewest() },
-    private val dshCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.dsh.DshTranscriptScanner.cwdsByNewest() },
     private val liveClaudeCwds: () -> Set<String> = LiveProcesses::claudeCwdsOutsideTmux,
     private val liveCodexCwds: () -> Set<String> = LiveProcesses::codexCwds,
     private val activeCodexSessions: (Set<String>) -> Map<String, dev.ccpocket.protocol.SessionSummary> =
@@ -77,18 +73,10 @@ class DirectoryService(
         busyCwds: Set<String> = emptySet(),
         // the daemon's OWN live conversations per cwd (exact turn state, any backend) — see SessionRegistry.liveByCwd
         liveByCwd: Map<String, List<ActiveSession>> = emptyMap(),
-        includeOpencode: Boolean = true,
-        includeKimi: Boolean = true,
-        includeZcode: Boolean = true,
-        includeDsh: Boolean = true,
     ): List<DirectoryEntry> {
         // canonical-keyed so ANY spelling mismatch (tilde, symlink, separators) between OpenSession's
         // workdir and a transcript's recorded cwd still matches
         val codex = scanSource(dev.ccpocket.observability.AgentBackendLabel.CODEX, codexCwds)
-        val opencode = if (includeOpencode) scanSource(dev.ccpocket.observability.AgentBackendLabel.OPENCODE, opencodeCwds) else emptyMap()
-        val kimi = if (includeKimi) scanSource(dev.ccpocket.observability.AgentBackendLabel.KIMI, kimiCwds) else emptyMap()
-        val zcode = if (includeZcode) scanSource(dev.ccpocket.observability.AgentBackendLabel.ZCODE, zcodeCwds) else emptyMap()
-        val dsh = if (includeDsh) scanSource(dev.ccpocket.observability.AgentBackendLabel.DSH, dshCwds) else emptyMap()
         val daemonLive = liveByCwd.entries
             .groupBy({ ProjectPaths.canonicalKey(it.key) }, { it.value })
             .mapValues { (_, v) -> v.flatten() }
@@ -162,25 +150,9 @@ class DirectoryService(
         codex.keys.forEach { cwd ->
             externalAgentsByKey.getOrPut(ProjectPaths.canonicalKey(cwd)) { linkedSetOf() }.add(AgentKind.CODEX)
         }
-        opencode.keys.forEach { cwd ->
-            externalAgentsByKey.getOrPut(ProjectPaths.canonicalKey(cwd)) { linkedSetOf() }.add(AgentKind.OPENCODE)
-        }
-        kimi.keys.forEach { cwd ->
-            externalAgentsByKey.getOrPut(ProjectPaths.canonicalKey(cwd)) { linkedSetOf() }.add(AgentKind.KIMI)
-        }
-        zcode.keys.forEach { cwd ->
-            externalAgentsByKey.getOrPut(ProjectPaths.canonicalKey(cwd)) { linkedSetOf() }.add(AgentKind.ZCODE)
-        }
-        dsh.keys.forEach { cwd ->
-            externalAgentsByKey.getOrPut(ProjectPaths.canonicalKey(cwd)) { linkedSetOf() }.add(AgentKind.DSH)
-        }
         // merge every external source; keys keep each source's raw spelling here — grouped canonically below
         val allExternal = HashMap<String, Long>()
         codex.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
-        opencode.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
-        kimi.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
-        zcode.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
-        dsh.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
         // issue #281: a linked worktree row gets its "part of <repo>" caption. Read off the `.git` file,
         // no git process — see WorktreeMarks. Display only: grouping and transcript attribution are
         // untouched, because different checkouts are genuinely different cwds.

@@ -21,7 +21,6 @@ class DaemonPrefs private constructor(private val path: File) {
         val askNoAutoDeny: Boolean = false,
         val fullControlExpiryMs: Long = 0L,
         val autoUpdate: Boolean? = null,
-        val dshBin: String? = null,
         val directConnect: String? = null,
     )
 
@@ -65,18 +64,9 @@ class DaemonPrefs private constructor(private val path: File) {
     var autoUpdate: Boolean? = null
         private set
 
-    /** Issue #365: a pinned path to the `dsh` executable. The npx-only install shape (`npx
-     *  @deepseek-ai/dsh`) leaves NO `dsh` file anywhere the resolver can find, and the `--dsh-bin` flag
-     *  only helps a daemon someone starts by hand — a service-managed one would need `service-install`
-     *  re-run to carry it. Persisting it here makes the pin survive both restarts and daemon updates.
-     *  null = not pinned (the flag / $CC_POCKET_DSH_BIN / the PATH search decide, in that order). */
-    @Volatile
-    var dshBin: String? = null
-        private set
-
     /** Who may reach the E2E direct listener when `run` has no `--direct-bind`: local (127.0.0.1, this
      *  computer's desktop App), lan (0.0.0.0, phones on the same network) or off. null = never set →
-     *  [DirectConnect.DEFAULT] (local). Like [dshBin] it exists because a service-managed daemon is a bare
+     *  [DirectConnect.DEFAULT] (local). It exists because a service-managed daemon is a bare
      *  `run` that can't carry the flag. Read at daemon startup; set via `config --direct-connect`. An
      *  unrecognised stored value reads as null, i.e. the safe default. */
     @Volatile
@@ -91,11 +81,6 @@ class DaemonPrefs private constructor(private val path: File) {
     fun setAutoUpdate(v: Boolean?) {
         autoUpdate = v
         persist { it.copy(autoUpdate = autoUpdate) }
-    }
-
-    fun setDshBin(v: String?) {
-        dshBin = v?.takeIf { it.isNotBlank() }
-        persist { it.copy(dshBin = dshBin) }
     }
 
     fun setIsolatedClaudeAuth(v: Boolean) {
@@ -120,7 +105,7 @@ class DaemonPrefs private constructor(private val path: File) {
         runCatching {
             path.parentFile?.mkdirs()
             val onDisk = if (path.exists()) runCatching { JSON.decodeFromString<Stored>(path.readText()) }.getOrNull() else null
-            val base = onDisk ?: Stored(pushEnabled, isolatedClaudeAuth, askNoAutoDeny, fullControlExpiryMs, autoUpdate, dshBin, directConnect?.wire)
+            val base = onDisk ?: Stored(pushEnabled, isolatedClaudeAuth, askNoAutoDeny, fullControlExpiryMs, autoUpdate, directConnect?.wire)
             path.writeText(JSON.encodeToString(change(base)))
         }
     }
@@ -138,7 +123,6 @@ class DaemonPrefs private constructor(private val path: File) {
                 askNoAutoDeny = s.askNoAutoDeny
                 fullControlExpiryMs = s.fullControlExpiryMs
                 autoUpdate = s.autoUpdate
-                dshBin = s.dshBin
                 directConnect = DirectConnectMode.parse(s.directConnect)
             }
         }

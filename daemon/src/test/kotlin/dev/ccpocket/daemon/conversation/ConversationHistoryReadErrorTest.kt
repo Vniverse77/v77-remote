@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 class ConversationHistoryReadErrorTest {
     private class HistoryBackend : AgentBackend {
-        override val kind = AgentKind.DSH
+        override val kind = AgentKind.CODEX
         var slice = ReplaySlice(listOf(HistoryMessage(ChatRole.USER, "existing history")), lastSeq = 10)
         val cursors = CopyOnWriteArrayList<Long?>()
         override fun replaySlice(workdir: String, sessionId: String, sinceSeq: Long?): ReplaySlice {

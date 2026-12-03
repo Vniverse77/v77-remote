@@ -188,11 +188,11 @@ class RequestRouterArchiveTest {
     }
 
     @Test
-    fun the_archive_view_strips_opencode_rows_for_clients_that_never_declared_them() = runBlocking {
+    fun the_archive_view_strips_agy_rows_for_clients_that_never_declared_them() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default)
         val r = router(
             scope,
-            mapOf(dirA to listOf(summary("s1", dirA), summary("s2", dirA, agent = AgentKind.OPENCODE))),
+            mapOf(dirA to listOf(summary("s1", dirA), summary("s2", dirA, agent = AgentKind.AGY))),
         )
         r.handle(SetSessionArchived(dirA, "s1", archived = true), { })
         r.handle(SetSessionArchived(dirA, "s2", archived = true), { })

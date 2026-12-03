@@ -377,10 +377,6 @@ class SessionRegistry(
         sink: OutboundSink,
         origin: String? = null,
         pathScope: List<String>? = null,
-        peerSupportsOpencode: Boolean = true,
-        peerSupportsKimi: Boolean = true,
-        peerSupportsZcode: Boolean = true,
-        peerSupportsDsh: Boolean = true,
         peerSupportsAgy: Boolean = true,
         bridgeAllowedCommands: List<String> = emptyList(),
         // issue #242: a BRIDGE's session-stable context preamble (chat/project/capability boundary), appended
@@ -407,8 +403,8 @@ class SessionRegistry(
         val openClaim = OpenClaim()
         try {
             return openClaimed(
-                openClaim, open, sink, origin, pathScope, peerSupportsOpencode, peerSupportsKimi, peerSupportsZcode,
-                peerSupportsDsh, peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass, headless,
+                openClaim, open, sink, origin, pathScope,
+                peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass, headless,
                 announcedWorkdir, askOriginLabel, peerSupportsObservation,
             )
         } finally {
@@ -429,10 +425,6 @@ class SessionRegistry(
         sink: OutboundSink,
         origin: String?,
         pathScope: List<String>?,
-        peerSupportsOpencode: Boolean,
-        peerSupportsKimi: Boolean,
-        peerSupportsZcode: Boolean,
-        peerSupportsDsh: Boolean,
         peerSupportsAgy: Boolean,
         bridgeAllowedCommands: List<String>,
         bridgeContextPreamble: String?,
@@ -534,12 +526,7 @@ class SessionRegistry(
                 // that reports itself open while every push vanishes. Refuse with something readable
                 // instead — and refuse HERE, so any future path that hands such a client an opencode
                 // session id is covered too.
-                if ((attach.kind == AgentKind.OPENCODE && !peerSupportsOpencode) ||
-                    (attach.kind == AgentKind.KIMI && !peerSupportsKimi) ||
-                    (attach.kind == AgentKind.ZCODE && !peerSupportsZcode) ||
-                    (attach.kind == AgentKind.DSH && !peerSupportsDsh) ||
-                    (attach.kind == AgentKind.AGY && !peerSupportsAgy)
-                ) {
+                if (attach.kind == AgentKind.AGY && !peerSupportsAgy) {
                     log.info("open ${resume.take(8)}… → refused: ${attach.kind} session, peer never declared support")
                     sink.emit(PocketError("agent_unavailable", "update the app to open ${attach.kind} sessions"))
                     return ""
@@ -599,8 +586,8 @@ class SessionRegistry(
                 when (val step = liveOrClaim(resume)) {
                     // (holds no claim here: this branch only runs after a Live step)
                     is OpenStep.Live -> return openClaimed(
-                        openClaim, open, sink, origin, pathScope, peerSupportsOpencode, peerSupportsKimi, peerSupportsZcode,
-                        peerSupportsDsh, peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass,
+                        openClaim, open, sink, origin, pathScope,
+                        peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass,
                         headless, announcedWorkdir, askOriginLabel, peerSupportsObservation,
                     )
                     is OpenStep.Claimed -> openClaim.done = step.done

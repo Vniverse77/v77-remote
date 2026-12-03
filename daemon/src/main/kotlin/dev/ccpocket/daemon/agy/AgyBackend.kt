@@ -13,8 +13,8 @@ import dev.ccpocket.daemon.agent.AgentProcessMode
 import dev.ccpocket.daemon.agent.AgentPromptDelivery
 import dev.ccpocket.daemon.agent.AgentSpec
 import dev.ccpocket.daemon.disk.ReplaySlice
-import dev.ccpocket.daemon.kimi.toolCallContentText
-import dev.ccpocket.daemon.opencode.ToolNameMapper
+import dev.ccpocket.daemon.acp.toolCallContentText
+import dev.ccpocket.daemon.agent.ToolNameMapper
 import dev.ccpocket.daemon.util.logger
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.HistoryMessage

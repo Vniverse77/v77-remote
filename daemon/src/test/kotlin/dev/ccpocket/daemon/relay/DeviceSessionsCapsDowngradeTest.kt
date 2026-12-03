@@ -3,10 +3,7 @@ package dev.ccpocket.daemon.relay
 import dev.ccpocket.daemon.DaemonCore
 import dev.ccpocket.daemon.bridge.BridgeRegistry
 import dev.ccpocket.daemon.identity.Identity
-import dev.ccpocket.protocol.AGENT_WIRE_DSH
-import dev.ccpocket.protocol.AGENT_WIRE_KIMI
-import dev.ccpocket.protocol.AGENT_WIRE_OPENCODE
-import dev.ccpocket.protocol.AGENT_WIRE_ZCODE
+import dev.ccpocket.protocol.AGENT_WIRE_AGY
 import dev.ccpocket.protocol.ClientCaps
 import dev.ccpocket.protocol.DaemonInfo
 import dev.ccpocket.protocol.Envelope
@@ -97,7 +94,7 @@ class DeviceSessionsCapsDowngradeTest {
 
     /** What a current App declares on every connect (PocketRepository sends this FIRST in the volley). */
     private fun modernCaps() = ClientCaps(
-        supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE, AGENT_WIRE_DSH),
+        supportsAgents = listOf(AGENT_WIRE_AGY),
         supportsApprovalV2 = true,
     )
 
@@ -113,7 +110,7 @@ class DeviceSessionsCapsDowngradeTest {
         send(h, "devDowngrade", modern, modernCaps())
         roundTrip(h, "devDowngrade", modern, "ghost-1") // ordering barrier: ClientCaps has been routed
         caps(h, "devDowngrade").let {
-            assertTrue(it.supportsZcode && it.supportsKimi && it.supportsDsh && it.supportsOpencode, "modern build declared the full vocabulary")
+            assertTrue(it.supportsAgy, "modern build declared the full vocabulary")
             assertTrue(it.supportsApprovalV2)
         }
 
@@ -122,10 +119,7 @@ class DeviceSessionsCapsDowngradeTest {
         handshake(h, "devDowngrade", keys, null)
 
         caps(h, "devDowngrade").let {
-            assertFalse(it.supportsZcode, "a connection that declared nothing must not inherit ZCODE")
-            assertFalse(it.supportsKimi)
-            assertFalse(it.supportsDsh)
-            assertFalse(it.supportsOpencode)
+            assertFalse(it.supportsAgy, "a connection that declared nothing must not inherit AGY")
             assertFalse(it.supportsApprovalV2)
         }
     }
@@ -138,7 +132,7 @@ class DeviceSessionsCapsDowngradeTest {
         val live = handshake(h, "devOverlap", keys, "ticket-overlap")
         send(h, "devOverlap", live, modernCaps())
         roundTrip(h, "devOverlap", live, "ghost-1")
-        assertTrue(caps(h, "devOverlap").supportsZcode)
+        assertTrue(caps(h, "devOverlap").supportsAgy)
 
         // issue #146: the superseded socket's handshake lands LAST. It is not a new client — blanking the
         // caps and leaving them blank would hide every ZCODE/KIMI/DSH row from the socket that is actually
@@ -149,8 +143,7 @@ class DeviceSessionsCapsDowngradeTest {
         // the live socket keeps talking on its own session: the promote hands it back its own vocabulary
         roundTrip(h, "devOverlap", live, "ghost-2")
         caps(h, "devOverlap").let {
-            assertTrue(it.supportsZcode, "the promoted (surviving) connection keeps what IT declared")
-            assertTrue(it.supportsKimi && it.supportsDsh && it.supportsOpencode)
+            assertTrue(it.supportsAgy, "the promoted (surviving) connection keeps what IT declared")
             assertTrue(it.supportsApprovalV2)
         }
     }

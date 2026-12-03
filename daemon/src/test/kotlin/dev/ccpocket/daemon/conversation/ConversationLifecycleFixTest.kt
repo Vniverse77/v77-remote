@@ -61,39 +61,6 @@ class ConversationLifecycleFixTest {
         }
     }
 
-    /** D3' — the OpenCode startup watchdog kills a silent process; a /clear + next prompt that replaced it
-     *  while the kill was in progress must not have its handle nulled or its turn cleared. */
-    @Test
-    fun a_late_watchdog_leaves_the_replacement_process_alone() = runBlocking {
-        if (LifecycleHarness.isWindows()) return@runBlocking
-        System.setProperty(Conversation.OPENCODE_WATCHDOG_PROP, "300")
-        val backend = LifecycleBackend(
-            kind = AgentKind.OPENCODE,
-            processMode = AgentProcessMode.ONE_SHOT_TURN,
-            promptDelivery = AgentPromptDelivery.INITIAL_ARG_ONE_SHOT,
-        ) { index, _ -> if (index == 0) "exec sleep 30" else "printf 'init:s2\\nsay:working\\n'; $SILENT_TAIL" }
-        val h = LifecycleHarness(backend, "cS3aw")
-        val gate = ProbeGate(LifecyclePoint.WATCHDOG_AFTER_EXIT)
-        h.convo.lifecycleProbe = gate::onProbe
-        try {
-            h.convo.open(resumeId = null, model = null)
-            h.convo.sendPrompt("first", promptId = "first") // hangs with no stdout → the watchdog fires
-            withTimeoutOrNull(10_000) { gate.reached.await() } ?: error("watchdog never reached its kill")
-            h.convo.sendPrompt("/clear", promptId = "clear") // drops the handle (OpenCode defers its launch)
-            h.convo.sendPrompt("second", promptId = "second") // lazy start of the replacement
-            h.await(what = "replacement output") { chunk(h, "working") }
-            gate.release.complete(Unit)
-            delay(300)
-            assertTrue(h.convo.hasLiveProcess(), "the replacement must still be the conversation's process")
-            assertTrue(h.convo.isExecuting(), "the replacement's turn must still be running")
-            assertTrue(h.framesOf<PocketError>().none { it.code == "opencode_startup_timeout" }, h.frames.toString())
-        } finally {
-            gate.release.complete(Unit)
-            h.close()
-            System.clearProperty(Conversation.OPENCODE_WATCHDOG_PROP)
-        }
-    }
-
     /** D3'' — pumpCrashed drops the handle, then suspends in the shutdown. A prompt in that window lazily
      *  starts a new process; the crash handler resuming afterwards must not clear that process's running
      *  turn, drop its permission bridge (its pending ask) or tell the user the session stopped. */

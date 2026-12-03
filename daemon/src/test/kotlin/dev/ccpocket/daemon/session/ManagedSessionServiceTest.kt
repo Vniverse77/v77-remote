@@ -211,7 +211,7 @@ class ManagedSessionServiceTest {
         assertEquals(ManagedSessionErrors.INVALID_REQUEST, code(ListManagedSessions("r", workdir)))
         assertEquals(ManagedSessionErrors.INVALID_REQUEST, code(ListManagedSessions("r", workdir, AgentKind.CLAUDE, allAgents = true)))
         assertEquals(ManagedSessionErrors.INVALID_REQUEST, svc.discover(DiscoverSessions("r", workdir, null)).error)
-        assertEquals(ManagedSessionErrors.UNSUPPORTED, code(EnableManagedSessions("r", workdir, AgentKind.KIMI)))
+        assertEquals(ManagedSessionErrors.UNSUPPORTED, code(EnableManagedSessions("r", workdir, AgentKind.AGY)))
         assertEquals(ManagedSessionErrors.INVALID_WORKDIR, code(ListManagedSessions("r", tmp.resolve("nope").toString(), AgentKind.CLAUDE)))
         assertEquals(ManagedSessionErrors.INVALID_REQUEST, code(ImportSession("r", workdir, AgentKind.CLAUDE, "../x")))
         assertEquals(0, scanCalls, "no refusal scanned anything")
@@ -633,7 +633,7 @@ class ManagedSessionServiceTest {
     fun late_inits_unmanaged_agents_and_in_place_resumes_register_nothing() = runBlocking {
         val svc = service()
         svc.onNativeSession(report("stale", current = false))
-        svc.onNativeSession(report("kimi", agent = AgentKind.KIMI))
+        svc.onNativeSession(report("agy", agent = AgentKind.AGY))
         svc.onNativeSession(report("same", parent = "same"))
         svc.onNativeSession(NativeSessionReport("c", AgentKind.CLAUDE, tmp.resolve("nope").toString(), "s", null, { true }, true))
         assertEquals(emptyList(), members(svc))

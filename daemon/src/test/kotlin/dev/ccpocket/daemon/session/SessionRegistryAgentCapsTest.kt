@@ -37,8 +37,7 @@ import kotlin.test.assertTrue
  * Envelope, and every ingress swallows decode failures), leaving a session that reports itself open while
  * every push vanishes into nothing — the worst possible failure shape, because it looks like a hang.
  *
- * Four agent generations have relied on this gate and none of them was ever pinned. This covers all four,
- * so the next post-baseline agent inherits real coverage instead of a comment.
+ * This pins the gate for the one post-baseline agent that remains (AGY).
  */
 class SessionRegistryAgentCapsTest {
 
@@ -94,30 +93,27 @@ class SessionRegistryAgentCapsTest {
         return registry.open(
             OpenSession(workdir = dir.toString(), resumeId = convoId, agent = agent),
             sink,
-            peerSupportsOpencode = declare,
-            peerSupportsKimi = declare,
-            peerSupportsZcode = declare,
-            peerSupportsDsh = declare,
+            peerSupportsAgy = declare,
         )
     }
 
     private fun errorsIn(frames: MutableList<Frame>): List<PocketError> =
         synchronized(frames) { frames.filterIsInstance<PocketError>() }
 
-    /** ISSUE #255's gate. DSH is the newest post-baseline agent and the reason this file exists. */
+    /** AGY is the only post-baseline agent left. */
     @Test
-    fun a_dsh_reattach_is_refused_for_a_peer_that_never_declared_dsh() = withRegistry { registry, dir, frames ->
-        val result = reattachAs(registry, dir, frames, AgentKind.DSH, declare = false)
+    fun an_agy_reattach_is_refused_for_a_peer_that_never_declared_agy() = withRegistry { registry, dir, frames ->
+        val result = reattachAs(registry, dir, frames, AgentKind.AGY, declare = false)
 
         assertEquals("", result, "a refused reattach returns no convoId — the caller must not think it attached")
         val err = errorsIn(frames).single()
         assertEquals("agent_unavailable", err.code)
-        assertTrue("DSH" in err.message, "the message must name the backend so the user knows what to update: ${err.message}")
+        assertTrue("AGY" in err.message, "the message must name the backend so the user knows what to update: ${err.message}")
     }
 
     @Test
-    fun a_dsh_reattach_succeeds_once_the_peer_declares_dsh() = withRegistry { registry, dir, frames ->
-        val result = reattachAs(registry, dir, frames, AgentKind.DSH, declare = true)
+    fun an_agy_reattach_succeeds_once_the_peer_declares_agy() = withRegistry { registry, dir, frames ->
+        val result = reattachAs(registry, dir, frames, AgentKind.AGY, declare = true)
 
         assertNotEquals("", result, "a declared peer must reattach normally")
         assertTrue(errorsIn(frames).isEmpty(), "no error may be emitted to a peer that declared the backend")
@@ -130,7 +126,7 @@ class SessionRegistryAgentCapsTest {
      */
     @Test
     fun the_gate_covers_every_post_baseline_agent_and_spares_the_baseline() = withRegistry { registry, dir, frames ->
-        for (agent in listOf(AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH)) {
+        for (agent in listOf(AgentKind.AGY)) {
             val result = reattachAs(registry, dir, frames, agent, declare = false)
             assertEquals("", result, "$agent must be refused for an undeclared peer")
             assertEquals("agent_unavailable", errorsIn(frames).single().code, "$agent")
@@ -140,28 +136,5 @@ class SessionRegistryAgentCapsTest {
             assertNotEquals("", result, "$agent is baseline vocabulary and must reattach without any declaration")
             assertTrue(errorsIn(frames).isEmpty(), "$agent must not be gated")
         }
-    }
-
-    /**
-     * The bits are INDEPENDENT. Declaring zcode must not smuggle a dsh session through — that would be
-     * exactly the "one capability implies the next" drift the per-agent bits exist to prevent.
-     */
-    @Test
-    fun declaring_one_post_baseline_agent_does_not_admit_another() = withRegistry { registry, dir, frames ->
-        val sink = OutboundSink { f -> synchronized(frames) { frames.add(f) } }
-        val convoId = registry.open(OpenSession(workdir = dir.toString(), agent = AgentKind.DSH), sink)
-        synchronized(frames) { frames.clear() }
-
-        val result = registry.open(
-            OpenSession(workdir = dir.toString(), resumeId = convoId, agent = AgentKind.DSH),
-            sink,
-            peerSupportsOpencode = true,
-            peerSupportsKimi = true,
-            peerSupportsZcode = true,
-            peerSupportsDsh = false, // the ONLY bit withheld
-        )
-
-        assertEquals("", result)
-        assertEquals("agent_unavailable", errorsIn(frames).single().code)
     }
 }

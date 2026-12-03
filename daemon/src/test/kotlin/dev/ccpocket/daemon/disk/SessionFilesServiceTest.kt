@@ -501,7 +501,7 @@ class SessionFilesServiceTest {
         val id = "019a0000-" + UUID.randomUUID()
         codexRollout(tmp.resolve("codex-sessions"), id, proj.toString())
         fun read(workdir: String, path: String) =
-            SessionFilesService.readFileWithSources(AgentKind.CODEX, workdir, id, path, BackendSessionFiles(), rootsAt())
+            SessionFilesService.readFileWithSources(AgentKind.CODEX, workdir, id, path, rootsAt())
 
         val own = read(proj.toString(), "in.txt")
         assertTrue(own.ok, own.error)
@@ -524,7 +524,7 @@ class SessionFilesServiceTest {
         val dir = Files.createDirectories(projects.resolve(ProjectPaths.dirKey(dashed.toString())))
         Files.write(dir.resolve("sid.jsonl"), listOf("""{"type":"user","cwd":"$dashed","message":{"content":"hi"}}"""))
         fun read(workdir: Path, path: String) =
-            SessionFilesService.readFileWithSources(AgentKind.CLAUDE, workdir.toString(), "sid", path, BackendSessionFiles(), rootsAt(claude = projects))
+            SessionFilesService.readFileWithSources(AgentKind.CLAUDE, workdir.toString(), "sid", path, rootsAt(claude = projects))
 
         val own = read(dashed, "mine.txt")
         assertTrue(own.ok, own.error)
@@ -541,13 +541,12 @@ class SessionFilesServiceTest {
         val proj = Files.createDirectories(tmp.resolve("proj"))
         val nul = "a\u0000b"
         val roots = rootsAt()
-        val sources = BackendSessionFiles()
-        assertEquals(emptyList(), SessionFilesService.changedFilesWithSources(AgentKind.CLAUDE, proj.toString(), nul, sources, roots))
-        assertFalse(SessionFilesService.readFileWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", sources, roots).ok)
-        assertFalse(SessionFilesService.fileDiffWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", sources, roots).ok)
-        assertFalse(SessionFilesService.isChangedWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", sources, roots))
+        assertEquals(emptyList(), SessionFilesService.changedFilesWithSources(AgentKind.CLAUDE, proj.toString(), nul, roots))
+        assertFalse(SessionFilesService.readFileWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", roots).ok)
+        assertFalse(SessionFilesService.fileDiffWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", roots).ok)
+        assertFalse(SessionFilesService.isChangedWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", roots))
         val streamed = runBlocking {
-            buildList { SessionFilesService.streamFileWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", true, sources, { add(it) }, roots) }
+            buildList { SessionFilesService.streamFileWithSources(AgentKind.CLAUDE, proj.toString(), nul, "a.md", true, { add(it) }, roots) }
         }
         assertFalse((streamed.single() as FileContent).ok)
     }

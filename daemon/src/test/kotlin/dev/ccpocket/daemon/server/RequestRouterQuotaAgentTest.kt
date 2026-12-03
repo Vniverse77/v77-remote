@@ -129,7 +129,7 @@ class RequestRouterQuotaAgentTest {
 
     @Test
     fun a_backend_with_no_readable_allowance_answers_no_token_with_its_own_agent_echoed() {
-        for (agent in listOf(AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH)) {
+        for (agent in listOf(AgentKind.AGY)) {
             val r = reply(ClaudeQuotaGet(agent = agent))!!
             assertEquals(agent, r.agent, "$agent must be echoed, never rewritten to claude")
             assertEquals(CLAUDE_QUOTA_NO_TOKEN, r.status)
@@ -149,7 +149,6 @@ class RequestRouterQuotaAgentTest {
         assertEquals(AgentKind.CODEX, direct.agent)
         // …and the router does not merely pass that through: it stamps the frame's value over it
         assertEquals(AgentKind.CODEX, reply(ClaudeQuotaGet(agent = AgentKind.CODEX))!!.agent)
-        assertEquals(AgentKind.DSH, reply(ClaudeQuotaGet(agent = AgentKind.DSH))!!.agent)
     }
 
     // -- owner-only, unchanged ----------------------------------------------------------------------

@@ -167,10 +167,10 @@ class RequestRouterOpenSessionTest {
 
     @Test
     fun a_bridge_open_of_a_backend_without_an_enforceable_approval_channel_answers_share_forbidden() = runBlocking {
-        // the code a bridge (the Feishu engine included) has always received here — it carries the retired
+        // the code a bridge  has always received here — it carries the retired
         // folder-share name, but adapters key on it, so it stays exactly as it was
         val root = Files.createTempDirectory("ccp-open-bridge")
-        for (agent in listOf(AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH)) {
+        for (agent in listOf(AgentKind.AGY)) {
             val emitted = java.util.concurrent.CopyOnWriteArrayList<Frame>()
             router(CoroutineScope(Dispatchers.Default))
                 .handle(OpenSession(root.toString(), agent = agent), { emitted += it }, origin = "feishu:g")
