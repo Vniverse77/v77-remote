@@ -2967,6 +2967,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
     ImeFollower(listState, repo) { pinned }
     val focus = LocalFocusManager.current
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) focus.clearFocus() } // scrolling dismisses the keyboard
+    // agent terminal chat (V77 tmux): the pane's parsed state (busy / mode / model / effort / dialog) drives
+    // the header, composer and modal sheets; hoisted above the root Box so modal sheets overlay the full screen.
+    val tmuxSession = repo.tmuxBoundSession
+    val tmuxId = tmuxSession?.id
+    val tmuxPaneState = if (tmuxId != null) dev.ccpocket.app.ui.tmux.rememberTmuxPane(repo, tmuxId, tmuxSession.agent) else null
+    var tmuxSheet by remember(tmuxId) { mutableStateOf(dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // ── header (Mobile UI 2.0 · Core frame 02) ──────────────────────────────────────────────
@@ -2974,11 +2980,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             // collapsible context region. Only facts the daemon actually supplied appear — no branch (it is
             // per-session truth, not a project fact), no timestamp, no duration.
             val machineName = repo.paired.value?.displayName()
-            // agent terminal chat (V77 tmux): the pane's state (busy / mode / waiting dialog) drives the controls;
-            // its text is never shown
-            val tmuxId = repo.tmuxBoundId
-            val tmuxPane = if (tmuxId != null) dev.ccpocket.app.ui.tmux.rememberTmuxPane(repo, tmuxId) else null
-            var tmuxPanel by remember { mutableStateOf(false) }
+            val tmuxPane = tmuxPaneState?.value
             val modelLabel = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
             val switchLabel = stringResource(Res.string.switcher_open)
             val modeLabel = stringResource(
@@ -3017,11 +3019,19 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 // know an IM bot, not a person, is driving this conversation
                 repo.sessionOrigin.value?.let { add(ContextLine("via $it")) }
             }
-            val contextLines = if (tmuxId != null) {
-                listOf(ContextLine(stringResource(Res.string.tmux_remote_subtitle, machineName ?: "")))
+            val contextLines = if (tmuxSession != null) {
+                val tmuxModelLabel = dev.ccpocket.app.ui.tmux.formatTmuxModelName(
+                    tmuxSession.agent, repo.model.value, tmuxPane?.model, tmuxPane?.effort,
+                )
+                val parts = listOfNotNull(
+                    stringResource(Res.string.tmux_remote_label),
+                    machineName?.takeIf { it.isNotBlank() },
+                    tmuxModelLabel?.takeIf { it.isNotBlank() },
+                )
+                listOf(ContextLine(parts.joinToString(CONTEXT_SEP)))
             } else ordinaryContext
             ChatHeader(
-                title = repo.chatTitle.value ?: stringResource(Res.string.chat_title),
+                title = tmuxSession?.label ?: repo.chatTitle.value ?: stringResource(Res.string.chat_title),
                 summary = contextLines,
                 workdir = repo.workdir.value,
                 expanded = contextExpanded,
@@ -3173,7 +3183,23 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     // this is exactly one Original row per message, in order.
                     val shown = toolProcess.presentation
                     val seamRow = shown.seamRow(historySeamAt)
-                    itemsIndexed(shown.rows, key = { _, row -> row.key }) { ri, row ->
+                    itemsIndexed(
+                        shown.rows,
+                        key = { _, row -> row.key },
+                        contentType = { _, row ->
+                            when {
+                                row is ChatRow.ProcessGroup -> "group"
+                                else -> when (shown.items[(row as ChatRow.Original).sourceIndex]) {
+                                    is ChatItem.User -> "user"
+                                    is ChatItem.Assistant -> "assistant"
+                                    is ChatItem.Tool -> "tool"
+                                    is ChatItem.Thinking -> "thinking"
+                                    is ChatItem.Sys -> "sys"
+                                    else -> "other"
+                                }
+                            }
+                        },
+                    ) { ri, row ->
                         if (row is ChatRow.ProcessGroup) {
                             Column(Modifier.readableMeasure().padding(top = shown.rhythmExtraAbove(ri)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (ri == seamRow) EarlierMessagesSeam(repo.historyPrependGen.value)
@@ -3377,6 +3403,23 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         Button({ repo.takeOver() }) { Text(stringResource(Res.string.continue_here)) }
                     }
                 }
+            } else if (tmuxSession != null && tmuxPane != null) {
+                dev.ccpocket.app.ui.tmux.TmuxComposer(
+                    repo = repo,
+                    session = tmuxSession,
+                    pane = tmuxPane,
+                    composer = composer,
+                    focusRequester = composerFocus,
+                    draftKey = draftKey,
+                    onFocused = {
+                        pinned = true
+                        jumpScope.launch {
+                            if (repo.messages.isNotEmpty()) listState.scrollToEnd()
+                        }
+                    },
+                    onOpenSheet = { tmuxSheet = it },
+                    modifier = Modifier.readableMeasure(),
+                )
             } else {
                 val hasReady = repo.hasReadyImages()
                 val hasLanded = repo.hasLandedFiles()      // files already in the workspace inbox (issue #90)
@@ -3496,8 +3539,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     } else {
                         val failed = voiceState as? VoiceState.Failed
-                        tmuxPane?.dialog?.let { d -> if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxDialogCard(repo, tmuxId, d) }
-                        if (tmuxId != null && tmuxPanel) dev.ccpocket.app.ui.tmux.TmuxActionsPanel(repo, tmuxId, tmuxPane?.mode) { tmuxPanel = false }
                         // the computer is slow to answer: not a failure, but Mic offers the same retry
                         val stillWaiting = voiceState is VoiceState.StillWaiting
                         // Two-layer composer (issue #157 follow-up, design: mobile-composer.jsx): the field
@@ -3565,9 +3606,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     composer,
                                     // the placeholder names the REAL backend of this session — a Codex/OpenCode/Kimi
                                     // conversation invited you to "Message Claude…" for as long as it was hardcoded
-                                    placeholder = if (tmuxId != null) {
-                                        stringResource(Res.string.tmux_reply_hint)
-                                    } else if (repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty()) {
+                                    placeholder = if (repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty()) {
                                         stringResource(Res.string.add_message_hint)
                                     } else {
                                         stringResource(Res.string.message_agent_hint, agentName(repo.sessionAgent.value ?: AgentKind.CLAUDE))
@@ -3575,6 +3614,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     modifier = Modifier.fillMaxWidth(),
                                     focusRequester = composerFocus,
                                     framed = false,
+                                    onPasteImages = repo::attachImages,
                                     // #238: neither Send nor Stop may evict voice. Mic lives inside the
                                     // full-width field rather than competing for the accessory lane's width, so
                                     // the ordinary composer offers it in every state it is shown — idle, staged,
@@ -3598,16 +3638,10 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // status slot stands in Send's place instead of a Send that does nothing
                                 val sendWaits = uploadsBusy || (compressing && stagedContent)
                                 val showSend = stagedContent && !sendWaits
-                                val showStop = if (tmuxId != null) tmuxPane?.busy == true else repo.streaming.value
+                                val showStop = repo.streaming.value
                                 ComposerAccessoryLane(
                                     actionCount = (if (showStop) 1 else 0) + (if (sendWaits || showSend) 1 else 0),
                                     leading = {
-                                        if (tmuxId != null) {
-                                            // "+" opens the GUI actions (each is a tmux key or command in the background)
-                                            dev.ccpocket.app.ui.tmux.TmuxPlusButton(tmuxPanel) { tmuxPanel = !tmuxPanel }
-                                            dev.ccpocket.app.ui.tmux.TmuxModeChip(repo, tmuxId, tmuxPane?.mode)
-                                            return@ComposerAccessoryLane
-                                        }
                                         val attachInteraction = remember { MutableInteractionSource() }
                                         val attachPressed by attachInteraction.collectIsPressedAsState()
                                         // "+" now opens the attach sheet (Photo · File) and rotates into "×" while
@@ -3656,7 +3690,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                         // the ■ stays put while a turn runs; typed text adds Send NEXT TO it instead
                                         // of replacing it — mirrors Claude Code, where interrupt (Esc) and
                                         // queue-a-message (Enter) coexist
-                                        if (showStop) StopButton(actionModifier) { if (tmuxId != null) repo.sendTmux(tmuxId, key = "Escape") else repo.cancelTurn() }
+                                        if (showStop) StopButton(actionModifier) { repo.cancelTurn() }
                                         if (uploadsBusy) {
                                             UploadStatusSlot(
                                                 stringResource(
@@ -3717,6 +3751,17 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             MicPermissionSheet(
                 onOpenSettings = { openAppSettings(); repo.dismissMicSheet() },
                 onDismiss = repo::dismissMicSheet,
+            )
+        }
+        if (tmuxSession != null && tmuxPaneState != null && tmuxSheet != dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) {
+            dev.ccpocket.app.ui.tmux.TmuxSheetsHost(
+                sheet = tmuxSheet,
+                repo = repo,
+                session = tmuxSession,
+                pane = tmuxPaneState.value,
+                onSheetChange = { tmuxSheet = it },
+                onPickPhoto = { launchPicker() },
+                onPickFile = { launchFilePicker() },
             )
         }
         if (showModeSheet) {
@@ -4051,9 +4096,14 @@ private fun MessageItem(
                     if (body.isNotBlank()) {
                         // renderClip: this row is a single Text paragraph — an ~800 KB replayed prompt
                         // (skill injection) OOM'd iOS on open; render a prefix, copy keeps the whole thing
-                        val shown = renderClip(body)
+                        val shown = remember(body) { renderClip(body) }
                         SelectionContainer { // drag-select to copy (no native toolbar on iOS)
-                            Text(shown, color = Tok.tx, fontSize = 14.sp * LocalFontScale.current, lineHeight = CHAT_BODY_LINE * LocalFontScale.current)
+                            LinkifiedText(
+                                AnnotatedString(shown),
+                                color = Tok.tx,
+                                fontSize = 14.sp * LocalFontScale.current,
+                                lineHeight = CHAT_BODY_LINE * LocalFontScale.current,
+                            )
                         }
                         if (shown.length < body.length) TruncatedNote(body.length)
                     }
@@ -4133,10 +4183,14 @@ private fun MessageItem(
                 )
             }
         }
-        is ChatItem.Sys -> Text(
-            if (m.isError) stringResource(Res.string.error_prefix, m.text) else m.text,
-            color = if (m.isError) Tok.danger else Tok.tx2, fontSize = 12.sp,
-        )
+        is ChatItem.Sys -> {
+            val sysText = if (m.isError) stringResource(Res.string.error_prefix, m.text) else m.text
+            LinkifiedText(
+                AnnotatedString(sysText),
+                color = if (m.isError) Tok.danger else Tok.tx2,
+                fontSize = 12.sp,
+            )
+        }
         is ChatItem.RuleChip -> AllowChip(m.rule)
         // approval design M2 §9.6: grant-covered auto-run — light audit chip with the 收紧 affordance
         is ChatItem.AutoRun -> AutoRunChip(m) { onTightenAutoRun(m) }

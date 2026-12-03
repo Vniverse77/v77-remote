@@ -281,6 +281,7 @@ import dev.ccpocket.app.resources.status_feature_retired
 import dev.ccpocket.app.resources.status_pair_failed
 import dev.ccpocket.app.resources.status_pairing
 import dev.ccpocket.app.resources.status_reconnecting
+import dev.ccpocket.app.resources.mic_permission_denied_snackbar
 import dev.ccpocket.app.resources.voice_audio_engine
 import dev.ccpocket.app.resources.voice_daemon_unreachable
 import dev.ccpocket.app.resources.voice_dictation_failed
@@ -528,8 +529,15 @@ data class StatusMsg(val res: StringResource, val arg: String? = null)
  */
 enum class ConnPhase { Connecting, Reconnecting, RelayUnreachable, ComputerOffline, PairingInvalid, Ready }
 
-/** A photo staged in the composer: [bytes] are the current JPEG for the thumbnail; [state] drives the tray UI. */
-class PendingImage(val id: Long, val bytes: ByteArray, val state: ImgState)
+/** A photo staged in the composer: [bytes] are the current JPEG for the thumbnail; [state] drives the tray UI.
+ *  In tmux-bound chats, compressed photos upload via FileChunk and carry their [uploadCaptureId] / [uploadedPath]. */
+class PendingImage(
+    val id: Long,
+    val bytes: ByteArray,
+    val state: ImgState,
+    val uploadCaptureId: String? = null,
+    val uploadedPath: String? = null,
+)
 
 /** Upload lifecycle of a staged file (issue #90). Files upload BEFORE send — the bytes land in the
  *  session's workspace inbox and the send merely references the landed path — unlike photos, which
@@ -1241,16 +1249,68 @@ class PocketRepository(
      * can never leave this pointing at a stale pane. While non-null the chat is an observe view whose
      * composer types into that pane; this app is never a second writer of the transcript.
      */
-    val tmuxBoundId: String?
+    val tmuxBoundSession: dev.ccpocket.protocol.TmuxSession?
         get() {
             val sid = sessionKey.value ?: return null
             if (!observing.value) return null
-            return tmuxSessions.firstOrNull { it.sessionId == sid }?.id
+            return tmuxSessions.firstOrNull { it.sessionId == sid }
         }
+    val tmuxBoundId: String? get() = tmuxBoundSession?.id
     fun refreshTmux() = scope.launch { runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) } }
     fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
         scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(id, text, key, enter)) } }
+    /** Switch model in a tmux-hosted CLI by typing `/model <arg>` + Enter, then re-reading the pane footer. */
+    fun switchTmuxModel(id: String, commandArg: String) {
+        val arg = commandArg.trim()
+        if (arg.isEmpty()) return
+        scope.launch {
+            runCatching { send(dev.ccpocket.protocol.SendTmux(id, text = "/model $arg", enter = true)) }
+            delay(650)
+            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+        }
+    }
+    /** Switch reasoning effort in Claude Code TUI by typing `/effort <level>` + Enter, then re-reading the pane. */
+    fun switchTmuxEffort(id: String, level: String) {
+        val lvl = level.trim().lowercase()
+        if (lvl.isEmpty()) return
+        scope.launch {
+            runCatching { send(dev.ccpocket.protocol.SendTmux(id, text = "/effort $lvl", enter = true)) }
+            delay(650)
+            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+        }
+    }
+    /** Switch mode in a tmux-hosted CLI by sending the calculated Shift+Tab (`BTab`) presses, re-reading the pane
+     *  footer to verify, and stepping/retrying if the cycle count differs or a key was missed. */
+    fun switchTmuxMode(id: String, agent: String?, target: dev.ccpocket.app.ui.tmux.TmuxMode) {
+        scope.launch {
+            val before = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
+            if (before == target) return@launch
+            val steps = dev.ccpocket.app.ui.tmux.btabSteps(agent, before, target)
+            if (steps <= 0) return@launch
+            repeat(steps) { i ->
+                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "BTab")) }
+                if (i + 1 < steps) delay(160)
+            }
+            delay(500)
+            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+            delay(450)
+            val after = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
+            if (after == target) return@launch
+            // Retry: step once per check so 3-mode vs 4-mode cycles (e.g. auto unavailable) still land accurately.
+            val seen = mutableSetOf<dev.ccpocket.app.ui.tmux.TmuxMode?>(after)
+            val maxSteps = dev.ccpocket.app.ui.tmux.modesForAgent(agent).size
+            repeat(maxSteps) {
+                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "BTab")) }
+                delay(500)
+                runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+                delay(400)
+                val now = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
+                if (now == target) return@launch
+                if (now != null && !seen.add(now)) return@launch
+            }
+        }
+    }
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
         val sid = s.sessionId
@@ -4113,7 +4173,7 @@ class PocketRepository(
             is ManagedSessionsState -> onManagedState(f) // #360 stage 2
             is DiscoveredSessions -> onManagedDiscovered(f)
             is dev.ccpocket.protocol.TmuxSessions -> replace(tmuxSessions, f.items)
-            is dev.ccpocket.protocol.TmuxScreen -> tmuxScreens[f.id] = f
+            is dev.ccpocket.protocol.TmuxScreen -> if (tmuxScreens[f.id] != f) tmuxScreens[f.id] = f
             is ArchivedSessions -> { // #202: the cross-project archive view's rows
                 replace(archivedSessions, f.items)
                 archivedRefreshing.value = false
@@ -4420,7 +4480,11 @@ class PocketRepository(
                 // The opener's title is only an optimistic seed: push/deep-link routes know no title at
                 // all, and a project row can be stale while Codex renames its thread. A new daemon sends
                 // transcript/index truth here; null from an older daemon deliberately keeps the seed.
-                f.title?.takeIf { it.isNotBlank() }?.let { chatTitle.value = it }
+                // For tmux-bound RC chats, keep the agent terminal label ("Claude RC" / "Antigravity RC") instead
+                // of overwriting it with the transcript's first prompt.
+                val tmuxLabel = tmuxBoundSession?.label
+                if (tmuxLabel != null) chatTitle.value = tmuxLabel
+                else f.title?.takeIf { it.isNotBlank() }?.let { chatTitle.value = it }
                 f.mode?.let { mode.value = it } // daemon is the source of truth — corrects the optimistic badge
                 permissionMode.value = f.permissionMode // unconditional: a normal mode clears a prior `auto`
                 effort.value = f.effort // unconditional: `/effort default` must clear an optimistic explicit level
@@ -7017,26 +7081,62 @@ class PocketRepository(
 
     fun hasReadyImages() = pendingImages.any { it.state == ImgState.Ready }
 
-    /** Stage picked photos: show each as Compressing, downscale/compress off-thread, then budget them. */
+    /** Stage picked/pasted photos: show each as Compressing, downscale/compress off-thread, then budget them.
+     *  In tmux-bound chats, compressed photos are also uploaded via FileChunk so their host path can be typed into the pane. */
+    @OptIn(ExperimentalEncodingApi::class)
     fun attachImages(raw: List<ByteArray>) {
         val room = MAX_IMAGES - pendingImages.size
         if (room <= 0) return
         if (raw.isNotEmpty()) voiceDowngrade(VoiceDowngrade.ComposerChanged) // voice input v2: never sent alongside a dictation
+        val forTmux = tmuxBoundId != null
         raw.take(room).forEach { original ->
             val id = pendingIdSeq++
             pendingImages.add(PendingImage(id, original, ImgState.Compressing))
             scope.launch {
                 val compressed = withContext(Dispatchers.Default) { compressImage(original, IMG_MAX_DIM, IMG_MAX_BYTES) }
                 val i = pendingImages.indexOfFirst { it.id == id }
-                if (i >= 0) {
+                if (i < 0) return@launch
+                if (!forTmux) {
                     pendingImages[i] = PendingImage(id, compressed, ImgState.Ready)
                     revalidatePending()
+                    return@launch
+                }
+                val c = convoId.value
+                if (c == null) {
+                    pendingImages[i] = PendingImage(id, compressed, ImgState.Rejected)
+                    return@launch
+                }
+                val capId = randomCaptureId()
+                pendingImages[i] = PendingImage(id, compressed, ImgState.Compressing, uploadCaptureId = capId)
+                val parts = fileChunkParts(compressed.size)
+                val fileName = "image-$id.jpg"
+                try {
+                    for (idx in 0 until parts) {
+                        val from = idx * FILE_CHUNK_RAW
+                        val to = minOf(from + FILE_CHUNK_RAW, compressed.size)
+                        val b64 = if (to > from) Base64.Default.encode(compressed.copyOfRange(from, to)) else ""
+                        send(
+                            FileChunk(
+                                c, capId, idx, last = idx == parts - 1,
+                                name = fileName, mediaType = "image/jpeg", base64 = b64,
+                                totalBytes = if (idx == 0) compressed.size.toLong() else 0L,
+                            ),
+                        )
+                    }
+                } catch (_: Throwable) {
+                    val j = pendingImages.indexOfFirst { it.id == id }
+                    if (j >= 0) pendingImages[j] = PendingImage(id, compressed, ImgState.Rejected)
                 }
             }
         }
     }
 
     fun removePendingImage(id: Long) {
+        val removed = pendingImages.firstOrNull { it.id == id }
+        val c = convoId.value
+        if (removed?.uploadCaptureId != null && removed.state == ImgState.Compressing && c != null) {
+            scope.launch { runCatching { send(FileUploadCancel(c, removed.uploadCaptureId)) } }
+        }
         pendingImages.removeAll { it.id == id }
         revalidatePending() // freeing budget may let a previously-rejected photo back in
     }
@@ -7200,6 +7300,16 @@ class PocketRepository(
     }
 
     private fun onFileUploaded(f: FileUploaded) {
+        val imgIdx = pendingImages.indexOfFirst { it.uploadCaptureId == f.captureId }
+        if (imgIdx >= 0) {
+            val img = pendingImages[imgIdx]
+            pendingImages[imgIdx] = if (f.ok && f.path != null) {
+                PendingImage(img.id, img.bytes, ImgState.Ready, uploadCaptureId = img.uploadCaptureId, uploadedPath = f.path)
+            } else {
+                PendingImage(img.id, img.bytes, ImgState.Rejected, uploadCaptureId = img.uploadCaptureId)
+            }
+            return
+        }
         val i = pendingFiles.indexOfFirst { it.captureId == f.captureId }
         if (i < 0) return // superseded / cancelled / already consumed by a send
         fileAckDeadline?.cancel()
@@ -7231,7 +7341,7 @@ class PocketRepository(
             val ok = used + cost <= IMAGE_BUDGET_B64
             if (ok) used += cost
             val next = if (ok) ImgState.Ready else ImgState.Rejected
-            if (img.state != next) pendingImages[i] = PendingImage(img.id, img.bytes, next)
+            if (img.state != next) pendingImages[i] = PendingImage(img.id, img.bytes, next, img.uploadCaptureId, img.uploadedPath)
         }
     }
 
@@ -7274,11 +7384,33 @@ class PocketRepository(
         // an evaluation, and an unregistered link never delays the prompt itself.
         registrar.trigger(TriggerReason.PROMPT_SENT)
         val c = convoId.value ?: return false
-        // an agent terminal's chat (V77 tmux): the text is typed into the pane, once per tap. No queue, no retry,
-        // no optimistic bubble — the transcript tail shows the message within ~1.5 s when the agent records it.
-        tmuxBoundId?.let { tid ->
-            if (text.isBlank()) return false
-            scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tid, text, null, true)) } }
+        // an agent terminal's chat (V77 tmux): the text (plus any uploaded image/file absolute paths) is typed
+        // into the pane, once per tap. No queue, no retry, no optimistic bubble — the transcript tail shows it.
+        tmuxBoundSession?.let { tmuxSess ->
+            if (includeAttachments && (uploadsBusy() || imagesCompressing())) return false
+            val uploadedPaths = if (includeAttachments) {
+                val imgPaths = pendingImages.mapNotNull { it.takeIf { p -> p.state == ImgState.Ready }?.uploadedPath }
+                val filePaths = pendingFiles.mapNotNull { it.takeIf { p -> p.state == FileUpState.Landed }?.path }
+                (imgPaths + filePaths).map { rel -> resolveHostAbsPath(workdir.value, rel) }
+            } else emptyList()
+            val trimmed = text.trim()
+            if (trimmed.isBlank() && uploadedPaths.isEmpty()) return false
+            val prefix = if (tmuxSess.agent == "agy") "@" else ""
+            val pathTokens = uploadedPaths.joinToString(" ") { p ->
+                val clean = if (p.any { it.isWhitespace() }) "\"$p\"" else p
+                "$prefix$clean"
+            }
+            val outText = when {
+                pathTokens.isEmpty() -> trimmed
+                trimmed.isEmpty() -> pathTokens
+                else -> "$pathTokens $trimmed"
+            }
+            if (voice.value is VoiceState.Failed || voice.value is VoiceState.StillWaiting) { dropVoiceCapture(); clearVoice() }
+            if (includeAttachments) {
+                pendingImages.clear()
+                pendingFiles.clear()
+            }
+            scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tmuxSess.id, outText, null, true)) } }
             return true
         }
         openSessionId()?.let(PushDismissal::dismiss) // issue #389: typing here = looking here; clear its tray alerts
@@ -8126,6 +8258,21 @@ class PocketRepository(
 
     fun dismissMicSheet() { micPermissionSheet.value = false }
 
+    /** Dismiss a transient voice failure without starting a new capture. */
+    fun dismissVoiceError() {
+        if (voice.value is VoiceState.Failed) {
+            dropVoiceCapture()
+            clearVoice()
+        }
+    }
+
+    private fun resolveHostAbsPath(baseWorkdir: String?, relPath: String): String {
+        if (relPath.startsWith("/") || relPath.startsWith("~") || (relPath.length >= 2 && relPath[1] == ':')) return relPath
+        val base = baseWorkdir?.takeIf { it.isNotBlank() } ?: return relPath
+        val sep = if (base.contains('\\')) "\\" else "/"
+        return base.trimEnd('/', '\\') + sep + relPath
+    }
+
     /** ✓ = capture confirmed: the transcript LANDS IN THE COMPOSER for the user to review/edit before
      *  sending (issue #221). Recognition results can be wrong, and auto-sending them wasted a model turn
      *  and could fire a bad instruction at the agent — so the result no longer sends itself; the user
@@ -8162,7 +8309,8 @@ class PocketRepository(
                 voiceTicker?.cancel()
                 dropVoiceCapture()
                 clearVoice()
-                micPermissionSheet.value = true
+                if (tmuxBoundId != null) showNotice(Res.string.mic_permission_denied_snackbar, holdMs = 3500)
+                else micPermissionSheet.value = true
             } catch (_: CancellationException) {
                 // cancelVoice() already cleaned up
             } catch (t: Throwable) {
@@ -8188,7 +8336,8 @@ class PocketRepository(
             } catch (_: VoicePermissionDenied) {
                 dropVoiceCapture()
                 voice.value = VoiceState.Idle
-                micPermissionSheet.value = true
+                if (tmuxBoundId != null) showNotice(Res.string.mic_permission_denied_snackbar, holdMs = 3500)
+                else micPermissionSheet.value = true
                 return@launch
             } catch (t: Throwable) {
                 voiceFailed(VoiceState.Failed(Res.string.voice_record_failed))
