@@ -1381,8 +1381,11 @@
 
     <!-- ── 配对电脑（验证码优先；这里永远不会请求摄像头） ──── -->
     <string name="pair_title">配对电脑</string>
-    <string name="pair_sub">输入电脑上显示的那个 6 位验证码。</string>
+    <string name="pair_sub">输入电脑的 Tailscale 地址和电脑上显示的 6 位验证码。</string>
     <string name="pair_add_title">添加电脑</string>
+    <string name="pair_host_label">电脑（Tailscale 地址）</string>
+    <string name="pair_host_hint">100.x.y.z 或 name.ts.net</string>
+    <string name="pair_host_invalid">这不是 Tailscale 地址。请填写 pair 命令打印的 100.x.y.z 地址或 *.ts.net 名称。</string>
     <string name="pair_code_label">配对码</string>
     <string name="pair_cta">配对电脑</string>
     <string name="pair_helper_incomplete">点一下输入框，填入电脑上显示的验证码。</string>

@@ -1385,8 +1385,11 @@
 
     <!-- ── pair a computer (code-first; the camera is never requested here) ──── -->
     <string name="pair_title">Pair a computer</string>
-    <string name="pair_sub">Enter the six-digit code shown on your computer.</string>
+    <string name="pair_sub">Enter your computer's Tailscale address and the six-digit code it shows.</string>
     <string name="pair_add_title">Add a computer</string>
+    <string name="pair_host_label">Computer (Tailscale address)</string>
+    <string name="pair_host_hint">100.x.y.z or name.ts.net</string>
+    <string name="pair_host_invalid">Not a Tailscale address. Use the 100.x.y.z address or *.ts.net name that the pair command prints.</string>
     <string name="pair_code_label">Pairing code</string>
     <string name="pair_cta">Pair computer</string>
     <string name="pair_helper_incomplete">Tap the field to enter the code the computer is showing.</string>

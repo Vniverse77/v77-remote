@@ -211,6 +211,25 @@ object Pairing {
         pinned.firstOrNull { it.role == BindingRole.OWNER } ?: pinned.firstOrNull() ?: all.lastOrNull()
     }
 
+    /**
+     * Tailscale addresses offered in the code form, as (address, label): every bound computer first, then the
+     * last address typed by hand. The address is the broker authority with the default port dropped.
+     */
+    fun knownPairHosts(): List<Pair<String, String>> {
+        val bound = loadAll().mapNotNull { d ->
+            val auth = d.relay.substringAfter("://", "").substringBefore('/').substringBefore('?')
+            if (auth.isEmpty()) null else auth.removeSuffix(":$DEFAULT_BROKER_PORT") to d.displayName()
+        }
+        val last = SecureStore.getString(K_LAST_HOST)?.let { it to it }
+        return (bound + listOfNotNull(last)).distinctBy { it.first }
+    }
+
+    /** The address to prefill: the last one used for a code pairing, else the first bound computer. */
+    fun lastPairHost(): String? = SecureStore.getString(K_LAST_HOST) ?: knownPairHosts().firstOrNull()?.first
+
+    fun rememberPairHost(host: String) = SecureStore.putString(K_LAST_HOST, host)
+
+    private const val K_LAST_HOST = "pair_last_host" // Tailscale address last used for a typed code
     private const val K_PRIV = "device_priv"
     private const val K_PUB = "device_pub"
     private const val K_PAIRED = "paired_daemon"       // legacy single record (migrated into K_PAIRED_LIST, then removed)

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,6 +103,10 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
     // The six digits and the paste disclosure are hoisted ABOVE the scan route on purpose: walking into the
     // scanner and back must not silently erase what was already typed (acceptance path 02).
     var code by remember { mutableStateOf("") }
+    // The computer's Tailscale address travels with the six digits: there is no hosted service to look the
+    // code up, so the phone has to know which broker to ask. Prefilled from the last pairing or a bound computer.
+    var host by remember { mutableStateOf(dev.ccpocket.app.pairing.Pairing.lastPairHost() ?: "") }
+    val knownHosts = remember { dev.ccpocket.app.pairing.Pairing.knownPairHosts() }
     var scanning by remember { mutableStateOf(false) }
     var showPaste by remember { mutableStateOf(false) }
     // Declared ABOVE the scan branch so it survives the detour into the scanner: a PARSE recorded BY that
@@ -131,7 +137,12 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
     var link by remember { mutableStateOf("") }
     val verifying = repo.pairVerifying.value
     val failure = repo.pairFailure.value?.takeIf { repo.pairFailureSeq.value > enteredAtSeq }
-    val complete = code.length == 6
+    val hostOk = dev.ccpocket.protocol.net.TailnetHostValidator.check(host.trim()).allowed
+    val complete = code.length == 6 && hostOk
+    val pairNow = {
+        dev.ccpocket.app.pairing.Pairing.rememberPairHost(host.trim())
+        repo.pairWithCode("${host.trim()} $code")
+    }
     // "Add a computer" entered from an existing binding — let the user back out to the device picker.
     val adding = repo.addingDevice.value
     if (adding) dev.ccpocket.app.SystemBackHandler(enabled = true) { repo.cancelAddDevice() }
@@ -163,20 +174,27 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
         Spacer(Modifier.height(Metric.gapS))
         EntryTitle(stringResource(Res.string.pair_title), stringResource(Res.string.pair_sub))
 
-        // ── the hierarchy: six digits, then the one canonical action ──
-        EntryLabel(stringResource(Res.string.pair_code_label), Modifier.padding(top = 26.dp, bottom = Metric.gap))
+        // ── the hierarchy: the computer's address, six digits, then the one canonical action ──
+        EntryLabel(stringResource(Res.string.pair_host_label), Modifier.padding(top = 26.dp, bottom = Metric.gap))
+        HostInput(host, knownHosts, valid = hostOk, locked = verifying) { v ->
+            // the pair command prints "100.x.y.z 123456" on one line: pasting that whole line fills both fields
+            val parts = v.trim().split(Regex("\\s+"))
+            val digits = parts.drop(1).firstOrNull { it.length == 6 && it.all(Char::isDigit) }
+            if (digits != null) { host = parts[0]; code = digits } else host = v.filterNot(Char::isWhitespace)
+        }
+        EntryLabel(stringResource(Res.string.pair_code_label), Modifier.padding(top = Metric.gapL, bottom = Metric.gap))
         CodeInput(code, locked = verifying) { v -> code = v }
         EntryPrimaryButton(
             stringResource(Res.string.pair_cta),
             Modifier.padding(top = Metric.gapL),
             enabled = complete && !verifying,
-        ) { repo.pairWithCode(code) }
+        ) { pairNow() }
 
         // ── the status region: ONE outcome at a time, and every failure is actionable ──
         PairStatusRegion(
             repo, verifying = verifying, failure = failure, complete = complete,
             onTryAgain = { code = ""; repo.clearPairFailure() },
-            onRetry = { repo.clearPairFailure(); if (complete) repo.pairWithCode(code) },
+            onRetry = { repo.clearPairFailure(); if (complete) pairNow() },
             onScan = { scanning = true },
             onPasteLink = { repo.clearPairFailure(); showPaste = true },
         )
@@ -346,6 +364,55 @@ private fun Viewfinder(onScanned: (String) -> Unit, onFailure: (String) -> Unit)
  * Deliberately does NOT auto-submit on the sixth digit: `Pair computer` is the canonical action, and a field
  * that fires by itself leaves the primary button reading as decoration (and re-fires on every correction).
  */
+/**
+ * The computer's Tailscale address (`100.x.y.z`, `name.tailnet.ts.net`, optional `:port`). Bound computers
+ * sit under it as one-tap choices, so a second pairing only needs the six digits. Anything outside the
+ * tailnet is flagged here, before a request is ever made.
+ */
+@Composable
+private fun HostInput(
+    host: String,
+    known: List<Pair<String, String>>,
+    valid: Boolean,
+    locked: Boolean,
+    onHost: (String) -> Unit,
+) {
+    OutlinedTextField(
+        host, onHost,
+        placeholder = { Text(stringResource(Res.string.pair_host_hint), fontFamily = FontFamily.Monospace) },
+        singleLine = true,
+        enabled = !locked,
+        isError = host.isNotEmpty() && !valid,
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 16.sp, color = Tok.tx),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (host.isNotEmpty() && !valid) Text(
+        stringResource(Res.string.pair_host_invalid), color = Tok.danger, style = TypeRole.preview,
+        modifier = Modifier.padding(top = Metric.gapXs),
+    )
+    if (known.isNotEmpty()) Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Metric.gapS),
+        horizontalArrangement = Arrangement.spacedBy(Metric.gapS),
+    ) {
+        known.forEach { (addr, name) ->
+            val selected = addr == host
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (selected) Tok.accent.copy(alpha = 0.16f) else Tok.surface)
+                    .border(if (selected) 1.5.dp else Metric.hairline, if (selected) Tok.accent else Tok.hair, RoundedCornerShape(50))
+                    .clickable(enabled = !locked) { onHost(addr) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    if (name == addr) addr else "$name · $addr",
+                    color = if (selected) Tok.accent else Tok.tx2, style = TypeRole.captionMono,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CodeInput(code: String, locked: Boolean = false, onCode: (String) -> Unit) {
     val label = stringResource(Res.string.pair_code_label)
