@@ -85,16 +85,25 @@ class TmuxService(
     /** Types [req] into the pane. Returns an error message, or null on success. */
     suspend fun send(req: SendTmux): String? = withContext(Dispatchers.IO) {
         val target = resolve(req.id) ?: return@withContext "tmux session not found"
+        // Exit tmux copy-mode if a desktop viewer left the pane scrolled back, otherwise send-keys is swallowed.
+        if (run(listOf(tmux, "-S", target.first, "display-message", "-p", "-t", target.second, "#{pane_in_mode}"))?.trim() == "1") {
+            run(listOf(tmux, "-S", target.first, "copy-mode", "-q", "-t", target.second))
+        }
         val base = listOf(tmux, "-S", target.first, "send-keys", "-t", target.second)
         req.key?.let { key ->
             if (key !in TMUX_KEYS) return@withContext "key not allowed: $key"
             run(base + key) ?: return@withContext "send-keys failed"
         }
+        val hasText = !req.text.isNullOrEmpty()
         req.text?.takeIf { it.isNotEmpty() }?.let { text ->
             if (text.length > MAX_TEXT) return@withContext "text too long"
             run(base + listOf("-l", "--", text)) ?: return@withContext "send-keys failed"
         }
-        if (req.enter) run(base + "Enter") ?: return@withContext "send-keys failed"
+        if (req.enter) {
+            // Brief settle after literal text so TUI input/autocomplete never treats text+Enter as a paste burst.
+            if (hasText) Thread.sleep(60)
+            run(base + "Enter") ?: return@withContext "send-keys failed"
+        }
         null
     }
 

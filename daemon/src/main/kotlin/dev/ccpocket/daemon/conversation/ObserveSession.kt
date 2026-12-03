@@ -40,7 +40,7 @@ import kotlin.io.path.getLastModifiedTime
  */
 class ObserveSession(
     val convoId: String,
-    private val workdir: String,
+    val workdir: String,
     val sessionId: String, // exposed: the registry reaps a client's stale observer of the same session (issue #107)
     private val file: Path,
     private val sink: OutboundSink,
@@ -260,7 +260,7 @@ class ObserveSession(
         companion object {
             fun forAgent(agent: AgentKind): Reader = when (agent) {
                 AgentKind.CODEX -> CodexReader()
-                AgentKind.CLAUDE -> ClaudeReader
+                AgentKind.CLAUDE -> ClaudeReader()
                 AgentKind.AGY -> AgyReader()
                 else -> InertReader // no per-session file → never admitted to observe (SessionRegistry)
             }
@@ -284,31 +284,52 @@ class ObserveSession(
         override fun turns(file: Path): TurnEvidence? = tail.turns
     }
 
-    private object ClaudeReader : Reader {
-        override fun slice(file: Path, sinceSeq: Long?) = TranscriptReplay.slice(file, sinceSeq = sinceSeq)
+    /** Incremental Claude tail: seeks by byte offset on every poll and caches model, usage, and title from the
+     *  same pass — never re-reading a 100 MB transcript per poll tick. */
+    private class ClaudeReader : Reader {
+        private val tail = TranscriptReplay.Tail(initialMaxMessages = 80)
+        override val retryRead: Boolean get() = tail.retryRead
+        override fun slice(file: Path, sinceSeq: Long?) = tail.slice(file, sinceSeq)
         override fun page(file: Path, beforeSeq: Long, limit: Int) = TranscriptReplay.page(file, beforeSeq, limit)
         override fun state(file: Path) = ObservedState(
-            model = runCatching { TranscriptScanner.lastModel(file) }.getOrNull(),
-            contextUsed = runCatching { TranscriptScanner.lastContextTokens(file) }.getOrNull(),
+            model = tail.model,
+            contextUsed = tail.contextUsed,
             contextWindow = null, // derived from the model by the caller
         )
-        override fun title(file: Path, workdir: String, sessionId: String): String? =
-            runCatching { TranscriptScanner.summarize(file)?.title }.getOrNull()
+        override fun title(file: Path, workdir: String, sessionId: String): String? = tail.title
     }
 
-    /** Antigravity's SQLite conversation. A tool row changes status AFTER it was first seen, so a changed db is
-     *  answered with the full tail window (never a delta); an unchanged one with an empty delta (nothing to send). */
+    /** Antigravity's SQLite conversation: initial load of ~80 rows, then incremental `idx > lastMaxIdx` delta
+     *  polls whenever no previously-emitted running tool changed status. Only a tool settling triggers a window refresh. */
     private class AgyReader : Reader {
         private var last: dev.ccpocket.daemon.agy.AgyTranscript.Fingerprint? = null
+        private var lastMaxIdx: Long = -1L
+        private val unsettled = LinkedHashMap<Long, Long>()
         override val retryRead: Boolean get() = true // the live db changes through its WAL, not the main file's mtime
         override fun slice(file: Path, sinceSeq: Long?): dev.ccpocket.daemon.disk.ReplaySlice {
             val fp = dev.ccpocket.daemon.agy.AgyTranscript.fingerprint(file)
             if (fp != null && fp == last) {
-                return dev.ccpocket.daemon.disk.ReplaySlice(emptyList(), lastSeq = sinceSeq, delta = true)
+                return dev.ccpocket.daemon.disk.ReplaySlice(emptyList(), lastSeq = sinceSeq ?: lastMaxIdx.takeIf { it >= 0L }, delta = true)
             }
-            val s = dev.ccpocket.daemon.agy.AgyTranscript.read(file)
-            if (s.quality != "unavailable") last = fp
-            return s
+            if (fp != null && sinceSeq != null && lastMaxIdx >= 0L && fp.maxIdx >= lastMaxIdx &&
+                !dev.ccpocket.daemon.agy.AgyTranscript.unsettledChanged(file, unsettled)
+            ) {
+                val inc = dev.ccpocket.daemon.agy.AgyTranscript.readAfter(file, lastMaxIdx, maxRows = 80)
+                if (inc != null) {
+                    last = fp
+                    lastMaxIdx = maxOf(lastMaxIdx, inc.maxIdx)
+                    unsettled.putAll(inc.unsettledTools)
+                    return inc.slice
+                }
+            }
+            val full = dev.ccpocket.daemon.agy.AgyTranscript.readWindowWithUnsettled(file, maxRows = 80)
+            if (full.slice.quality != "unavailable") {
+                last = fp
+                lastMaxIdx = full.maxIdx
+                unsettled.clear()
+                unsettled.putAll(full.unsettledTools)
+            }
+            return full.slice
         }
         override fun page(file: Path, beforeSeq: Long, limit: Int) = dev.ccpocket.daemon.agy.AgyTranscript.page(file, beforeSeq, limit)
         override fun state(file: Path) = ObservedState(null, null, null)

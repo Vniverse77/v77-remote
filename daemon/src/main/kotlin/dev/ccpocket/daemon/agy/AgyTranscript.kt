@@ -169,6 +169,13 @@ object AgyTranscript {
     /** What the last read looked like; lets an unchanged tick answer with an empty delta instead of a full window. */
     data class Fingerprint(val count: Long, val maxIdx: Long, val statusSum: Long)
 
+    /** Result of an incremental poll (`idx > afterIdx`), plus unsettled tool rows whose status may later flip. */
+    data class IncrementalRead(
+        val slice: ReplaySlice,
+        val unsettledTools: Map<Long, Long>,
+        val maxIdx: Long,
+    )
+
     fun fingerprint(db: Path): Fingerprint? = runCatching {
         connect(db).use { c ->
             c.createStatement().use { st ->
@@ -178,6 +185,133 @@ object AgyTranscript {
             }
         }
     }.getOrNull()
+
+    /** True when any previously-emitted unsettled tool row changed status (so the full window must refresh it). */
+    fun unsettledChanged(db: Path, watched: Map<Long, Long>): Boolean {
+        if (watched.isEmpty()) return false
+        return runCatching {
+            connect(db).use { c ->
+                val placeholders = watched.keys.joinToString(",") { "?" }
+                c.prepareStatement("SELECT idx, status FROM steps WHERE idx IN ($placeholders)").use { st ->
+                    watched.keys.forEachIndexed { i, idx -> st.setLong(i + 1, idx) }
+                    st.executeQuery().use { r ->
+                        var seen = 0
+                        while (r.next()) {
+                            seen++
+                            val idx = r.getLong(1)
+                            if (watched[idx] != r.getLong(2)) return@runCatching true
+                        }
+                        seen != watched.size
+                    }
+                }
+            }
+        }.getOrDefault(true)
+    }
+
+    /** Unsettled tool rows (`status` neither DONE nor FAILED) among the newest [maxRows] rows. */
+    fun readWindowWithUnsettled(db: Path, maxRows: Int = 80): IncrementalRead {
+        if (!Files.exists(db)) return IncrementalRead(ReplaySlice(emptyList(), quality = "unavailable"), emptyMap(), -1L)
+        return runCatching {
+            connect(db).use { c ->
+                val rows = ArrayList<HistoryMessage>()
+                val unsettled = LinkedHashMap<Long, Long>()
+                var total = 0L
+                var failed = 0L
+                c.prepareStatement(
+                    "SELECT idx, step_type, status, step_payload FROM steps WHERE step_type IN (14,15,132) ORDER BY idx DESC",
+                ).use { st ->
+                    st.executeQuery().use { r ->
+                        while (r.next() && rows.size < maxRows + 1) {
+                            val idx = r.getLong(1)
+                            val type = r.getInt(2)
+                            val status = r.getLong(3)
+                            total++
+                            val payload = r.getBytes(4) ?: continue
+                            val mapped = rowsOf(idx, type, status, payload)
+                            if (mapped.isEmpty() && PbMsg.parse(payload) == null) failed++
+                            if (type == STEP_TOOL && status != STATUS_DONE && status != STATUS_FAILED && mapped.isNotEmpty()) {
+                                unsettled[idx] = status
+                            }
+                            rows.addAll(0, mapped)
+                        }
+                    }
+                }
+                val hasMore = rows.size > maxRows
+                val window = if (hasMore) rows.takeLast(maxRows) else rows
+                val fit = ReplayBudget.fit(window)
+                val newest = fingerprint(db)?.maxIdx ?: fit.lastOrNull()?.seq ?: -1L
+                val minKept = fit.firstOrNull()?.seq ?: Long.MIN_VALUE
+                unsettled.entries.removeIf { it.key < minKept }
+                IncrementalRead(
+                    ReplaySlice(
+                        fit,
+                        firstSeq = fit.firstOrNull()?.seq,
+                        lastSeq = newest.takeIf { it >= 0L } ?: fit.lastOrNull()?.seq,
+                        delta = false,
+                        hasMore = hasMore || fit.size < window.size,
+                        quality = if (failed == 0L) "complete" else "partial",
+                        sourceRows = total,
+                        failedRows = failed,
+                    ),
+                    unsettled,
+                    newest,
+                )
+            }
+        }.getOrElse { IncrementalRead(ReplaySlice(emptyList(), quality = "unavailable"), emptyMap(), -1L) }
+    }
+
+    /** Incremental tail: read ONLY rows with `idx > afterIdx`, returning a delta [ReplaySlice]. */
+    fun readAfter(db: Path, afterIdx: Long, maxRows: Int = 80): IncrementalRead? {
+        if (!Files.exists(db)) return null
+        return runCatching {
+            connect(db).use { c ->
+                val rows = ArrayList<HistoryMessage>()
+                val unsettled = LinkedHashMap<Long, Long>()
+                var total = 0L
+                var failed = 0L
+                var maxIdx = afterIdx
+                c.prepareStatement(
+                    "SELECT idx, step_type, status, step_payload FROM steps WHERE idx > ? ORDER BY idx ASC",
+                ).use { st ->
+                    st.setLong(1, afterIdx)
+                    st.executeQuery().use { r ->
+                        while (r.next()) {
+                            val idx = r.getLong(1)
+                            if (idx > maxIdx) maxIdx = idx
+                            val type = r.getInt(2)
+                            if (type != STEP_USER && type != STEP_MODEL && type != STEP_TOOL) continue
+                            val status = r.getLong(3)
+                            total++
+                            val payload = r.getBytes(4) ?: continue
+                            val mapped = rowsOf(idx, type, status, payload)
+                            if (mapped.isEmpty() && PbMsg.parse(payload) == null) failed++
+                            if (type == STEP_TOOL && status != STATUS_DONE && status != STATUS_FAILED && mapped.isNotEmpty()) {
+                                unsettled[idx] = status
+                            }
+                            rows.addAll(mapped)
+                            if (rows.size > maxRows) return@runCatching null // huge burst -> fall back to full window
+                        }
+                    }
+                }
+                val fit = ReplayBudget.fit(rows)
+                if (fit.size < rows.size) return@runCatching null
+                IncrementalRead(
+                    ReplaySlice(
+                        fit,
+                        firstSeq = fit.firstOrNull()?.seq,
+                        lastSeq = maxIdx,
+                        delta = true,
+                        hasMore = false,
+                        quality = if (failed == 0L) "complete" else "partial",
+                        sourceRows = total,
+                        failedRows = failed,
+                    ),
+                    unsettled,
+                    maxIdx,
+                )
+            }
+        }.getOrNull()
+    }
 
     private fun connect(db: Path): java.sql.Connection {
         val cfg = org.sqlite.SQLiteConfig().apply { setReadOnly(true); busyTimeout = 1_500 }

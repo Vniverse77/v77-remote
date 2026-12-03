@@ -7,6 +7,7 @@ import dev.ccpocket.protocol.ChatRole
 import dev.ccpocket.protocol.HistoryMessage
 import dev.ccpocket.protocol.ImageData
 import dev.ccpocket.protocol.QuestionAnswer
+import dev.ccpocket.protocol.TokenUsage
 import dev.ccpocket.protocol.isSubagentTool
 import dev.ccpocket.protocol.isWorkflowTool
 import kotlinx.serialization.json.Json
@@ -15,7 +16,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import java.io.ByteArrayOutputStream
+import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.bufferedReader
 import kotlin.io.path.exists
 
@@ -48,16 +54,352 @@ object TranscriptReplay {
             .copy(quality = parsed.quality, sourceRows = parsed.second, failedRows = parsed.failedRows, sourceBytes = file.sizeOrNull())
     }
 
-    /** One page of history OLDER than [beforeSeq] — the scroll-to-top lazy load (issue #147). */
+    /** One page of history OLDER than [beforeSeq] — the scroll-to-top lazy load (issue #147).
+     *  For large transcripts (> 2 MiB), scans raw newline offsets and JSON-parses only the slice before [beforeSeq]. */
     fun page(
         file: Path,
         beforeSeq: Long,
         limit: Int = 100,
         maxFrameTextBytes: Long = ReplayBudget.MAX_FRAME_TEXT_BYTES,
     ): ReplaySlice {
+        if (!file.exists() || beforeSeq <= 1L) return ReplaySlice(emptyList(), hasMore = false, quality = "complete")
+        val fileSize = file.sizeOrNull() ?: 0L
+        if (fileSize > TAIL_FAST_THRESHOLD_BYTES) {
+            return pageWindowed(file, beforeSeq, limit, maxFrameTextBytes)
+        }
         val parsed = parse(file)
         return ReplaySlicer.page(parsed.first, beforeSeq, limit, maxFrameTextBytes)
             .copy(quality = parsed.quality, sourceRows = parsed.second, failedRows = parsed.failedRows)
+    }
+
+    /** Large-file paging: scan raw newline byte offsets (no JSON parse) to find a generous window ending
+     *  right before [beforeSeq], then parse only those lines. */
+    private fun pageWindowed(file: Path, beforeSeq: Long, limit: Int, maxFrameTextBytes: Long): ReplaySlice {
+        val windowLines = maxOf(limit * 8, 600).toLong()
+        val startLine = maxOf(1L, beforeSeq - windowLines)
+        val state = TailState()
+        var readFailed = false
+        runCatching {
+            RandomAccessFile(file.toFile(), "r").use { raf ->
+                val len = raf.length()
+                val startOffset = byteOffsetOfLine(raf, len, startLine)
+                val endOffset = byteOffsetOfLine(raf, len, beforeSeq)
+                state.lineNo = startLine - 1L
+                raf.seek(startOffset)
+                val buf = ByteArray(64 * 1024)
+                val lineBuf = ByteArrayOutputStream()
+                var remaining = (endOffset - startOffset).coerceAtLeast(0L)
+                while (remaining > 0L) {
+                    val count = raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
+                    if (count < 0) break
+                    remaining -= count
+                    var s = 0
+                    for (idx in 0 until count) if (buf[idx] == 10.toByte()) {
+                        lineBuf.write(buf, s, idx - s)
+                        state.consume(lineBuf.toString(Charsets.UTF_8.name()))
+                        lineBuf.reset()
+                        s = idx + 1
+                    }
+                    lineBuf.write(buf, s, count - s)
+                }
+                if (lineBuf.size() > 0 && state.lineNo + 1L < beforeSeq) {
+                    state.consume(lineBuf.toString(Charsets.UTF_8.name()))
+                }
+            }
+        }.onFailure { readFailed = true }
+        val rows = state.out.map { ReplaySlicer.Row(it.msg, it.line, it.patchLine) }
+        val sliced = ReplaySlicer.page(rows, beforeSeq, limit, maxFrameTextBytes)
+        return sliced.copy(
+            hasMore = sliced.hasMore || startLine > 1L,
+            quality = if (readFailed || state.malformed > 0) "partial" else "complete",
+            sourceRows = state.lineNo,
+            failedRows = state.malformed,
+        )
+    }
+
+    /** Byte offset of 1-based line [targetLine] (returns EOF when [targetLine] exceeds the file's lines). */
+    private fun byteOffsetOfLine(raf: RandomAccessFile, fileLen: Long, targetLine: Long): Long {
+        if (targetLine <= 1L) return 0L
+        raf.seek(0L)
+        val buf = ByteArray(128 * 1024)
+        var line = 1L
+        var pos = 0L
+        while (pos < fileLen) {
+            val n = raf.read(buf, 0, minOf(buf.size.toLong(), fileLen - pos).toInt())
+            if (n <= 0) break
+            for (i in 0 until n) {
+                if (buf[i] == 10.toByte()) {
+                    line++
+                    if (line == targetLine) return pos + i + 1L
+                }
+            }
+            pos += n
+        }
+        return fileLen
+    }
+
+    private const val TAIL_FAST_THRESHOLD_BYTES = 2L * 1024 * 1024
+    private const val TAIL_SEED_LINES = 600
+    private const val TAIL_HEAD_SCAN_BYTES = 32L * 1024
+
+    /**
+     * Incremental observer tail for a Claude `.jsonl` transcript (mirrors `CodexTranscriptReplay.Tail`).
+     * On huge transcripts (e.g. 100 MB Claude RC sessions), initial open scans raw newline bytes to jump
+     * directly to the last [TAIL_SEED_LINES] lines, and every subsequent poll seeks directly to [offset]
+     * to parse only newly appended bytes — never re-reading the file for history, model, usage, or title.
+     */
+    internal class Tail(
+        private val initialMaxMessages: Int = 80,
+        private val openFile: (Path) -> RandomAccessFile = { RandomAccessFile(it.toFile(), "r") },
+    ) {
+        var retryRead = false
+            private set
+        private var initialized = false
+        private var path: Path? = null
+        private var key: Any? = null
+        private var size = -1L
+        private var offset = 0L
+        private var boundary = byteArrayOf()
+        private var state = TailState()
+
+        val model: String? get() = state.model
+        val contextUsed: Long? get() = state.contextUsed
+        val title: String? get() = state.title
+        internal var bytesRead = 0L
+            private set
+
+        fun slice(file: Path, sinceSeq: Long?): ReplaySlice = try {
+            readSlice(file, sinceSeq).also { retryRead = false }
+        } catch (error: java.io.IOException) {
+            path = null
+            retryRead = true
+            Diagnostics.report(ErrorPath.HISTORY_READ, Stage.READ, ErrorCode.READ_FAILED, error,
+                SafeMetrics(resultQuality = ResultQuality.PARTIAL))
+            ReplaySlice(emptyList(), delta = true, quality = "unavailable")
+        }
+
+        private fun readSlice(file: Path, sinceSeq: Long?): ReplaySlice {
+            val attrs = try {
+                Files.readAttributes(file, BasicFileAttributes::class.java)
+            } catch (_: java.nio.file.NoSuchFileException) {
+                null
+            }
+            if (attrs == null) {
+                path = null
+                state = TailState()
+                return ReplaySlice(emptyList(), quality = "unavailable")
+            }
+            var reset = path != file || key != attrs.fileKey() || attrs.size() < size
+            openFile(file).use { input ->
+                if (!reset && boundary.isNotEmpty()) {
+                    input.seek(offset - boundary.size)
+                    val actual = ByteArray(boundary.size)
+                    reset = input.read(actual) != actual.size || !actual.contentEquals(boundary)
+                }
+                if (reset) {
+                    state = TailState()
+                    offset = 0L
+                    if (attrs.size() > TAIL_FAST_THRESHOLD_BYTES) {
+                        seedLargeFileTail(input, attrs.size())
+                    }
+                }
+                input.seek(offset)
+                val buffer = ByteArray(64 * 1024)
+                val line = ByteArrayOutputStream()
+                var remaining = attrs.size() - offset
+                while (remaining > 0L) {
+                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (count < 0) break
+                    bytesRead += count
+                    remaining -= count
+                    var start = 0
+                    for (index in 0 until count) if (buffer[index] == 10.toByte()) {
+                        line.write(buffer, start, index - start)
+                        state.consume(line.toString(Charsets.UTF_8.name()))
+                        offset += line.size() + 1L
+                        line.reset()
+                        state.trim()
+                        start = index + 1
+                    }
+                    line.write(buffer, start, count - start)
+                }
+                // Trailing bytes without newline remain unconsumed until the writer finishes the line.
+                boundary = ByteArray(minOf(offset, 128L).toInt())
+                if (boundary.isNotEmpty()) {
+                    input.seek(offset - boundary.size)
+                    input.readFully(boundary)
+                }
+            }
+            path = file; key = attrs.fileKey(); size = attrs.size()
+            val cursor = sinceSeq?.takeUnless { (reset && initialized) || it < state.discardedThrough }
+            initialized = true
+            val rows = state.out.map { ReplaySlicer.Row(it.msg, it.line, it.patchLine) }
+            val result = ReplaySlicer.slice(rows, state.lineNo, cursor, initialMaxMessages, ReplayBudget.MAX_FRAME_TEXT_BYTES)
+            return result.copy(
+                hasMore = result.hasMore || (!result.delta && state.discardedThrough > 0L),
+                quality = if (state.malformed > 0 || offset < attrs.size()) "partial" else "complete",
+                sourceRows = state.lineNo,
+                failedRows = state.malformed,
+                sourceBytes = attrs.size(),
+            )
+        }
+
+        /** Jump straight to the last [TAIL_SEED_LINES] lines of a multi-MB transcript using a raw newline scan
+         *  (no JSON decoding of earlier history), while peeking the first 32 KB for an initial title if present. */
+        private fun seedLargeFileTail(input: RandomAccessFile, fileLen: Long) {
+            // 1. Peek head for title so non-tmux observers still keep a sensible fallback title.
+            input.seek(0L)
+            val headBytes = ByteArray(minOf(fileLen, TAIL_HEAD_SCAN_BYTES).toInt())
+            val headRead = input.read(headBytes)
+            if (headRead > 0) {
+                val headText = String(headBytes, 0, headRead, Charsets.UTF_8)
+                for (raw in headText.lineSequence()) {
+                    val trimmed = raw.trim()
+                    if (trimmed.isEmpty()) continue
+                    val obj = runCatching { json.parseToJsonElement(trimmed) }.getOrNull() as? JsonObject ?: continue
+                    state.captureTitleOnly(obj)
+                    if (state.title != null) break
+                }
+            }
+            // 2. Scan raw bytes once to locate the byte offset of the last TAIL_SEED_LINES newlines.
+            input.seek(0L)
+            val ring = LongArray(TAIL_SEED_LINES)
+            var totalNewlines = 0L
+            val buf = ByteArray(128 * 1024)
+            var pos = 0L
+            while (pos < fileLen) {
+                val n = input.read(buf, 0, minOf(buf.size.toLong(), fileLen - pos).toInt())
+                if (n <= 0) break
+                for (i in 0 until n) {
+                    if (buf[i] == 10.toByte()) {
+                        ring[(totalNewlines % TAIL_SEED_LINES).toInt()] = pos + i + 1L
+                        totalNewlines++
+                    }
+                }
+                pos += n
+            }
+            if (totalNewlines > TAIL_SEED_LINES) {
+                // ring[k % N] stores the byte offset immediately AFTER the (k+1)-th newline (start of line k+2).
+                // The oldest retained entry is at slot (totalNewlines % N), written for k = totalNewlines - N,
+                // so exactly (totalNewlines - N + 1) lines precede startOffset.
+                val skippedLines = totalNewlines - TAIL_SEED_LINES + 1L
+                val startOffset = ring[(totalNewlines % TAIL_SEED_LINES).toInt()]
+                offset = startOffset
+                state.lineNo = skippedLines
+                state.discardedThrough = skippedLines
+            }
+        }
+    }
+
+    /** Stateful line-by-line reducer shared by [Tail] and large-file paging. */
+    private class TailState {
+        val out = ArrayList<MutableRow>()
+        val taskIdx = HashMap<String, Int>()
+        val questionIdx = HashMap<String, Int>()
+        val toolIdx = HashMap<String, Int>()
+        var lineNo = 0L
+        var malformed = 0L
+        var lastMalformed = -1L
+        var firstError: Throwable? = null
+        var discardedThrough = 0L
+        var model: String? = null
+        var contextUsed: Long? = null
+        private var firstPrompt: String? = null
+        private var aiTitle: String? = null
+        private var customTitle: String? = null
+        val title: String?
+            get() = customTitle?.takeIf { it.isNotBlank() }
+                ?: aiTitle?.takeIf { it.isNotBlank() }
+                ?: firstPrompt?.lineSequence()?.firstOrNull()?.take(60)?.takeIf { it.isNotBlank() }
+
+        fun captureTitleOnly(obj: JsonObject) {
+            when (obj.str("type")) {
+                "user" -> if (firstPrompt == null && isRealUserTurn(obj)) {
+                    userContent(obj).text.takeIf { it.isNotBlank() && !TranscriptNoise.isNoiseUserText(it) }?.let { firstPrompt = it }
+                }
+                "ai-title" -> obj.str("aiTitle")?.let { aiTitle = it }
+                "custom-title" -> obj.str("customTitle")?.let { customTitle = it }
+            }
+        }
+
+        fun trim() {
+            if (out.size > 1024) {
+                val removed = out.size - 512
+                discardedThrough = out[removed - 1].line
+                out.subList(0, removed).clear()
+                fun shift(map: HashMap<String, Int>) {
+                    map.entries.removeIf { it.value < removed }
+                    map.replaceAll { _, idx -> idx - removed }
+                }
+                shift(taskIdx); shift(questionIdx); shift(toolIdx)
+            }
+        }
+
+        fun consume(raw: String) {
+            lineNo += 1
+            val line = raw.trim()
+            if (line.isEmpty()) return
+            val obj = runCatching { json.parseToJsonElement(line) }.onFailure {
+                malformed++; lastMalformed = lineNo
+                if (firstError == null) firstError = it
+            }.getOrNull() as? JsonObject ?: return
+            val isSidechain = (obj["isSidechain"] as? JsonPrimitive)?.booleanOrNull == true
+            when (obj.str("type")) {
+                "ai-title" -> obj.str("aiTitle")?.let { aiTitle = it }
+                "custom-title" -> obj.str("customTitle")?.let { customTitle = it }
+                "system" -> if (!isSidechain && obj.str("subtype") == "compact_boundary") {
+                    contextUsed = (obj["compactMetadata"] as? JsonObject)?.get("postTokens")
+                        ?.let { (it as? JsonPrimitive)?.longOrNull }?.takeIf { it >= 0 }
+                }
+            }
+            if (isSidechain) return
+            when (obj.str("type")) {
+                "user" -> {
+                    attachSubagentResults(obj, out, taskIdx, lineNo)
+                    attachQuestionAnswers(obj, out, questionIdx, lineNo)
+                    attachToolResults(obj, out, toolIdx, lineNo)
+                    val compactSummary = (obj["isCompactSummary"] as? JsonPrimitive)?.booleanOrNull == true
+                    if (compactSummary || isRealUserTurn(obj)) userContent(obj)
+                        .takeIf { (it.text.isNotBlank() || it.images.isNotEmpty()) && !TranscriptNoise.isNoiseUserText(it.text) }
+                        ?.let {
+                            if (!compactSummary && firstPrompt == null && it.text.isNotBlank()) firstPrompt = it.text
+                            out += MutableRow(
+                                HistoryMessage(
+                                    ChatRole.USER, it.text, images = it.images,
+                                    seq = if (compactSummary) null else lineNo,
+                                    uuid = if (compactSummary) null else obj.str("uuid"),
+                                    compactSummary = compactSummary,
+                                ),
+                                lineNo, obj.str("parentUuid"),
+                            )
+                        }
+                }
+                "assistant" -> {
+                    val message = obj["message"] as? JsonObject
+                    message?.str("model")?.takeIf { it.isNotBlank() && it != "<synthetic>" }?.let { model = it }
+                    (message?.get("usage") as? JsonObject)?.let { usage ->
+                        val total = TokenUsage(
+                            inputTokens = (usage["input_tokens"] as? JsonPrimitive)?.longOrNull ?: 0L,
+                            outputTokens = (usage["output_tokens"] as? JsonPrimitive)?.longOrNull ?: 0L,
+                            cacheCreationInputTokens = (usage["cache_creation_input_tokens"] as? JsonPrimitive)?.longOrNull,
+                            cacheReadInputTokens = (usage["cache_read_input_tokens"] as? JsonPrimitive)?.longOrNull,
+                        ).contextTokens
+                        if (total > 0L) contextUsed = total
+                    }
+                    assistantBlocks(obj).forEach { (msg, id) ->
+                        id?.let {
+                            val tool = msg.tool ?: ""
+                            when {
+                                tool == ASK_TOOL -> questionIdx[it] = out.size
+                                isSubagentTool(tool) || isWorkflowTool(tool) -> taskIdx[it] = out.size
+                                else -> toolIdx[it] = out.size
+                            }
+                        }
+                        out += MutableRow(msg.copy(seq = lineNo), lineNo, obj.str("parentUuid"))
+                    }
+                }
+            }
+        }
     }
 
     /**

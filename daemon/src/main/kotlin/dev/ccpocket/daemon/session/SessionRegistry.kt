@@ -1352,8 +1352,9 @@ class SessionRegistry(
         else "couldn't write the rename to the transcript"
     }
 
-    /** Workdir of a live conversation — used by voice transcription for term injection. */
-    suspend fun workdirOf(convoId: String): Path? = get(convoId)?.workdir
+    /** Workdir of a live or observed conversation — used by voice transcription and workspace file uploads. */
+    suspend fun workdirOf(convoId: String): Path? =
+        get(convoId)?.workdir ?: mutex.withLock { observes[convoId]?.workdir?.let(Path::of) }
 
     /** The agent backend driving a live conversation — dictation's refiner follows it (voice input v2). */
     suspend fun agentOf(convoId: String): AgentKind? = get(convoId)?.kind

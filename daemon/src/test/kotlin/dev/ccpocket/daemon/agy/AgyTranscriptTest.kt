@@ -80,6 +80,20 @@ class AgyTranscriptTest {
         assertEquals("question", AgyTranscript.title(f))
         val older = AgyTranscript.page(f, 2, 10)
         assertEquals(2, older.messages.size)
+
+        // Incremental polling: append a new step and verify readAfter returns only the new row as a delta
+        val win = AgyTranscript.readWindowWithUnsettled(f, maxRows = 80)
+        assertEquals(3L, win.maxIdx)
+        assertTrue(win.unsettledTools.isEmpty())
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$f").use { c ->
+            c.prepareStatement("INSERT INTO steps VALUES (?,?,?,?)").use {
+                it.setInt(1, 4); it.setInt(2, 15); it.setInt(3, 3); it.setBytes(4, model("follow-up")); it.executeUpdate()
+            }
+        }
+        val delta = assertNotNull(AgyTranscript.readAfter(f, win.maxIdx))
+        assertTrue(delta.slice.delta)
+        assertEquals(listOf("follow-up"), delta.slice.messages.map { it.text })
+        assertEquals(4L, delta.maxIdx)
         Files.delete(f)
     }
 
