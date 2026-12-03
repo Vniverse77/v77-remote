@@ -43,30 +43,8 @@ enum class Decision {
 enum class AgentKind {
     @SerialName("claude") CLAUDE,
     @SerialName("codex") CODEX,
-    @SerialName("opencode") OPENCODE,
-    @SerialName("kimi") KIMI,
-    @SerialName("zcode") ZCODE,
-    @SerialName("dsh") DSH,
     @SerialName("agy") AGY,
 }
-
-/** OPENCODE's wire name, shared by [ClientCaps.supportsAgents] declarations on both ends — the
- *  daemon must not emit this enum value to a peer that never declared it (see ClientCaps). */
-const val AGENT_WIRE_OPENCODE = "opencode"
-
-/** KIMI's wire name (issue #206), same contract as [AGENT_WIRE_OPENCODE]: KIMI was added AFTER the
- *  baseline vocabulary, so the daemon must not emit `agent:"kimi"` to a peer whose [ClientCaps.supportsAgents]
- *  never listed it (an already-shipped client hard-fails the whole Envelope on the unknown enum). */
-const val AGENT_WIRE_KIMI = "kimi"
-
-/** ZCode's wire name (issue #228). Like other post-baseline agents, this must be declared in
- * [ClientCaps.supportsAgents] before the daemon can safely emit `agent:"zcode"` to an App. */
-const val AGENT_WIRE_ZCODE = "zcode"
-
-/** DeepSeek Harness's wire name (issue #255). Same post-baseline contract as the three above: an
- * already-shipped App hard-fails the WHOLE Envelope on an unknown enum value, so the daemon may only
- * emit `agent:"dsh"` to a peer whose [ClientCaps.supportsAgents] listed it. */
-const val AGENT_WIRE_DSH = "dsh"
 
 /** Google Antigravity CLI (`agy acp`). Same post-baseline contract as the others above. HUMAN-ONLY: the daemon never
  * sends an agy prompt that a person did not type (no queue, redelivery, schedule or retry). */
@@ -79,10 +57,6 @@ const val AGENT_WIRE_AGY = "agy"
 val DAEMON_SUPPORTED_AGENT_WIRES = listOf(
     "claude",
     "codex",
-    AGENT_WIRE_OPENCODE,
-    AGENT_WIRE_KIMI,
-    AGENT_WIRE_ZCODE,
-    AGENT_WIRE_DSH,
     AGENT_WIRE_AGY,
 )
 
@@ -96,15 +70,11 @@ val CODEX_MODEL_IDS = listOf("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")
  *  typed it in Custom — that explicit pick is honoured verbatim, on the official endpoint and gateways alike. */
 val CLAUDE_MODEL_ALIAS_IDS = setOf("fable", "opus", "sonnet", "haiku")
 
-/** OpenCode model ids must include their provider prefix, e.g. "opencode/deepseek-v4-flash-free". */
-fun isOpenCodeModelId(model: String?): Boolean = model?.trim()?.let { '/' in it && it.substringBefore('/').isNotBlank() && it.substringAfter('/').isNotBlank() } == true
-
 /**
  * Whether SENDING [model] to [agent] can work at all. Deliberately a MINIMAL blocklist, not a
  * classifier: the daemon is the model source of truth (configs/caches carry ids like "o3" or
  * gateway "vendor/model" that no shape heuristic can place), and an over-eager guard here rejected
- * daemon-reported models and locked the picker. Only two facts are hard:
- *  - OpenCode hangs silently on anything that isn't provider/model;
+ * daemon-reported models and locked the picker. Only one fact is hard:
  *  - Claude aliases (opus/sonnet/...) are meaningless to the non-Claude backends.
  * Everything else passes — a genuinely wrong id fails loudly on the daemon side instead.
  */
@@ -112,19 +82,7 @@ fun isModelCompatibleWithAgent(agent: AgentKind, model: String?): Boolean {
     val m = model?.trim().orEmpty()
     if (m.isEmpty()) return false
     return when (agent) {
-        AgentKind.OPENCODE -> isOpenCodeModelId(m)
         AgentKind.CODEX -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
-        // KIMI (issue #206): pass any non-empty id but reject the Claude alias family — a stale persisted
-        // claude default (opus/sonnet/…) is meaningless to kimi and would launch it against a bad --model.
-        // V8 can tighten this once the real `kimi provider catalog list` id shape is known.
-        AgentKind.KIMI -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
-        // ZCode's app-server takes a strict {providerId, modelId} reference. The daemon exposes that
-        // as "provider/model", so a bare/stale id must fall back to ZCode's configured main model.
-        AgentKind.ZCODE -> m.indexOf('/').let { it > 0 && it < m.lastIndex }
-        // DSH: the daemon advertises "provider/model" ids, but a bare name saved by an older app must still
-        // reach it — the daemon migrates it only when exactly one provider offers that name, and refuses to
-        // send otherwise. So only the Claude alias family is blocked here, like KIMI.
-        AgentKind.DSH -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
         // AGY: ids come from `agy models` (e.g. gemini-4-neon-high, claude-sonnet-5-5-low); only Claude aliases are meaningless.
         AgentKind.AGY -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
         AgentKind.CLAUDE -> true // gateway users run arbitrary ids, slashed OpenRouter-style included

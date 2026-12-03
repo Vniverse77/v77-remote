@@ -24,13 +24,13 @@ private data class PreAgentCapabilitiesDaemonInfo(
 class DaemonInfoAgentCapabilitiesWireCompatTest {
 
     @Test
-    fun currentDaemonAdvertisesZcodeAndRoundTripsTheCompleteAgentList() {
-        assertTrue(AGENT_WIRE_ZCODE in DAEMON_SUPPORTED_AGENT_WIRES)
+    fun currentDaemonAdvertisesAgyAndRoundTripsTheCompleteAgentList() {
+        assertTrue(AGENT_WIRE_AGY in DAEMON_SUPPORTED_AGENT_WIRES)
         val info = DaemonInfo(supportedAgents = DAEMON_SUPPORTED_AGENT_WIRES)
         val json = PocketJson.encodeToString<Frame>(info)
 
         assertTrue("\"supportedAgents\"" in json, json)
-        assertTrue("\"zcode\"" in json, json)
+        assertTrue("\"agy\"" in json, json)
         assertEquals(info, PocketJson.decodeFromString<Frame>(json))
     }
 

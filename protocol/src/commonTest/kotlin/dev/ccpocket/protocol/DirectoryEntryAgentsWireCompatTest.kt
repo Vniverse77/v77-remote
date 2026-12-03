@@ -26,10 +26,10 @@ class DirectoryEntryAgentsWireCompatTest {
     fun directory_entry_roundtrips_all_history_agents() {
         val entry = DirectoryEntry(
             path = "/p", name = "p", isDir = true, hasSessions = true,
-            sessionAgents = listOf(AgentKind.CLAUDE, AgentKind.OPENCODE),
+            sessionAgents = listOf(AgentKind.CLAUDE, AgentKind.CODEX),
         )
         val json = PocketJson.encodeToString(entry)
-        assertTrue("\"sessionAgents\":[\"claude\",\"opencode\"]" in json, json)
+        assertTrue("\"sessionAgents\":[\"claude\",\"codex\"]" in json, json)
         assertEquals(entry, PocketJson.decodeFromString<DirectoryEntry>(json))
     }
 

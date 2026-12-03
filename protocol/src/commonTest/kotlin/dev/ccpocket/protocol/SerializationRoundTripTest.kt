@@ -315,51 +315,6 @@ class SerializationRoundTripTest {
     }
 
     @Test
-    fun agentPresets_are_additive_and_legacy_safe() {
-        // issue #333: a third axis next to modePresets/models — DeepSeek Harness agent presets
-        val advertised = ModelsList(
-            agent = AgentKind.DSH,
-            models = listOf("deepseek-v4-flash", "deepseek-v4-pro"),
-            agentPresets = listOf(
-                AgentPresetInfo("standard", "Standard", recommended = true),
-                AgentPresetInfo("minimal", "Minimal", "Fewer tools, terse replies"),
-                AgentPresetInfo("my-reviewer", "My reviewer", custom = true),
-            ),
-        )
-        assertEquals(advertised, PocketJson.decodeFromString<ModelsList>(PocketJson.encodeToString(advertised)))
-
-        // an old daemon's frame (no field) decodes to empty = "not advertised"
-        assertEquals(
-            emptyList<AgentPresetInfo>(),
-            PocketJson.decodeFromString<ModelsList>("""{"agent":"dsh","models":["deepseek-v4-flash"]}""").agentPresets,
-        )
-        // a sparse row (future daemon sending only the id) still decodes, label falls back to the id
-        assertEquals(
-            AgentPresetInfo("ptc"),
-            PocketJson.decodeFromString<AgentPresetInfo>("""{"id":"ptc"}"""),
-        )
-        // an already-shipped phone's concrete serializer skips the populated rows entirely
-        assertEquals(
-            OldModelsList(agent = AgentKind.DSH, models = listOf("deepseek-v4-flash", "deepseek-v4-pro")),
-            PocketJson.decodeFromString<OldModelsList>(PocketJson.encodeToString(advertised)),
-        )
-
-        // the chosen preset rides OpenSession/SessionLive as trailing optionals, omitted when null
-        val open = OpenSession(workdir = "/x", agent = AgentKind.DSH, agentPreset = "minimal")
-        val openJson = PocketJson.encodeToString(open)
-        assertTrue("\"agentPreset\":\"minimal\"" in openJson, openJson)
-        assertEquals(open, PocketJson.decodeFromString<OpenSession>(openJson))
-        assertFalse("agentPreset" in PocketJson.encodeToString(OpenSession(workdir = "/x")))
-        assertEquals(
-            OpenSession(workdir = "/x", agent = AgentKind.DSH),
-            PocketJson.decodeFromString<OpenSession>("""{"workdir":"/x","agent":"dsh"}"""),
-        )
-        val live = SessionLive(convoId = "c", workdir = "/x", agent = AgentKind.DSH, agentPreset = "minimal")
-        assertEquals(live, PocketJson.decodeFromString<SessionLive>(PocketJson.encodeToString(live)))
-        assertNull(PocketJson.decodeFromString<SessionLive>("""{"convoId":"c","workdir":"/x"}""").agentPreset)
-    }
-
-    @Test
     fun toolEvent_images_are_additive_and_legacy_safe() {
         // issue #332: a RESULT-phase tool event carrying a downscaled screenshot
         val ev = ToolEvent(
@@ -996,12 +951,12 @@ class SerializationRoundTripTest {
 
     @Test
     fun models_and_caps_frames_roundtrip_with_pinned_discriminators() {
-        val fetch = Envelope(id = "m1", ts = 0, body = FetchModels(agent = AgentKind.OPENCODE, workdir = "/w"))
+        val fetch = Envelope(id = "m1", ts = 0, body = FetchModels(agent = AgentKind.CODEX, workdir = "/w"))
         val fetchJson = PocketJson.encodeToString(fetch)
         assertTrue("\"t\":\"pocket/models.fetch\"" in fetchJson, fetchJson)
         assertEquals(fetch, PocketJson.decodeFromString<Envelope>(fetchJson))
 
-        val list = Envelope(id = "m2", ts = 0, body = ModelsList(agent = AgentKind.OPENCODE, models = listOf("opencode/a", "zhipuai/b")))
+        val list = Envelope(id = "m2", ts = 0, body = ModelsList(agent = AgentKind.CODEX, models = listOf("gpt-5.5", "o3")))
         val listJson = PocketJson.encodeToString(list)
         assertTrue("\"t\":\"pocket/models.list\"" in listJson, listJson)
         assertFalse("error" in listJson, listJson) // explicitNulls=false — null error stays off the wire
@@ -1018,7 +973,7 @@ class SerializationRoundTripTest {
         val legacy = """{"t":"pocket/models.list","agent":"claude","models":["opus"]}"""
         assertEquals(emptyList(), PocketJson.decodeFromString<ModelsList>(legacy).gatewayModels)
 
-        val caps = Envelope(id = "m3", ts = 0, body = ClientCaps(supportsAgents = listOf(AGENT_WIRE_OPENCODE)))
+        val caps = Envelope(id = "m3", ts = 0, body = ClientCaps(supportsAgents = listOf(AGENT_WIRE_AGY)))
         val capsJson = PocketJson.encodeToString(caps)
         assertTrue("\"t\":\"pocket/client.caps\"" in capsJson, capsJson)
         assertEquals(caps, PocketJson.decodeFromString<Envelope>(capsJson))
@@ -1029,68 +984,20 @@ class SerializationRoundTripTest {
     }
 
     @Test
-    fun kimi_agent_kind_and_caps_pin_wire_names() {
-        // issue #206: KIMI's @SerialName is the wire contract both ends agree on. A rename would silently
-        // desync daemon and app, so pin it.
-        val list = ModelsList(agent = AgentKind.KIMI, models = listOf("kimi-k2"))
-        val listJson = PocketJson.encodeToString(list)
-        assertTrue("\"agent\":\"kimi\"" in listJson, listJson)
-        assertEquals(list, PocketJson.decodeFromString<ModelsList>(listJson))
-
-        assertEquals("kimi", AGENT_WIRE_KIMI)
-        val caps = ClientCaps(supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI))
-        assertEquals(caps, PocketJson.decodeFromString<ClientCaps>(PocketJson.encodeToString(caps)))
-
-        // a KIMI session row round-trips whole (the app declares supportsAgents=[opencode,kimi])
-        val row = SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.KIMI)
-        assertEquals(row, PocketJson.decodeFromString<SessionSummary>(PocketJson.encodeToString(row)))
-    }
-
-    @Test
-    fun zcode_agent_kind_and_caps_pin_wire_names() {
-        val list = ModelsList(agent = AgentKind.ZCODE, models = listOf("zai/glm-5"))
-        val listJson = PocketJson.encodeToString(list)
-        assertTrue("\"agent\":\"zcode\"" in listJson, listJson)
-        assertEquals(list, PocketJson.decodeFromString<ModelsList>(listJson))
-
-        assertEquals("zcode", AGENT_WIRE_ZCODE)
-        val caps = ClientCaps(
-            supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE),
-        )
-        assertEquals(caps, PocketJson.decodeFromString<ClientCaps>(PocketJson.encodeToString(caps)))
-
-        val row = SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.ZCODE)
-        assertEquals(row, PocketJson.decodeFromString<SessionSummary>(PocketJson.encodeToString(row)))
-    }
-
-    @Test
-    fun dsh_agent_kind_and_caps_pin_wire_names() {
-        // issue #255: DSH is the newest post-baseline agent, appended at the TAIL of AgentKind so no
-        // existing constant's ordinal moves. Same contract as kimi/zcode above — the @SerialName IS the
-        // cross-build agreement, and DAEMON_SUPPORTED_AGENT_WIRES must advertise it or a newer App would
-        // send `agent:"dsh"` to an older daemon that silently coerces the open back to Claude.
-        // TAIL INSERTION, pinned rather than merely documented. A new AgentKind must be APPENDED: the
-        // enum's ordinals are what an ordinal-based encoder (and any peer that ever compares by index)
-        // relies on, so inserting in the middle silently renumbers every later constant. Whoever adds the
-        // NEXT agent has to edit this line, which is exactly the moment to be reminded of the rule.
-        assertEquals(AgentKind.AGY, AgentKind.entries.last()) // AGY (Antigravity) was appended after DSH
-        assertEquals(AgentKind.DSH, AgentKind.entries[AgentKind.entries.size - 2])
+    fun agent_kinds_are_exactly_claude_codex_agy_and_pin_wire_names() {
+        assertEquals(listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY), AgentKind.entries)
         assertEquals("agy", AGENT_WIRE_AGY)
         assertTrue(AGENT_WIRE_AGY in DAEMON_SUPPORTED_AGENT_WIRES)
 
-        val list = ModelsList(agent = AgentKind.DSH, models = listOf("deepseek-chat"))
+        val list = ModelsList(agent = AgentKind.AGY, models = listOf("gemini-4-neon-low"))
         val listJson = PocketJson.encodeToString(list)
-        assertTrue("\"agent\":\"dsh\"" in listJson, listJson)
+        assertTrue("\"agent\":\"agy\"" in listJson, listJson)
         assertEquals(list, PocketJson.decodeFromString<ModelsList>(listJson))
 
-        assertEquals("dsh", AGENT_WIRE_DSH)
-        assertTrue(AGENT_WIRE_DSH in DAEMON_SUPPORTED_AGENT_WIRES, DAEMON_SUPPORTED_AGENT_WIRES.toString())
-        val caps = ClientCaps(
-            supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE, AGENT_WIRE_DSH),
-        )
+        val caps = ClientCaps(supportsAgents = listOf(AGENT_WIRE_AGY))
         assertEquals(caps, PocketJson.decodeFromString<ClientCaps>(PocketJson.encodeToString(caps)))
 
-        val row = SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.DSH)
+        val row = SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.AGY)
         assertEquals(row, PocketJson.decodeFromString<SessionSummary>(PocketJson.encodeToString(row)))
     }
 
@@ -1112,7 +1019,7 @@ class SerializationRoundTripTest {
 
         val sessions = Envelope(
             id = "s", ts = 0,
-            body = Sessions("/w", listOf(SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.OPENCODE))),
+            body = Sessions("/w", listOf(SessionSummary("s1", "t", "p", 1, "/w", 1, agent = AgentKind.CODEX))),
         )
         // the whole-frame path: an envelope carrying a KNOWN agent round-trips unchanged
         assertEquals(sessions, PocketJson.decodeFromString<Envelope>(PocketJson.encodeToString(sessions)))
@@ -2834,7 +2741,7 @@ class SerializationRoundTripTest {
         val old = """{"id":"fu1","ts":0,"body":{"t":"pocket/usage.fetch","days":7}}"""
         assertNull((PocketJson.decodeFromString<Envelope>(old).body as FetchUsage).agent, "no agent key = every backend")
 
-        val narrowed = FetchUsage(days = 30, agent = AgentKind.ZCODE)
+        val narrowed = FetchUsage(days = 30, agent = AgentKind.CODEX)
         val json = PocketJson.encodeToString(Envelope(id = "fu2", ts = 0, body = narrowed))
         assertEquals(narrowed, PocketJson.decodeFromString<Envelope>(json).body)
 
@@ -2873,8 +2780,8 @@ class SerializationRoundTripTest {
         val usage = Usage(
             models = listOf(
                 UsageModel("claude-opus-5", 10, AgentKind.CLAUDE),
-                UsageModel("anthropic/glm-5", 20, AgentKind.ZCODE),
-                UsageModel("kimi-code/k3", 30, AgentKind.KIMI),
+                UsageModel("gpt-5.5", 20, AgentKind.CODEX),
+                UsageModel("gemini-4-neon", 30, AgentKind.AGY),
             ),
         )
         val json = PocketJson.encodeToString(Envelope(id = "us1", ts = 0, body = usage))
