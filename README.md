@@ -18,6 +18,7 @@ V77 Remote lets you drive the coding agents that run on your own Linux machine f
 - **Renamed:** app "V77 Remote", CLI `v77-remote`, daemon `v77-remote-daemon`, state directory `~/.v77-remote`, link scheme `v77remote://`.
 - **Google Antigravity CLI (`agy`) backend (preview).** Pick "Antigravity" and a Gemini model when you start a session. Human-driven prompts only, as Google requires: the app and daemon never re-send, queue, schedule or retry a prompt for agy. Run `agy` once in a terminal to log in first. Details: [docs/v77/agy-backend.md](docs/v77/agy-backend.md).
 - **Blue V77 theme.**
+- **Languages:** English, Turkish and Turkmen (Chinese removed).
 
 ## What you need
 
@@ -69,7 +70,7 @@ For detailed documentation, architecture and the full feature list, see the upst
 - Repository: <https://github.com/heypandax/pairlet>
 - Website and docs: <https://pairlet.org/> (user manual: <https://pairlet.org/manual/en/>)
 
-Upstream docs use the names `pairlet` and `cc-pocket-daemon` for the commands, and their store links and mirrors do not apply to V77 Remote. `README.zh-CN.md` is the upstream Chinese README.
+Upstream docs use the names `pairlet` and `cc-pocket-daemon` for the commands, and their store links and mirrors do not apply to V77 Remote.
 
 ## License
 

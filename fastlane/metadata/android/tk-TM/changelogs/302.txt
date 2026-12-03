@@ -1,0 +1,4 @@
+Kod bilen jübütleme: kompýuteriň Tailscale salgysy üçin täze meýdan, öň jübütlenen kompýuterler bir basmak bilen saýlanýar.
+Programmanyň dilleri: iňlis, türk we türkmen (hytaý dili aýryldy).
+Bir gezek rugsat ber / Ret et düwmeli tassyklama bildirişleri (islege görä, Tailscale arkaly fonda işleýär).
+Açyk çeşmeli QR skaneri (CameraX + ZXing), Google ML Kit ýok. V77 Remote goýberiş açary bilen gol çekilen.

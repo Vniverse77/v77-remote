@@ -1,0 +1,4 @@
+Kodla eşleştirme: bilgisayarın Tailscale adresi için yeni alan, daha önce eşleştirilen bilgisayarlar tek dokunuşla seçilir.
+Uygulama dilleri: İngilizce, Türkçe ve Türkmence (Çince kaldırıldı).
+İzin ver / Reddet düğmeli onay bildirimleri (isteğe bağlı, arka planda Tailscale üzerinden çalışır).
+Açık kaynak QR okuyucu (CameraX + ZXing), Google ML Kit yok. V77 Remote sürüm anahtarıyla imzalı.

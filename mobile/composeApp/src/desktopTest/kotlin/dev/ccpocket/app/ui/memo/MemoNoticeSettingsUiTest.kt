@@ -30,21 +30,21 @@ class MemoNoticeSettingsUiTest {
 
     private fun batch(phase: MemoDispatchPhase, total: Int = 3, current: Int = 0, delivered: Int = 0, unknown: Int = 0, failed: Int = 0, stop: MemoDispatchStop = MemoDispatchStop.NONE) =
         MemoDispatchState(
-            batchId = "b1", memoId = "m1", memoTitle = "出门想到的三件事", target = MemoFx.target, convoId = "c1",
+            batchId = "b1", memoId = "m1", memoTitle = "Dışarıda aklıma gelen üç şey", target = MemoFx.target, convoId = "c1",
             phase = phase, stop = stop, total = total, current = current, delivered = delivered, unknown = unknown, failed = failed,
         )
 
     @Test
-    fun theKeyPartialCaseReadsDeliveredToCheckAndNotSentInChinese() {
+    fun theKeyPartialCaseReadsDeliveredToCheckAndNotSentInTurkish() {
         val saved = java.util.Locale.getDefault()
-        java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
         try {
             memoScene(content = {
                 MemoDispatchNotice(batch(MemoDispatchPhase.STOPPED, delivered = 1, unknown = 1, stop = MemoDispatchStop.RECEIPT_MISSING), onReturnToMemo = {})
             }) {
-                assertPresent("1 项已送达 · 1 项待核对 · 1 项未发送")
-                assertPresent("语音备忘 · 出门想到的三件事")
-                assertPresent("返回备忘")
+                assertPresent("1 iletildi · 1 kontrol edilecek · 1 gönderilmedi")
+                assertPresent("Sesli not · Dışarıda aklıma gelen üç şey")
+                assertPresent("Nota dön")
             }
         } finally {
             java.util.Locale.setDefault(saved)
@@ -96,7 +96,7 @@ class MemoNoticeSettingsUiTest {
         memoScene(width = SMALL_W, height = SMALL_H, fontScale = 2f, content = { MemoDispatchNotice(state, onReturnToMemo = {}) }) {
             assertTrue(has(memoCounts(1, 1, 1)))
             assertFalse(has(str(Res.string.memo_notice_stop_receipt)), "the explanation drops out at 200 %")
-            assertInViewport(buttons(str(Res.string.memo_return)).onFirst(), "返回备忘", SMALL_W, SMALL_H)
+            assertInViewport(buttons(str(Res.string.memo_return)).onFirst(), "Nota dön", SMALL_W, SMALL_H)
         }
     }
 
@@ -110,13 +110,13 @@ class MemoNoticeSettingsUiTest {
                 listOf(MemoTodoState.DRAFT, MemoTodoState.SENDING, MemoTodoState.DELIVERED, MemoTodoState.UNKNOWN, MemoTodoState.FAILED).forEach {
                     MemoDeliveryMark(it)
                 }
-                MemoDeliveryMark(MemoTodoState.UNKNOWN, detail = "未收到接收确认")
+                MemoDeliveryMark(MemoTodoState.UNKNOWN, detail = "Alındı bilgisi gelmedi")
             }
         }) {
             for (res in listOf(Res.string.memo_state_draft, Res.string.memo_state_sending, Res.string.memo_state_delivered, Res.string.memo_state_unknown, Res.string.memo_state_failed)) {
                 assertTrue(has(str(res), substring = true), str(res))
             }
-            assertTrue(has("未收到接收确认", substring = true))
+            assertTrue(has("Alındı bilgisi gelmedi", substring = true))
         }
     }
 

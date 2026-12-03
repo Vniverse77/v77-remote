@@ -153,10 +153,10 @@ class BridgesUiTest {
         assertions: SkikoComposeUiTest.() -> Unit,
     ) {
         val previous = Locale.getDefault()
-        Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"))
         try {
             // if the locale did not take, everything below would silently prove the English layout instead
-            assertEquals("编辑", str(Res.string.bridge_edit), "these cases must really render Chinese")
+            assertEquals("Düzenle", str(Res.string.bridge_edit), "these cases must really render Turkish")
             scene(width, height, fontScale, items, assertions)
         } finally {
             Locale.setDefault(previous)
@@ -203,13 +203,13 @@ class BridgesUiTest {
      * into an `Edit` proof, and the reported defect is a CJK line-break that `Edit` cannot reproduce.
      */
     @Test
-    fun theChineseHarnessReallySwitchesLocale() {
+    fun theTurkishHarnessReallySwitchesLocale() {
         val previous = Locale.getDefault()
         try {
             Locale.setDefault(Locale.US)
             assertEquals("Edit", str(Res.string.bridge_edit))
-            Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
-            assertEquals("编辑", str(Res.string.bridge_edit))
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals("Düzenle", str(Res.string.bridge_edit))
         } finally {
             Locale.setDefault(previous)
         }
@@ -219,12 +219,12 @@ class BridgesUiTest {
 
     /** The reported bug, at the width it was reported on. */
     @Test
-    fun theChineseEditActionStaysOneHorizontalLineAt390dp() = zhScene(390, items = listOf(runningBridge())) {
-        assertPresent("编辑")
-        assertOneHorizontalLine("编辑")
+    fun theTurkishEditActionStaysOneHorizontalLineAt390dp() = zhScene(390, items = listOf(runningBridge())) {
+        assertPresent("Düzenle")
+        assertOneHorizontalLine("Düzenle")
         // …and it is a real target that fits on the screen, not a sliver pushed off the edge
-        assertTargetFloor("编辑", minWidth = 96.dp, minHeight = 48.dp)
-        assertTrue(action("编辑").right() <= 390.dp, "the action must stay inside the viewport")
+        assertTargetFloor("Düzenle", minWidth = 96.dp, minHeight = 48.dp)
+        assertTrue(action("Düzenle").right() <= 390.dp, "the action must stay inside the viewport")
     }
 
     /**
@@ -249,7 +249,7 @@ class BridgesUiTest {
                 unbind.top() >= restart.bottom(),
                 "the destructive action is BELOW the chip row, not a fourth member of it",
             )
-            assertTrue(unbind.left() > edit.left(), "…and it is right-aligned, not sharing the chip grid")
+            assertTrue(unbind.left() > restart.left(), "…and it is right-aligned, not starting the chip grid (Turkish labels are wider than the Edit chip)")
             assertTrue(unbind.right() >= edit.right(), "…flush with the card's content edge")
             listOf(restart, stop, edit).forEach {
                 assertTrue(it.height() >= 48.dp, "every process chip keeps its 48 dp floor")
@@ -269,7 +269,7 @@ class BridgesUiTest {
 
         assertEquals(restart.top(), stop.top(), "Restart and Stop share the first row")
         assertTrue(edit.top() > restart.top(), "Edit drops to the second row instead of being squeezed")
-        assertOneHorizontalLine("编辑")
+        assertOneHorizontalLine("Düzenle")
         listOf(restart, stop, edit).forEach {
             assertTrue(it.width() >= 96.dp, "every process chip keeps its 96 dp width floor")
             assertTrue(it.right() <= 320.dp, "no chip is pushed out of the viewport")
@@ -282,8 +282,8 @@ class BridgesUiTest {
     @Test
     fun atTwoHundredPercentTypeActionsGrowAndWrap() =
         zhScene(390, fontScale = 2f, items = listOf(runningBridge())) {
-            assertOneHorizontalLine("编辑")
-            assertOneHorizontalLine("重启")
+            assertOneHorizontalLine("Düzenle")
+            assertOneHorizontalLine("Yeniden başlat")
             listOf(
                 str(Res.string.bridge_runner_restart), str(Res.string.bridge_runner_stop),
                 str(Res.string.bridge_edit),
@@ -309,7 +309,7 @@ class BridgesUiTest {
     @Test
     fun theDestructiveActionIsNamedForWhatItDoesAndPromisesTheSheet() =
         zhScene(390, items = listOf(runningBridge())) {
-            assertEquals("解除桥接…", str(Res.string.bridge_unbind))
+            assertEquals("Bağlantıyı kes…", str(Res.string.bridge_unbind))
             assertTrue(str(Res.string.bridge_unbind).endsWith("…"), "the ellipsis is part of the spec")
             action(str(Res.string.bridge_unbind)).assertExists()
             assertFalse(present(str(Res.string.share_revoke)), "the bridge card no longer borrows 撤销")

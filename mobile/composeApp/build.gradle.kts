@@ -61,7 +61,7 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.extended)
             implementation(libs.compose.ui)
-            implementation(libs.compose.resources) // localized strings (en default, values-zh)
+            implementation(libs.compose.resources) // localized strings (en default, values-tr, values-tk)
             implementation(project(":protocol"))
             implementation(project(":observability"))
             implementation(libs.kotlinx.coroutines.core)
@@ -239,9 +239,9 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     // laptop produced a half-Chinese English screenshot). marketing/site/generate-assets.sh pins it
     // per language; unset, nothing changes.
     providers.environmentVariable("CCP_CAPTURE_LOCALE").orNull?.let { tag ->
-        val zh = tag.startsWith("zh")
-        systemProperty("user.language", if (zh) "zh" else "en")
-        systemProperty("user.country", if (zh) "CN" else "US")
+        val lang = tag.substringBefore('-').lowercase().takeIf { it in setOf("tr", "tk") } ?: "en"
+        systemProperty("user.language", lang)
+        systemProperty("user.country", when (lang) { "tr" -> "TR"; "tk" -> "TM"; else -> "US" })
     }
     doFirst { testStore.delete(); testCrashLog.delete() }
 }

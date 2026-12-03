@@ -1,0 +1,1 @@
+Linux kompýuterdäki kodlama agentlerini telefondan Tailscale arkaly dolandyryň

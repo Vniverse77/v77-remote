@@ -1,0 +1,4 @@
+Pair by code: new field for the computer's Tailscale address, with one-tap picks for computers you already paired.
+App languages: English, Turkish and Turkmen (Chinese removed).
+Approval notifications with Allow once / Deny buttons (opt-in, works in the background over Tailscale).
+Open-source QR scanner (CameraX + ZXing), no Google ML Kit. Signed with the V77 Remote release key.

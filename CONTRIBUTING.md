@@ -44,7 +44,7 @@ Manual smoke of the daemon against a real `claude`: run a local relay and drive 
 ## Things that bite
 
 - **Wire compatibility**: the daemon and the apps ship and update on independent schedules. Anything serialized in `:protocol` (frames, models, routes) must stay backward-compatible — additive changes with defaults, no renames/retypes. Say in your PR how an old peer handles the change.
-- **Two READMEs**: `README.md` and `README.zh-CN.md` are maintained in lockstep. Touch one → touch both.
+- **Languages**: the app ships only English, Turkish and Turkmen (`values`, `values-tr`, `values-tk`). Add every new string to all three.
 - **claude CLI drift**: the daemon depends on three subtle stream-json behaviors (mid-turn message queueing/injection, `AskUserQuestion` answer shape). After bumping your local claude, `python3 scripts/probe-claude-wire.py` regression-checks them (uses real quota).
 - **xcodegen**: `iosApp/iosApp.xcodeproj` is generated from `iosApp/project.yml`. Persist project changes in the yml, not in Xcode.
 

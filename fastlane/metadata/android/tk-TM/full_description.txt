@@ -1,0 +1,23 @@
+V77 Remote öz Linux kompýuteriňizde işleýän kodlama agentlerini Android telefondan dolandyrmaga mümkinçilik berýär. Agent kompýuterde işlemegini dowam etdirýär. Telefon onuň çykyşyny görkezýär, rugsat soraglaryna jogap berýär, sessiýalary dowam etdirýär we üýtgeşmeleri (diff) görkezýär. Claude Code, OpenAI Codex, Google Antigravity (synag) we beýleki buýruk setiri agentleri goldanylýar.
+
+Bu, heypandax tarapyndan döredilen Pairlet taslamasynyň şahasydyr (MIT ygtyýarnamasy). Uzakdan dolandyryş pikiri, protokol we programmanyň köp bölegi olaryň işidir. Bu şaha birikme usulyny üýtgedýär we daşky hyzmatlary aýyrýar.
+
+Nähili işleýär
+* V77 Remote daemon-y Linux kompýutere (x86_64) gurnaýarsyňyz. Ol taslamanyň goýberişler sahypasyndan aýratyn ýüklenýär; onsuz programma peýdaly hiç zat etmeýär.
+* Telefon daemon-a Tailscale arkaly göni birikýär. Daşky relay we hasap ýok. Iki enjam hem şol bir Tailscale toruna girmeli. Tailscale-den daşary salgylar ret edilýär.
+* Telefon bilen kompýuteriň arasyndaky maglumatlar başdan-aýak şifrlenýär.
+* Daemon-yň çap edýän QR koduny skaner ediň ýa-da kompýuteriň Tailscale salgysyny we 6 sanly kody giriziň.
+
+Gizlinlik
+* Telemetriýa, analitika, ýalňyşlyk hasabaty we mahabat ýok.
+* Google hyzmatlary we push hyzmaty ýok. Programma diňe jübütlenen kompýuteriňiz bilen gürleşýär.
+* Programma kamerany (QR jübütleme), mikrofony (islege görä ses girizmek) we bildirişleri soraýar.
+
+Kompýutersiz hem synap bilersiňiz: ilkinji ekranda "Onuň ýerine demony synlaň" saýlaň.
+
+Çäklendirmeler
+* Tailscale hökmany we özüňiziň gurnaýan aýratyn programmaňyzdyr.
+* Diňe Linux kompýuterler. Agentleriň goldaýan zatlary tapawutlanýar (mysal üçin käbirinde tassyklama soraglary ýa-da diff görnüşi ýok).
+* Bu prototipdir.
+
+Çeşme kody, meseleler we daemon ýüklemek: https://github.com/Vniverse77/v77-remote

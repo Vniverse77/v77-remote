@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ per-app language picker (Settings → Apps → CC Pocket → Language). -->
+<!-- Android 13+ per-app language picker (Settings → Apps → V77 Remote → Language). Only en, tr, tk. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
-    <locale android:name="zh" />
+    <locale android:name="tr" />
+    <locale android:name="tk" />
 </locale-config>
