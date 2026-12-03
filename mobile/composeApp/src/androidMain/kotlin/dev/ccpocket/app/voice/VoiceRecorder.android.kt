@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.sqrt
 
@@ -35,6 +36,7 @@ fun initVoice(activity: ComponentActivity) {
 
 internal object VoiceHost {
     lateinit var appContext: Context
+    val isInitialized: Boolean get() = ::appContext.isInitialized
     var launch: (() -> Unit)? = null
     var pending: CompletableDeferred<Boolean>? = null
 }
@@ -57,18 +59,9 @@ actual class VoiceRecorder actual constructor() {
         ensureMicPermission()
         val ctx = VoiceHost.appContext
         val f = File(ctx.cacheDir, "voice-${System.currentTimeMillis()}.m4a")
-        @Suppress("DEPRECATION")
-        val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(ctx) else MediaRecorder()
-        r.setAudioSource(MediaRecorder.AudioSource.MIC)
-        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-        r.setAudioSamplingRate(VOICE_SAMPLE_RATE)
-        r.setAudioChannels(1)
-        r.setAudioEncodingBitRate(VOICE_BIT_RATE)
-        r.setOutputFile(f.path)
-        r.setOnErrorListener { _, _, _ -> onInterrupted() } // server death / mic stolen mid-capture
-        r.prepare()
-        r.start()
+        val r = startMediaRecorder(ctx, f, explicitSampleRate = true)
+            ?: startMediaRecorder(ctx, f, explicitSampleRate = false)
+            ?: throw IllegalStateException("MediaRecorder failed to start")
         recorder = r
         file = f
         startedMs = System.currentTimeMillis()
@@ -78,6 +71,31 @@ actual class VoiceRecorder actual constructor() {
                 val amp = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
                 _levels.emit(sqrt(amp / 32767f).coerceIn(0f, 1f)) // sqrt: keeps quiet speech visible
             }
+        }
+    }
+
+    private fun startMediaRecorder(ctx: Context, outFile: File, explicitSampleRate: Boolean): MediaRecorder? {
+        @Suppress("DEPRECATION")
+        val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(ctx) else MediaRecorder()
+        return try {
+            r.setAudioSource(if (explicitSampleRate) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            if (explicitSampleRate) {
+                r.setAudioSamplingRate(VOICE_SAMPLE_RATE)
+                r.setAudioEncodingBitRate(VOICE_BIT_RATE)
+            }
+            r.setAudioChannels(1)
+            r.setOutputFile(outFile.path)
+            r.setOnErrorListener { _, _, _ -> onInterrupted() } // server death / mic stolen mid-capture
+            r.prepare()
+            r.start()
+            r
+        } catch (_: Throwable) {
+            runCatching { r.reset() }
+            runCatching { r.release() }
+            runCatching { outFile.delete() }
+            null
         }
     }
 
@@ -115,17 +133,22 @@ actual class VoiceRecorder actual constructor() {
     }
 }
 
-private suspend fun ensureMicPermission() {
+internal suspend fun ensureMicPermission() {
+    if (!VoiceHost.isInitialized) throw VoicePermissionDenied()
     val ctx = VoiceHost.appContext
     if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return
     val launch = VoiceHost.launch ?: throw VoicePermissionDenied()
     val pending = CompletableDeferred<Boolean>()
-    VoiceHost.pending = pending
-    launch()
+    withContext(Dispatchers.Main.immediate) {
+        VoiceHost.pending?.complete(false)
+        VoiceHost.pending = pending
+        launch()
+    }
     if (!pending.await()) throw VoicePermissionDenied()
 }
 
 actual fun openAppSettings() {
+    if (!VoiceHost.isInitialized) return
     val ctx = VoiceHost.appContext
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

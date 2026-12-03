@@ -252,9 +252,10 @@ fun TruncatedNote(fullChars: Int) {
  */
 @Composable
 fun MarkdownText(text: String, color: Color) {
-    val shown = renderClip(text)
+    val shown = remember(text) { renderClip(text) }
+    val blocks = remember(shown) { parseBlocks(shown) }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        MdBlocks(parseBlocks(shown), color)
+        MdBlocks(blocks, color)
         if (shown.length < text.length) TruncatedNote(text.length)
     }
 }
@@ -529,8 +530,9 @@ private fun MdLine(raw: String, color: Color) {
         line.isBlank() -> Spacer(Modifier.height(LocalMdParagraphGap.current))
         mdHeadingLevel(line) != null -> {
             val level = mdHeadingLevel(line)!!
+            val heading = remember(line, level) { inline(line.drop(level).trim()) }
             LinkifiedText(
-                inline(line.drop(level).trim()),
+                heading,
                 color = color,
                 fontWeight = FontWeight.Bold,
                 fontSize = (when (level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp }) * scale,
@@ -538,12 +540,16 @@ private fun MdLine(raw: String, color: Color) {
         }
         trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ") -> {
             val indent = (line.length - trimmed.length).coerceAtMost(8)
+            val bullet = remember(trimmed) { inline(trimmed.drop(2)) }
             Row(Modifier.padding(start = (indent * 3).dp)) {
                 Text("•  ", color = color, fontSize = body)
-                LinkifiedText(inline(trimmed.drop(2)), color = color, fontSize = body)
+                LinkifiedText(bullet, color = color, fontSize = body)
             }
         }
-        else -> LinkifiedText(inline(line), color = color, fontSize = body)
+        else -> {
+            val parsed = remember(line) { inline(line) }
+            LinkifiedText(parsed, color = color, fontSize = body)
+        }
     }
 }
 
@@ -592,7 +598,7 @@ internal fun inline(s: String): AnnotatedString = buildAnnotatedString {
             }
             s.startsWith("**", i) -> {
                 val e = s.indexOf("**", i + 2)
-                if (e >= 0) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(s.substring(i + 2, e)) }; i = e + 2 }
+                if (e >= 0) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(s.substring(i + 2, e))) }; i = e + 2 }
                 else { append("**"); i += 2 }
             }
             s[i] == '`' -> {

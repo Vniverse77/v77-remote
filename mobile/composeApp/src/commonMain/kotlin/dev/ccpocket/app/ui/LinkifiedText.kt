@@ -203,11 +203,26 @@ private class BottomPP(val gap: Int) : PopupPositionProvider {
 
 private fun hitOf(lr: TextLayoutResult?, items: List<LinkEntity>, p: Offset): LinkEntity? {
     if (lr == null || p.y < 0f || p.y > lr.size.height) return null
+    val len = lr.layoutInput.text.length
+    if (len == 0) return null
     val o = lr.getOffsetForPosition(p)
-    val e = items.firstOrNull { o >= it.start && o < it.end } ?: return null
-    val r = runCatching { lr.getBoundingBox(o) }.getOrNull() ?: return e
-    val ok = p.x >= r.left - 2f && p.x <= r.right + 2f && p.y >= r.top && p.y <= r.bottom
-    return if (ok) e else null
+    // getOffsetForPosition returns the nearest cursor offset, which rounds up to charIndex + 1 on the
+    // right half of a glyph (and equals entity.end on the right half of a link's final character).
+    // Check both o and o - 1 against their character bounding box + line vertical bounds so taps on
+    // high-DPI phones hit reliably across the entire link while non-link whitespace still misses.
+    val candidates = if (o > 0) intArrayOf(o, o - 1) else intArrayOf(o)
+    for (idx in candidates) {
+        if (idx !in 0 until len) continue
+        val e = items.firstOrNull { idx >= it.start && idx < it.end } ?: continue
+        val r = runCatching { lr.getBoundingBox(idx) }.getOrNull() ?: return e
+        val line = runCatching { lr.getLineForOffset(idx) }.getOrNull()
+        val top = line?.let { lr.getLineTop(it) } ?: r.top
+        val bottom = line?.let { lr.getLineBottom(it) } ?: r.bottom
+        if (p.x >= r.left - 6f && p.x <= r.right + 6f && p.y >= top - 4f && p.y <= bottom + 4f) {
+            return e
+        }
+    }
+    return null
 }
 
 private fun styled(src: AnnotatedString, items: List<LinkEntity>, onOpen: (LinkEntity) -> Unit, onTake: (LinkEntity) -> Unit): AnnotatedString {

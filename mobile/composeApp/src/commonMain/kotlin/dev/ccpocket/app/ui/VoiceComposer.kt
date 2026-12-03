@@ -70,6 +70,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.ccpocket.app.media.imagePasteReceiver
 import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.data.VoiceBarMode
 import dev.ccpocket.app.data.VoiceComposerReason
@@ -119,6 +120,8 @@ fun ComposerField(
     /** false inside a host that already frames the composer (Chat Rhythm v1's one container): no fill, no
      *  hairline of its own — one border around field and tools instead of a frame inside a frame. */
     framed: Boolean = true,
+    /** Optional rich-content image paste handler (Android clipboard/keyboard image paste). */
+    onPasteImages: ((List<ByteArray>) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
     // The TEXT owns the field's inset, not the field itself. A shared outer `horizontal = 14.dp` also
@@ -141,7 +144,8 @@ fun ComposerField(
             cursorBrush = SolidColor(Tok.accent),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = textEndInset, top = 11.dp, bottom = 11.dp)
-                .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m },
+                .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m }
+                .let { m -> onPasteImages?.let { m.imagePasteReceiver(it) } ?: m },
         )
         if (state.text.isEmpty()) {
             Text(
