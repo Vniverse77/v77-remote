@@ -24,7 +24,7 @@ class DirectoryService(
     private val kimiCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.kimi.KimiTranscriptScanner.cwdsByNewest() },
     private val zcodeCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.zcode.ZCodeTranscriptScanner.cwdsByNewest() },
     private val dshCwds: () -> Map<String, Long> = { dev.ccpocket.daemon.dsh.DshTranscriptScanner.cwdsByNewest() },
-    private val liveClaudeCwds: () -> Set<String> = LiveProcesses::claudeCwds,
+    private val liveClaudeCwds: () -> Set<String> = LiveProcesses::claudeCwdsOutsideTmux,
     private val liveCodexCwds: () -> Set<String> = LiveProcesses::codexCwds,
     private val activeCodexSessions: (Set<String>) -> Map<String, dev.ccpocket.protocol.SessionSummary> =
         dev.ccpocket.daemon.codex.CodexTranscriptScanner::activeSummaries,

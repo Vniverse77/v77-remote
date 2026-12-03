@@ -814,6 +814,9 @@ class ResetInventoryTest {
             filesShowHidden              K K K K K K K K
             memoFeatureOn                K K K K K K K K
             memoOpen                     K K K K K K K K
+            tmuxSessions                 K K K K K K K K
+            tmuxScreens                  K K K K K K K K
+            tmuxOpen                     K K K K K K K K
         """.trimIndent()
 
         val EXPECTED: Map<String, String> by lazy {

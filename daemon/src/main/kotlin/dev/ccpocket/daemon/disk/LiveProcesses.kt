@@ -37,6 +37,32 @@ object LiveProcesses {
     private fun claudeCwdsOf(pids: Set<Long>): Set<String> = cwdsOf(pids).orEmpty()
 
     /**
+     * V77 tmux attach: [claudeCwds] for the PROJECT LIST only, without claude processes that run inside tmux.
+     * Those are the always-on claude-rc sessions, which the phone shows as tmux rows instead of a second
+     * "open session" it could resume (two writers on one transcript). Safety probes keep using [claudeCwds].
+     */
+    fun claudeCwdsOutsideTmux(): Set<String> =
+        claudeOutsideTmuxMemo.get(System.currentTimeMillis(), ::claudePidsOutsideTmux, ::claudeCwdsOf)
+
+    private val claudeOutsideTmuxMemo = CwdMemo()
+
+    private fun claudePidsOutsideTmux(): Set<Long> = claudePids().filterTo(HashSet()) { pid ->
+        val h = ProcessHandle.of(pid).orElse(null) ?: return@filterTo false
+        !hasTmuxAncestor(h)
+    }
+
+    private fun hasTmuxAncestor(p: ProcessHandle): Boolean {
+        var cur: ProcessHandle? = p.parent().orElse(null)
+        var hops = 0
+        while (cur != null && hops++ < 64) {
+            val cmd = cur.info().command().orElse("")
+            if (cmd.substringAfterLast('/') == "tmux" || cmd.substringAfterLast('/').startsWith("tmux:")) return true
+            cur = cur.parent().orElse(null)
+        }
+        return false
+    }
+
+    /**
      * Working directories of `codex` CLI processes that are NOT children of this daemon. Codex keeps its
      * rollout files under one global tree, so the project list cannot map a cwd to one particular rollout.
      * This coarse project-level view therefore uses process cwd; [externalCodexAt] separately uses the
@@ -141,6 +167,7 @@ object LiveProcesses {
     internal fun clearForTest() {
         codexCwdMemo.clear()
         claudeCwdMemo.clear()
+        claudeOutsideTmuxMemo.clear()
     }
 
     /** Exact basename match, separator-agnostic so the process probe behaves on Unix and Windows paths. */

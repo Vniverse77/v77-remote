@@ -1,0 +1,1 @@
+Telefon artık bilgisayarın Claude RC ve Antigravity RC tmux oturumlarını gösterir ve içlerine yazabilir.

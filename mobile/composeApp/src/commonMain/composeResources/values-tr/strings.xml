@@ -2360,4 +2360,9 @@
     <string name="bg_notify_channel_service">Bağlantı</string>
     <string name="bg_notify_battery_hint">Bildirimler geç gelirse V77 Remote'u Kısıtlanmamış pil kullanımına ayarla.</string>
     <string name="bg_notify_battery_open">Pil ayarları</string>
+    <string name="tmux_section">Ajan terminalleri</string>
+    <string name="tmux_loading">Terminal okunuyor…</string>
+    <string name="tmux_unreachable">Bu terminal okunamadı.</string>
+    <string name="tmux_input_hint">Buraya yaz…</string>
+    <string name="tmux_send">Gönder</string>
 </resources>

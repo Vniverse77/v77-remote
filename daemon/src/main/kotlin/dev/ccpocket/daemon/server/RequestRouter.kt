@@ -187,6 +187,8 @@ class RequestRouter(
     /** Voice input v2's transcript refine. Null = not wired: no agent is advertised and every refine is dropped. */
     private val transcriptRefine: dev.ccpocket.daemon.transcribe.TranscriptRefineService? = null,
     private val daemonUpdater: dev.ccpocket.daemon.update.DaemonUpdateController? = null,
+    // V77 tmux attach: mirrors the always-on claude-rc / agy-rc tmux sessions (owner only)
+    private val tmux: dev.ccpocket.daemon.tmux.TmuxService = dev.ccpocket.daemon.tmux.TmuxService(),
 ) {
     /** Both transports attach their owner push targets through the router they already hold (issue #360). */
     internal val managedSessionService: dev.ccpocket.daemon.session.ManagedSessionService? get() = managedSessions
@@ -627,6 +629,19 @@ class RequestRouter(
                 if (isOwner(origin)) {
                     scope.launch { emitArchivedSessions(sink, caps) }
                 }
+
+            // V77 tmux attach: off the inbound pump (each call forks tmux). Owner only — a bridge/guest gets no reply.
+            is dev.ccpocket.protocol.ListTmuxSessions -> if (isOwner(origin)) scope.launch {
+                sink.emit(dev.ccpocket.protocol.TmuxSessions(tmux.list()))
+            }
+            is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }
+            is dev.ccpocket.protocol.SendTmux -> if (isOwner(origin)) scope.launch {
+                val err = tmux.send(frame)
+                // give the program a moment to redraw, then answer with the new screen
+                kotlinx.coroutines.delay(if (err == null) 350 else 0)
+                val screen = tmux.read(dev.ccpocket.protocol.ReadTmux(frame.id))
+                sink.emit(if (err != null) screen.copy(error = err) else screen)
+            }
 
             // project-pin sync (issue #362): OWNER-ONLY and deliberately NOT launched — both transports hand it
             // over in receive order, so one connection's fetch and operation batches commit in the order sent.

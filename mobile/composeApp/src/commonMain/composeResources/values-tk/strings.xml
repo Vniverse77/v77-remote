@@ -2360,4 +2360,9 @@
     <string name="bg_notify_channel_service">Birikme</string>
     <string name="bg_notify_battery_hint">Bildirişler giç gelse, V77 Remote üçin batareýany çäksiz ulanmagy saýlaň.</string>
     <string name="bg_notify_battery_open">Batareýa sazlamalary</string>
+    <string name="tmux_section">Agent terminallary</string>
+    <string name="tmux_loading">Terminal okalýar…</string>
+    <string name="tmux_unreachable">Bu terminaly okap bolmady.</string>
+    <string name="tmux_input_hint">Şu ýere ýazyň…</string>
+    <string name="tmux_send">Iber</string>
 </resources>

@@ -2357,4 +2357,9 @@
     <string name="bg_notify_channel_service">Connection</string>
     <string name="bg_notify_battery_hint">If notifications arrive late, set V77 Remote to Unrestricted battery use.</string>
     <string name="bg_notify_battery_open">Battery settings</string>
+    <string name="tmux_section">Agent terminals</string>
+    <string name="tmux_loading">Reading the terminal…</string>
+    <string name="tmux_unreachable">Could not read this terminal.</string>
+    <string name="tmux_input_hint">Type here…</string>
+    <string name="tmux_send">Send</string>
 </resources>

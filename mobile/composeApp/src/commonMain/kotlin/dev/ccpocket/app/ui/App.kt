@@ -352,6 +352,7 @@ fun App(scope: CoroutineScope) {
     dev.ccpocket.app.SystemBackHandler(enabled = fleetOpen || inboxOpen) {
         if (inboxOpen) inboxOpen = false else fleetOpen = false
     }
+    dev.ccpocket.app.SystemBackHandler(enabled = repo.tmuxOpen.value != null) { repo.closeTmux() }
     // appearance (issue #63): PocketTheme resolves the persisted mode against the OS, so a SYSTEM pick tracks a
     // live system flip while the app is foregrounded and LIGHT/DARK force it.
     PocketTheme(mode = repo.themeMode.value, accent = repo.accentTheme.value, fontScale = repo.fontScale.value) {
@@ -462,6 +463,7 @@ fun App(scope: CoroutineScope) {
                                     )
                                 }
                             }
+                            repo.tmuxOpen.value?.let { id -> dev.ccpocket.app.ui.tmux.TmuxScreen(repo, id) }
                             if (fleetOpen) NavBarPadded { dev.ccpocket.app.ui.fleet.FleetHomeScreen(repo, onBack = { fleetOpen = false }, onOpenInbox = { inboxOpen = true }) }
                             if (inboxOpen) NavBarPadded { dev.ccpocket.app.ui.fleet.AttentionInboxScreen(repo) { inboxOpen = false } }
                         }
@@ -1510,6 +1512,7 @@ internal fun DirectoryScreen( // internal: the Entry Flow hierarchy is asserted 
                     contentPadding = PaddingValues(bottom = approvalClearance),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    item(key = "tmux") { dev.ccpocket.app.ui.tmux.TmuxSection(repo) }
                     // The view-mode toggle rides the FIRST section label (issue #260): it used to sit in the
                     // search row, which no longer exists. `firstLabel` is claimed at list-BUILD time (this
                     // lambda runs top-to-bottom on every rebuild), never from inside an item's composable —
@@ -1591,6 +1594,7 @@ internal fun DirectoryScreen( // internal: the Entry Flow hierarchy is asserted 
                     contentPadding = PaddingValues(bottom = approvalClearance),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    item(key = "tmux") { dev.ccpocket.app.ui.tmux.TmuxSection(repo) }
                     // same rule as the tree list: the toggle rides the first header, and gets a bare row of
                     // its own when the flat list leads straight into project rows (no pins, no live sessions)
                     val leadingHeader = flatRows.firstOrNull() is DirRow.Header

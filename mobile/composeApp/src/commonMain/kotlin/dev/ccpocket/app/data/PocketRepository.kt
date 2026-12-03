@@ -1229,6 +1229,18 @@ class PocketRepository(
     /** Every archived session across ALL projects (issue #202) — the cross-project archive view. Populated
      *  only by an explicit [listArchivedSessions]; each row's [SessionSummary.cwd] names its own project. */
     val archivedSessions = mutableStateListOf<SessionSummary>()
+
+    // ── V77 tmux attach: the always-on agent terminals (claude-rc, agy-rc) on the active computer ──
+    val tmuxSessions = mutableStateListOf<dev.ccpocket.protocol.TmuxSession>()
+    val tmuxScreens = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxScreen>()
+    /** The tmux session shown full screen, or null. */
+    val tmuxOpen = mutableStateOf<String?>(null)
+    fun refreshTmux() = scope.launch { runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) } }
+    fun readTmux(id: String) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id)) } }
+    fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
+        scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(id, text, key, enter)) } }
+    fun openTmux(id: String) { tmuxOpen.value = id; readTmux(id) }
+    fun closeTmux() { tmuxOpen.value = null }
     val archivedRefreshing = mutableStateOf(false)
 
     /** The last archive/restore, for the confirmation toast (issue #202). The design deliberately offers the
@@ -2388,6 +2400,7 @@ class PocketRepository(
         val seenRev = directoriesRev
         presenceProbeJob = scope.launch {
             send(ListDirectories())
+            runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) }
             restoreAfterReconnect()
             delay(presenceProbeMs)
             if (sessionActive.value && directoriesRev == seenRev) launchTransport(reconnect = true, force = true)
@@ -2878,6 +2891,7 @@ class PocketRepository(
             scope.launch {
                 send(clientCaps())
                 send(ListDirectories())
+                runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) }
                 send(ListPendingApprovals)
                 if (reconnect) restoreAfterReconnect()
             }
@@ -4076,6 +4090,8 @@ class PocketRepository(
             }
             is ManagedSessionsState -> onManagedState(f) // #360 stage 2
             is DiscoveredSessions -> onManagedDiscovered(f)
+            is dev.ccpocket.protocol.TmuxSessions -> replace(tmuxSessions, f.items)
+            is dev.ccpocket.protocol.TmuxScreen -> tmuxScreens[f.id] = f
             is ArchivedSessions -> { // #202: the cross-project archive view's rows
                 replace(archivedSessions, f.items)
                 archivedRefreshing.value = false
@@ -5002,7 +5018,7 @@ class PocketRepository(
     private fun finishThinking() = transcript.finishThinking()
 
     /** Pull-to-refresh the project list (re-scans the daemon's directories + live state). */
-    fun refreshDirectories() = refreshWithSpinner(refreshing, ListDirectories())
+    fun refreshDirectories() = refreshWithSpinner(refreshing, ListDirectories()).also { refreshTmux() }
 
     /** One-shot list refresh behind a pull-to-refresh spinner: the frame handler clears [flag] when the
      *  reply lands; a safety window clears it even if no reply ever does (send() swallows transport
@@ -5013,7 +5029,7 @@ class PocketRepository(
     }
 
     /** Keep the open-project list fresh without the pull-to-refresh spinner (the daemon list is pull-only). */
-    fun refreshDirectoriesSilently() = scope.launch { runCatching { send(ListDirectories()) } }
+    fun refreshDirectoriesSilently() = scope.launch { runCatching { send(ListDirectories()); send(dev.ccpocket.protocol.ListTmuxSessions) } }
 
     /** The daemon host's Claude CLI login (Settings ▸ Account) — the latest [AuthState] push wins;
      *  the client never builds its own login state machine. Null until first fetched (or the daemon
