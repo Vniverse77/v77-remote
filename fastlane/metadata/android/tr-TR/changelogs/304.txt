@@ -1,0 +1,1 @@
+Claude RC ve Antigravity RC artık normal sohbet olarak açılıyor (balonlar, araç kartları) ve yazdığın metin terminale yazılıyor; terminal aynası kaldırıldı.

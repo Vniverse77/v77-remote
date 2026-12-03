@@ -484,7 +484,10 @@ class SessionRegistry(
                     sink.emit(PocketError(dev.ccpocket.protocol.ObservationErrors.READ_ONLY, "session is observed read-only; not available to a bridge"))
                     return ""
                 }
+                // Antigravity keeps its conversation in SQLite: read-only observe may tail it, but it has no
+                // transcriptPath (that would admit it to the take-over probes), so it is resolved here
                 val file = transcriptResolver(effectiveAgent, open.workdir, resume)
+                    ?: if (effectiveAgent == AgentKind.AGY) dev.ccpocket.daemon.agy.AgyTranscript.dbPath(resume) else null
                 if (file == null || !file.exists()) {
                     log.info("open ${resume.take(8)}… → refused: observe-only but no readable native record")
                     sink.emit(PocketError(dev.ccpocket.protocol.ObservationErrors.OBSERVE_UNAVAILABLE, "no readable record for this session on this computer — nothing was created"))

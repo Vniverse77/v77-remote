@@ -1233,14 +1233,33 @@ class PocketRepository(
     // ── V77 tmux attach: the always-on agent terminals (claude-rc, agy-rc) on the active computer ──
     val tmuxSessions = mutableStateListOf<dev.ccpocket.protocol.TmuxSession>()
     val tmuxScreens = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxScreen>()
-    /** The tmux session shown full screen, or null. */
-    val tmuxOpen = mutableStateOf<String?>(null)
+    /** A tapped agent row whose conversation id the daemon could not tell yet (the agent runs without `--resume`). */
+    val tmuxUnresolved = mutableStateOf<String?>(null)
+    /**
+     * The tmux session that hosts the OPEN chat, or null. Derived from the live list on every read (the
+     * conversation id is re-resolved by the daemon on each list), so a claude-rc restart under a new id
+     * can never leave this pointing at a stale pane. While non-null the chat is an observe view whose
+     * composer types into that pane; this app is never a second writer of the transcript.
+     */
+    val tmuxBoundId: String?
+        get() {
+            val sid = sessionKey.value ?: return null
+            if (!observing.value) return null
+            return tmuxSessions.firstOrNull { it.sessionId == sid }?.id
+        }
     fun refreshTmux() = scope.launch { runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) } }
-    fun readTmux(id: String) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id)) } }
+    fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
         scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(id, text, key, enter)) } }
-    fun openTmux(id: String) { tmuxOpen.value = id; readTmux(id) }
-    fun closeTmux() { tmuxOpen.value = null }
+    /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
+    fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
+        val sid = s.sessionId
+        val wd = s.workdir ?: s.cwd
+        if (sid == null || wd == null) { tmuxUnresolved.value = s.id; return }
+        tmuxUnresolved.value = null
+        val agent = if (s.agent == "agy") AgentKind.AGY else AgentKind.CLAUDE
+        openSession(wd, sid, title = s.label, agent = agent, observeOnly = true)
+    }
     val archivedRefreshing = mutableStateOf(false)
 
     /** The last archive/restore, for the confirmation toast (issue #202). The design deliberately offers the
@@ -1604,6 +1623,8 @@ class PocketRepository(
         val startModel: String?,
         /** issue #333 — NEW sessions only; see [openSession]. */
         val startAgentPreset: String? = null,
+        /** An agent terminal's conversation: tail it read-only, never take it over (V77 tmux). */
+        val observeOnly: Boolean = false,
     )
 
     /** The open currently in flight, claimed SYNCHRONOUSLY by [openSession] before it launches (issue #235).
@@ -3124,6 +3145,7 @@ class PocketRepository(
         lastEventSeq = lastEventSeqFor(sid),
         permissionMode = permissionMode.value,
         serviceTier = serviceTier.value,
+        observeOnly = tmuxBoundId != null, // an agent terminal's chat stays an observe view across reconnects
     )
 
     /** After the link is back: re-sync whatever page the user is parked on; reattach a live chat. */
@@ -4463,7 +4485,7 @@ class PocketRepository(
                 // we opened with, so this — not the optimistic resumeId — is what the switcher remembers)
                 rememberOpenedSession(f.workdir, f.sessionId, chatTitle.value, sessionAgent.value)
                 // Metadata survives replay independently of prompt receipts and model output.
-                transcript.setSessionNotice(f.notice)
+                transcript.setSessionNotice(if (tmuxBoundId != null) null else f.notice) // not 'driven elsewhere' text for an agent terminal's chat
                 // SessionGone recovery: the reopen landed — resend the prompt that hit the dead convo. Single
                 // shot: a second SessionGone for the resent prompt takes the honest-error branch, never a loop.
                 // Workdir-matched so a user who navigated elsewhere mid-recovery doesn't get it misdelivered.
@@ -6702,6 +6724,7 @@ class PocketRepository(
         // the moment it produces output and sending it on a resume would be a request that can only be
         // refused. Like [startModel] it is deliberately not persisted: it belongs to creating ONE session.
         startAgentPreset: String? = null,
+        observeOnly: Boolean = false,
     ): Boolean {
         // #363: resolve NEW-session defaults at the accepted click, before runOpen can be queued.
         // Null is a resolved CLI-default model too; neither dispatch nor Retry may read newer Settings.
@@ -6711,7 +6734,7 @@ class PocketRepository(
             compatibleModelForAgent(newAgent, startModel)
                 ?: compatibleModelForAgent(newAgent, defaultModelFor(newAgent))
         } else startModel
-        return beginOpen(OpenAttempt(wd, resumeId, startMode, title, newAgent ?: agent, startPermissionMode, newModel, startAgentPreset))
+        return beginOpen(OpenAttempt(wd, resumeId, startMode, title, newAgent ?: agent, startPermissionMode, newModel, startAgentPreset, observeOnly))
     }
 
     private fun beginOpen(attempt: OpenAttempt): Boolean {
@@ -6772,7 +6795,7 @@ class PocketRepository(
      *  synchronous; everything here runs on [scope] exactly as it always did. */
     private suspend fun runOpen(attempt: OpenAttempt, gen: Int) {
         if (gen != openGen) return // disconnect/demote/back may win before this queued worker gets CPU
-        val (wd, resumeId, startMode, title, agent, startPermissionMode, startModel, startAgentPreset) = attempt
+        val (wd, resumeId, startMode, title, agent, startPermissionMode, startModel, startAgentPreset, observeOnly) = attempt
         clearPromptLifecycleState() // every prompt marker/deadline belongs to the previous conversation
         sessionDegraded.value = false; degradedSendArmed = false // per-session — SessionLive re-announces the truth
         abandonVoice() // #266: a capture in flight belongs to the session we're leaving — never carry it into the next
@@ -6900,6 +6923,7 @@ class PocketRepository(
             // change it is a request that can only be refused. Gating it HERE (rather than at the picker)
             // means every caller — deep link, push tap, retry replay — inherits the same rule.
             agentPreset = startAgentPreset?.takeIf { resumeId == null },
+            observeOnly = observeOnly && resumeId != null,
             diagnostic = openObservation?.takeIf { daemonDiagnostics && paired.value?.role == BindingRole.OWNER && !demoMode.value }
                 ?.also { it.requested = true }?.context,
         )
@@ -7250,6 +7274,13 @@ class PocketRepository(
         // an evaluation, and an unregistered link never delays the prompt itself.
         registrar.trigger(TriggerReason.PROMPT_SENT)
         val c = convoId.value ?: return false
+        // an agent terminal's chat (V77 tmux): the text is typed into the pane, once per tap. No queue, no retry,
+        // no optimistic bubble — the transcript tail shows the message within ~1.5 s when the agent records it.
+        tmuxBoundId?.let { tid ->
+            if (text.isBlank()) return false
+            scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tid, text, null, true)) } }
+            return true
+        }
         openSessionId()?.let(PushDismissal::dismiss) // issue #389: typing here = looking here; clear its tray alerts
         if (includeAttachments && uploadsBusy()) return false // sends with attachments wait for uploads
         // …and for photos still compressing: only Ready photos ride the prompt and the staging list is

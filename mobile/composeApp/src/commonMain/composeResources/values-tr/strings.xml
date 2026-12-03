@@ -2361,8 +2361,16 @@
     <string name="bg_notify_battery_hint">Bildirimler geç gelirse V77 Remote'u Kısıtlanmamış pil kullanımına ayarla.</string>
     <string name="bg_notify_battery_open">Pil ayarları</string>
     <string name="tmux_section">Ajan terminalleri</string>
-    <string name="tmux_loading">Terminal okunuyor…</string>
-    <string name="tmux_unreachable">Bu terminal okunamadı.</string>
-    <string name="tmux_input_hint">Buraya yaz…</string>
-    <string name="tmux_send">Gönder</string>
+    <string name="tmux_unresolved">Bu ajan henüz konuşmasını bildirmiyor, bu yüzden sohbet olarak açılamıyor.</string>
+    <string name="tmux_reply_hint">Yanıtla…</string>
+    <string name="tmux_more">Daha fazla</string>
+    <string name="tmux_refresh">Yenile</string>
+    <string name="tmux_details">Ayrıntılar</string>
+    <string name="tmux_actions">İşlemler</string>
+    <string name="tmux_change_mode">Modu değiştir</string>
+    <string name="tmux_commands">Komutlar</string>
+    <string name="tmux_interrupt">Durdur</string>
+    <string name="tmux_dialog_keys">Diyalog tuşları</string>
+    <string name="tmux_asking">Ajan bir şey soruyor</string>
+    <string name="tmux_remote_subtitle">Uzaktan Kontrol · %1$s</string>
 </resources>

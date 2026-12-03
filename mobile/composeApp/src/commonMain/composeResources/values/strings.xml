@@ -2358,8 +2358,16 @@
     <string name="bg_notify_battery_hint">If notifications arrive late, set V77 Remote to Unrestricted battery use.</string>
     <string name="bg_notify_battery_open">Battery settings</string>
     <string name="tmux_section">Agent terminals</string>
-    <string name="tmux_loading">Reading the terminal…</string>
-    <string name="tmux_unreachable">Could not read this terminal.</string>
-    <string name="tmux_input_hint">Type here…</string>
-    <string name="tmux_send">Send</string>
+    <string name="tmux_unresolved">This agent does not report its conversation yet, so it cannot open as a chat.</string>
+    <string name="tmux_reply_hint">Reply…</string>
+    <string name="tmux_more">More</string>
+    <string name="tmux_refresh">Refresh</string>
+    <string name="tmux_details">Details</string>
+    <string name="tmux_actions">Actions</string>
+    <string name="tmux_change_mode">Change mode</string>
+    <string name="tmux_commands">Commands</string>
+    <string name="tmux_interrupt">Interrupt</string>
+    <string name="tmux_dialog_keys">Dialog keys</string>
+    <string name="tmux_asking">The agent is asking something</string>
+    <string name="tmux_remote_subtitle">Remote Control · %1$s</string>
 </resources>

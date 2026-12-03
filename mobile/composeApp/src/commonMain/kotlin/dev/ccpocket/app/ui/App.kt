@@ -352,7 +352,6 @@ fun App(scope: CoroutineScope) {
     dev.ccpocket.app.SystemBackHandler(enabled = fleetOpen || inboxOpen) {
         if (inboxOpen) inboxOpen = false else fleetOpen = false
     }
-    dev.ccpocket.app.SystemBackHandler(enabled = repo.tmuxOpen.value != null) { repo.closeTmux() }
     // appearance (issue #63): PocketTheme resolves the persisted mode against the OS, so a SYSTEM pick tracks a
     // live system flip while the app is foregrounded and LIGHT/DARK force it.
     PocketTheme(mode = repo.themeMode.value, accent = repo.accentTheme.value, fontScale = repo.fontScale.value) {
@@ -463,7 +462,6 @@ fun App(scope: CoroutineScope) {
                                     )
                                 }
                             }
-                            repo.tmuxOpen.value?.let { id -> dev.ccpocket.app.ui.tmux.TmuxScreen(repo, id) }
                             if (fleetOpen) NavBarPadded { dev.ccpocket.app.ui.fleet.FleetHomeScreen(repo, onBack = { fleetOpen = false }, onOpenInbox = { inboxOpen = true }) }
                             if (inboxOpen) NavBarPadded { dev.ccpocket.app.ui.fleet.AttentionInboxScreen(repo) { inboxOpen = false } }
                         }
@@ -2976,6 +2974,11 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             // collapsible context region. Only facts the daemon actually supplied appear — no branch (it is
             // per-session truth, not a project fact), no timestamp, no duration.
             val machineName = repo.paired.value?.displayName()
+            // agent terminal chat (V77 tmux): the pane's state (busy / mode / waiting dialog) drives the controls;
+            // its text is never shown
+            val tmuxId = repo.tmuxBoundId
+            val tmuxPane = if (tmuxId != null) dev.ccpocket.app.ui.tmux.rememberTmuxPane(repo, tmuxId) else null
+            var tmuxPanel by remember { mutableStateOf(false) }
             val modelLabel = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
             val switchLabel = stringResource(Res.string.switcher_open)
             val modeLabel = stringResource(
@@ -2985,7 +2988,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             // Grouped, not one fact per line. Listed vertically, an ordinary session's five short facts
             // plus the path plus the action outgrew the expanded region's bound on a standard iPhone, and
             // Session info ended up below the fold. Two rows of the SAME facts fit with room to spare.
-            val contextLines = buildList {
+            val ordinaryContext = buildList {
                 // what is answering, under which rules, as which model. The model joins only once it is
                 // known — a pre-first-turn session (lazy start #61) has none until init names it (#96).
                 // Chat Rhythm v1: the collapsed header leaves the model out — the composer's model chip is where
@@ -3014,6 +3017,9 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 // know an IM bot, not a person, is driving this conversation
                 repo.sessionOrigin.value?.let { add(ContextLine("via $it")) }
             }
+            val contextLines = if (tmuxId != null) {
+                listOf(ContextLine(stringResource(Res.string.tmux_remote_subtitle, machineName ?: "")))
+            } else ordinaryContext
             ChatHeader(
                 title = repo.chatTitle.value ?: stringResource(Res.string.chat_title),
                 summary = contextLines,
@@ -3032,7 +3038,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 // (repo.phase, its connection badge; NewSessionDock itself takes none), and Ready is the open path's
                 // own line between "may arrive" and "cannot arrive" (#340).
                 val newSessionAvailable = repo.phase.value == ConnPhase.Ready
-                NewSessionHeaderButton(
+                if (tmuxId == null) NewSessionHeaderButton(
                     available = newSessionAvailable,
                     onClick = {
                         when {
@@ -3045,6 +3051,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     },
                 )
+                if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxPane?.busy == true) { showSessionInfo = true }
                 if (!repo.observing.value) {
                     Spacer(Modifier.width(6.dp))
                     // the streaming chip is gone from here: execution state (issue #52) is now the pinned
@@ -3355,7 +3362,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 }
             } else if (questionAsk != null && cardOwnsInput) {
                 // composer yields while the card's field has the keyboard
-            } else if (repo.observing.value) {
+            } else if (repo.observing.value && repo.tmuxBoundId == null) {
                 val observation = repo.sessionObservation.value
                 if (observation?.readOnly == true) {
                     // read-only by policy (docs/design/DOTS-SESSION-OBSERVABILITY.md §4.3): no "Continue here", no send —
@@ -3489,6 +3496,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     } else {
                         val failed = voiceState as? VoiceState.Failed
+                        tmuxPane?.dialog?.let { d -> if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxDialogCard(repo, tmuxId, d) }
+                        if (tmuxId != null && tmuxPanel) dev.ccpocket.app.ui.tmux.TmuxActionsPanel(repo, tmuxId, tmuxPane?.mode) { tmuxPanel = false }
                         // the computer is slow to answer: not a failure, but Mic offers the same retry
                         val stillWaiting = voiceState is VoiceState.StillWaiting
                         // Two-layer composer (issue #157 follow-up, design: mobile-composer.jsx): the field
@@ -3556,7 +3565,9 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     composer,
                                     // the placeholder names the REAL backend of this session — a Codex/OpenCode/Kimi
                                     // conversation invited you to "Message Claude…" for as long as it was hardcoded
-                                    placeholder = if (repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty()) {
+                                    placeholder = if (tmuxId != null) {
+                                        stringResource(Res.string.tmux_reply_hint)
+                                    } else if (repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty()) {
                                         stringResource(Res.string.add_message_hint)
                                     } else {
                                         stringResource(Res.string.message_agent_hint, agentName(repo.sessionAgent.value ?: AgentKind.CLAUDE))
@@ -3587,10 +3598,16 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // status slot stands in Send's place instead of a Send that does nothing
                                 val sendWaits = uploadsBusy || (compressing && stagedContent)
                                 val showSend = stagedContent && !sendWaits
-                                val showStop = repo.streaming.value
+                                val showStop = if (tmuxId != null) tmuxPane?.busy == true else repo.streaming.value
                                 ComposerAccessoryLane(
                                     actionCount = (if (showStop) 1 else 0) + (if (sendWaits || showSend) 1 else 0),
                                     leading = {
+                                        if (tmuxId != null) {
+                                            // "+" opens the GUI actions (each is a tmux key or command in the background)
+                                            dev.ccpocket.app.ui.tmux.TmuxPlusButton(tmuxPanel) { tmuxPanel = !tmuxPanel }
+                                            dev.ccpocket.app.ui.tmux.TmuxModeChip(repo, tmuxId, tmuxPane?.mode)
+                                            return@ComposerAccessoryLane
+                                        }
                                         val attachInteraction = remember { MutableInteractionSource() }
                                         val attachPressed by attachInteraction.collectIsPressedAsState()
                                         // "+" now opens the attach sheet (Photo · File) and rotates into "×" while
@@ -3614,7 +3631,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                         ModelChip(
                                             label = modelChipLabel(repo.model.value).ifBlank { stringResource(Res.string.value_model_default) },
                                             open = showModelSheet,
-                                            enabled = !repo.streaming.value,
+                                            enabled = !repo.streaming.value && repo.tmuxBoundId == null,
                                             contentDescription = stringResource(Res.string.qa_model),
                                             // relaxed on the accessory row (mobile-composer.jsx; desktop keeps 82), and
                                             // lowered by the lane itself when that keeps the tool row on one line
@@ -3639,7 +3656,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                         // the ■ stays put while a turn runs; typed text adds Send NEXT TO it instead
                                         // of replacing it — mirrors Claude Code, where interrupt (Esc) and
                                         // queue-a-message (Enter) coexist
-                                        if (showStop) StopButton(actionModifier) { repo.cancelTurn() }
+                                        if (showStop) StopButton(actionModifier) { if (tmuxId != null) repo.sendTmux(tmuxId, key = "Escape") else repo.cancelTurn() }
                                         if (uploadsBusy) {
                                             UploadStatusSlot(
                                                 stringResource(

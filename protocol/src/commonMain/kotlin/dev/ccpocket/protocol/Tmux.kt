@@ -29,6 +29,11 @@ data class TmuxSession(
     /** Another terminal is attached to it right now. */
     val attached: Boolean = false,
     val cwd: String? = null,
+    /** The agent conversation this pane hosts (claude `--resume`/`--session-id`, agy `--conversation`), read from
+     *  the live process on every list, or null when it cannot be told. The phone opens it as a normal chat. */
+    val sessionId: String? = null,
+    /** The hosting agent process's working directory (what OpenSession needs next to [sessionId]). */
+    val workdir: String? = null,
 )
 
 /** daemon -> phone: reply to [ListTmuxSessions]. */

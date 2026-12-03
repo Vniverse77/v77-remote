@@ -2361,8 +2361,16 @@
     <string name="bg_notify_battery_hint">Bildirişler giç gelse, V77 Remote üçin batareýany çäksiz ulanmagy saýlaň.</string>
     <string name="bg_notify_battery_open">Batareýa sazlamalary</string>
     <string name="tmux_section">Agent terminallary</string>
-    <string name="tmux_loading">Terminal okalýar…</string>
-    <string name="tmux_unreachable">Bu terminaly okap bolmady.</string>
-    <string name="tmux_input_hint">Şu ýere ýazyň…</string>
-    <string name="tmux_send">Iber</string>
+    <string name="tmux_unresolved">Bu agent entek söhbetdeşligini habar bermeýär, şonuň üçin çat hökmünde açyp bolmaýar.</string>
+    <string name="tmux_reply_hint">Jogap ýaz…</string>
+    <string name="tmux_more">Has köp</string>
+    <string name="tmux_refresh">Täzele</string>
+    <string name="tmux_details">Jikme-jiklikler</string>
+    <string name="tmux_actions">Amallar</string>
+    <string name="tmux_change_mode">Tertibi çalyş</string>
+    <string name="tmux_commands">Buýruklar</string>
+    <string name="tmux_interrupt">Bes et</string>
+    <string name="tmux_dialog_keys">Dialog düwmeleri</string>
+    <string name="tmux_asking">Agent bir zat soraýar</string>
+    <string name="tmux_remote_subtitle">Uzakdan dolandyryş · %1$s</string>
 </resources>

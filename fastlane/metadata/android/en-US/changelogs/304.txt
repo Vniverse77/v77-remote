@@ -1,0 +1,1 @@
+Claude RC and Antigravity RC now open as normal chats (bubbles, tool cards) and the composer types into their terminals; the terminal mirror is gone.

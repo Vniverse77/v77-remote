@@ -261,6 +261,7 @@ class ObserveSession(
             fun forAgent(agent: AgentKind): Reader = when (agent) {
                 AgentKind.CODEX -> CodexReader()
                 AgentKind.CLAUDE -> ClaudeReader
+                AgentKind.AGY -> AgyReader()
                 else -> InertReader // no per-session file → never admitted to observe (SessionRegistry)
             }
         }
@@ -293,6 +294,29 @@ class ObserveSession(
         )
         override fun title(file: Path, workdir: String, sessionId: String): String? =
             runCatching { TranscriptScanner.summarize(file)?.title }.getOrNull()
+    }
+
+    /** Antigravity's SQLite conversation. A tool row changes status AFTER it was first seen, so a changed db is
+     *  answered with the full tail window (never a delta); an unchanged one with an empty delta (nothing to send). */
+    private class AgyReader : Reader {
+        private var last: dev.ccpocket.daemon.agy.AgyTranscript.Fingerprint? = null
+        override val retryRead: Boolean get() = true // the live db changes through its WAL, not the main file's mtime
+        override fun slice(file: Path, sinceSeq: Long?): dev.ccpocket.daemon.disk.ReplaySlice {
+            val fp = dev.ccpocket.daemon.agy.AgyTranscript.fingerprint(file)
+            if (fp != null && fp == last) {
+                return dev.ccpocket.daemon.disk.ReplaySlice(emptyList(), lastSeq = sinceSeq, delta = true)
+            }
+            val s = dev.ccpocket.daemon.agy.AgyTranscript.read(file)
+            if (s.quality != "unavailable") last = fp
+            return s
+        }
+        override fun page(file: Path, beforeSeq: Long, limit: Int) = dev.ccpocket.daemon.agy.AgyTranscript.page(file, beforeSeq, limit)
+        override fun state(file: Path) = ObservedState(null, null, null)
+        private var titleMemo: String? = null
+        override fun title(file: Path, workdir: String, sessionId: String): String? {
+            if (titleMemo == null) titleMemo = runCatching { dev.ccpocket.daemon.agy.AgyTranscript.title(file) }.getOrNull()
+            return titleMemo
+        }
     }
 
     private object InertReader : Reader {

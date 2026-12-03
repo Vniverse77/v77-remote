@@ -30,10 +30,11 @@ class TmuxService(
         return sockets.sortedBy { order(it.fileName.toString()) }.flatMap { sock ->
             val name = sock.fileName.toString()
             val out = run(listOf(tmux, "-S", sock.toString(), "list-sessions", "-F",
-                "#{session_name}\t#{session_attached}\t#{pane_current_path}")) ?: return@flatMap emptyList()
+                "#{session_name}\t#{session_attached}\t#{pane_current_path}\t#{pane_pid}")) ?: return@flatMap emptyList()
             out.lines().filter { it.isNotBlank() }.map { line ->
                 val p = line.split('\t')
                 val session = p[0]
+                val hosted = p.getOrNull(3)?.trim()?.toLongOrNull()?.let { agentOfPane(it) }
                 TmuxSession(
                     id = "$name:$session",
                     label = labelOf(name, session),
@@ -42,10 +43,29 @@ class TmuxService(
                     agent = agentOf(name),
                     attached = (p.getOrNull(1)?.toIntOrNull() ?: 0) > 0,
                     cwd = p.getOrNull(2)?.takeIf { it.isNotBlank() },
+                    sessionId = hosted?.first,
+                    workdir = hosted?.second,
                 )
             }
         }
     }
+
+    /** (conversation id, cwd) of the claude/agy process in the pane's process tree; null when none is found. */
+    private fun agentOfPane(panePid: Long): Pair<String?, String?>? = runCatching {
+        val root = ProcessHandle.of(panePid).orElse(null) ?: return null
+        (sequenceOf(root) + root.descendants().toList().asSequence()).forEach { h ->
+            // argv[0] from /proc: ~/.local/bin/claude is a symlink to a versioned binary, so the resolved
+            // command's basename can be a version number rather than "claude"
+            val argv = runCatching { Files.readAllBytes(Path.of("/proc/${h.pid()}/cmdline")).toString(Charsets.UTF_8).split(Char(0)).filter { it.isNotEmpty() } }
+                .getOrDefault(emptyList())
+            val name = (argv.firstOrNull() ?: h.info().command().orElse("")).substringAfterLast('/')
+            if (name != "claude" && name != "agy") return@forEach
+            val args = argv.drop(1)
+            val cwd = runCatching { Files.readSymbolicLink(Path.of("/proc/${h.pid()}/cwd")).toString() }.getOrNull()
+            return parseConversationId(args) to cwd
+        }
+        null
+    }.getOrNull()
 
     suspend fun read(req: ReadTmux): TmuxScreen = withContext(Dispatchers.IO) {
         val target = resolve(req.id) ?: return@withContext TmuxScreen(req.id, error = "tmux session not found")
@@ -105,6 +125,23 @@ class TmuxService(
             "claude" -> "Claude RC"
             "agy" -> "Antigravity RC"
             else -> if (socket == "default") "tmux · $session" else "tmux · $socket/$session"
+        }
+
+        private val ID_RE = Regex("[0-9A-Za-z][0-9A-Za-z_-]{7,79}")
+
+        /** The conversation id in an agent command line: claude `--resume <id>` / `-r <id>` / `--session-id <id>`,
+         *  agy `--conversation <id>` (also the `--flag=<id>` form). Null when the process was started without one. */
+        fun parseConversationId(args: List<String>): String? {
+            val flags = setOf("--resume", "-r", "--session-id", "--conversation")
+            args.forEachIndexed { i, a ->
+                val v = when {
+                    a in flags -> args.getOrNull(i + 1)
+                    flags.any { a.startsWith("$it=") } -> a.substringAfter('=')
+                    else -> null
+                }
+                if (v != null && ID_RE.matches(v)) return v
+            }
+            return null
         }
 
         private fun order(socket: String) = when (socket) { "claude" -> 0; "agy" -> 1; else -> 2 }
