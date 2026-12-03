@@ -206,7 +206,10 @@ object TranscriptMerge {
         // Within an already-anchored pairwise run, position disambiguates blank image-only rows. Receipt
         // recovery below has no such anchor and therefore applies the stricter image check.
         l is ChatItem.User && r is ChatItem.User -> userTextsMatch(l, r)
-        l is ChatItem.Tool && r is ChatItem.Tool -> l.tool == r.tool
+        // replayed rows carry their transcript line: two tool rows with DIFFERENT lines are different calls. Matching
+        // on the tool name alone let an observe-tail delta carrying a NEW `Read` anchor onto an OLD `Read` row and
+        // swallow it (the new card vanished from the live chat). Rows without a line (live stream) keep name-only.
+        l is ChatItem.Tool && r is ChatItem.Tool -> l.tool == r.tool && (l.seq == null || r.seq == null || l.seq == r.seq)
         else -> false
     }
 

@@ -374,4 +374,27 @@ class TranscriptMergeTest {
         val delta = listOf<ChatItem>(user("q1"), ChatItem.Assistant("a1"))
         assertEquals(delta, TranscriptMerge.mergeDelta(emptyList(), delta))
     }
+
+    @Test
+    fun observeTailToolRowSettlingAcrossPollsKeepsEveryRow() {
+        val hist = listOf<ChatItem>(user("hi"), ChatItem.Assistant("hello"))
+        val localAfterDelta = hist + listOf<ChatItem>(user("read it"), ChatItem.Tool("Read", "/x/README.md", seq = 4))
+        val fullWindow = hist + listOf<ChatItem>(
+            user("read it"), ChatItem.Tool("Read", "/x/README.md", ok = true, output = "# t", seq = 4), ChatItem.Assistant("done"),
+        )
+        val out = TranscriptMerge.mergeWithPrefix(localAfterDelta, fullWindow).rows
+        assertEquals(5, out.size, out.joinToString { it::class.simpleName ?: "?" })
+        assertTrue(out[3] is ChatItem.Tool)
+    }
+
+    @Test
+    fun observeDeltaWithANewToolRowAppendsInsteadOfAnchoringOnAnOlderSameNamedTool() {
+        val local = listOf<ChatItem>(
+            user("a"), ChatItem.Tool("Read", "/x/old.jpg", ok = true, seq = 3), ChatItem.Assistant("grey"), user("read it"),
+        )
+        val out = TranscriptMerge.mergeDelta(local, listOf(ChatItem.Tool("Read", "/x/README.md", ok = true, seq = 6)))
+        assertEquals(5, out.size)
+        assertEquals("/x/old.jpg", (out[1] as ChatItem.Tool).preview)
+        assertEquals("/x/README.md", (out[4] as ChatItem.Tool).preview)
+    }
 }

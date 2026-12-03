@@ -64,7 +64,7 @@ object TranscriptReplay {
     ): ReplaySlice {
         if (!file.exists() || beforeSeq <= 1L) return ReplaySlice(emptyList(), hasMore = false, quality = "complete")
         val fileSize = file.sizeOrNull() ?: 0L
-        if (fileSize > TAIL_FAST_THRESHOLD_BYTES) {
+        if (fileSize > TAIL_FAST_THRESHOLD_BYTES && limit <= 10_000 && beforeSeq < Int.MAX_VALUE) {
             return pageWindowed(file, beforeSeq, limit, maxFrameTextBytes)
         }
         val parsed = parse(file)

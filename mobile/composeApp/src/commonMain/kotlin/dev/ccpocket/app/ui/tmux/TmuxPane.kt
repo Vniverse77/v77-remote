@@ -174,7 +174,7 @@ data class TmuxPaneState(
                 .map { TmuxDialogOption(it.groupValues[2], it.groupValues[3].trim()) }
             if (options.size < 2) return null
             val question = lines.subList(maxOf(0, first - 6), first)
-                .filter { it.isNotBlank() && !it.trim().all { c -> c in "─━│╭╮╰╯ -" } }
+                .filter { l -> l.any { c -> c.isLetterOrDigit() } }
                 .joinToString("\n") { it.trim() }
             return TmuxDialog(question, options)
         }

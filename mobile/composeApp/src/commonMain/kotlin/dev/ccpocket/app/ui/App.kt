@@ -3021,7 +3021,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             }
             val contextLines = if (tmuxSession != null) {
                 val tmuxModelLabel = dev.ccpocket.app.ui.tmux.formatTmuxModelName(
-                    tmuxSession.agent, repo.model.value, tmuxPane?.model, tmuxPane?.effort,
+                    tmuxSession.agent, repo.tmuxModelRaw(tmuxSession.id), tmuxPane?.model, tmuxPane?.effort,
                 )
                 val parts = listOfNotNull(
                     stringResource(Res.string.tmux_remote_label),
@@ -3410,7 +3410,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     pane = tmuxPane,
                     composer = composer,
                     focusRequester = composerFocus,
-                    draftKey = draftKey,
+                    draftKey = draftKey ?: "",
                     onFocused = {
                         pinned = true
                         jumpScope.launch {

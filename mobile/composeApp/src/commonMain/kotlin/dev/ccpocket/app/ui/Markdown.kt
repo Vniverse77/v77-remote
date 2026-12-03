@@ -645,7 +645,8 @@ private fun markdownLinkAt(s: String, start: Int): InlineLink? {
         p++
     }
     if (p >= s.length || p == targetStart) return null
-    val target = s.substring(targetStart, p)
+    // agents (Antigravity) write local files as file:///abs/path — that is a filesystem path, not a custom scheme
+    val target = s.substring(targetStart, p).let { if (it.startsWith("file:///")) it.removePrefix("file://") else it }
         .replace("\\(", "(").replace("\\)", ")").replace("\\<", "<").replace("\\>", ">")
     if (angle) p++
     while (s.getOrNull(p)?.isWhitespace() == true) p++

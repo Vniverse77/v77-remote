@@ -72,4 +72,28 @@ class ClaudeTranscriptTailTest {
             Files.deleteIfExists(file)
         }
     }
+
+    @Test
+    fun toolCallThatSettlesAcrossPollsNeverDropsTheToolRow() {
+        val file = Files.createTempFile("claude-tool-", ".jsonl")
+        try {
+            val toolUse = """{"type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"/x/README.md"}}]}}"""
+            val toolResult = """{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":"# t"}]}}"""
+            Files.writeString(file, userLine("hi") + "\n" + assistantLine("hello") + "\n")
+            val tail = TranscriptReplay.Tail(initialMaxMessages = 80)
+            val first = tail.slice(file, null)
+            Files.writeString(file, userLine("read it") + "\n" + toolUse + "\n", StandardOpenOption.APPEND)
+            val d1 = tail.slice(file, first.lastSeq)
+            assertTrue(d1.delta)
+            assertEquals(listOf(ChatRole.USER, ChatRole.TOOL), d1.messages.map { it.role })
+            Files.writeString(file, toolResult + "\n" + assistantLine("done") + "\n", StandardOpenOption.APPEND)
+            val d2 = tail.slice(file, d1.lastSeq)
+            // either a delta holding the fresh text row, or a full window that still contains the settled tool row
+            val all = if (d2.delta) d1.messages + d2.messages else d2.messages
+            assertEquals(listOf(ChatRole.USER, ChatRole.ASSISTANT, ChatRole.USER, ChatRole.TOOL, ChatRole.ASSISTANT), all.map { it.role })
+            assertFalse(d2.messages.map { it.seq }.let { s -> s.size != s.toSet().size })
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
 }

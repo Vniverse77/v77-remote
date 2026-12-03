@@ -101,7 +101,7 @@ class TmuxService(
         }
         if (req.enter) {
             // Brief settle after literal text so TUI input/autocomplete never treats text+Enter as a paste burst.
-            if (hasText) Thread.sleep(60)
+            if (hasText) Thread.sleep(250)
             run(base + "Enter") ?: return@withContext "send-keys failed"
         }
         null

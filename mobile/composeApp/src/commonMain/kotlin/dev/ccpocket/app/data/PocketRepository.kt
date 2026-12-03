@@ -1260,14 +1260,30 @@ class PocketRepository(
     fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
         scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(id, text, key, enter)) } }
+    /** Model picked from the sheet, remembered until the transcript reports a different model (the Claude TUI footer
+     *  never shows the model, so without this the chip would lag until the next reply). */
+    private val tmuxModelPicked = androidx.compose.runtime.mutableStateMapOf<String, Pair<String, String?>>()
+    fun tmuxModelRaw(id: String): String? {
+        val picked = tmuxModelPicked[id] ?: return model.value
+        return if (picked.second == model.value) picked.first else model.value
+    }
     /** Switch model in a tmux-hosted CLI by typing `/model <arg>` + Enter, then re-reading the pane footer. */
     fun switchTmuxModel(id: String, commandArg: String) {
         val arg = commandArg.trim()
         if (arg.isEmpty()) return
+        if (arg == "opus" || arg == "sonnet" || arg == "haiku") tmuxModelPicked[id] = arg to model.value
         scope.launch {
             runCatching { send(dev.ccpocket.protocol.SendTmux(id, text = "/model $arg", enter = true)) }
             delay(650)
             runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+            delay(450)
+            // Claude Code asks "Switch model?" (prompt-cache warning) once a conversation exists; the user already
+            // chose the model in the sheet, so accept the pre-selected "Yes" option.
+            if (tmuxScreens[id]?.text?.contains("Switch model?") == true) {
+                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "Enter")) }
+                delay(700)
+                runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
+            }
         }
     }
     /** Switch reasoning effort in Claude Code TUI by typing `/effort <level>` + Enter, then re-reading the pane. */

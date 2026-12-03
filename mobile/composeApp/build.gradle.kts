@@ -73,6 +73,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.biometric) // App Lock (issue #109): BiometricPrompt + FragmentActivity
+            implementation("androidx.fragment:fragment:1.5.4") // activity 1.9 hands out >16-bit request codes; fragment 1.2.5 (biometric) rejects them -> photo picker crashed
             implementation(libs.androidx.window) // fold-aware device class (issue #378): an unfolded foldable stays a phone
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.android)

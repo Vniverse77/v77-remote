@@ -226,7 +226,7 @@ fun TmuxComposer(
     val hasLanded = repo.hasLandedFiles()
     val uploadsBusy = repo.uploadsBusy()
     val compressing = repo.imagesCompressing()
-    val modelLabel = formatTmuxModelName(session.agent, repo.model.value, pane.model, pane.effort)
+    val modelLabel = formatTmuxModelName(session.agent, repo.tmuxModelRaw(session.id), pane.model, pane.effort)
     val modeLabel = tmuxModeLabel(pane.normalizedMode)
 
     Column(
@@ -447,7 +447,7 @@ fun TmuxSheetsHost(
     onPickFile: () -> Unit,
 ) {
     val dismiss = { onSheetChange(TmuxSheet.NONE) }
-    val modelLabel = formatTmuxModelName(session.agent, repo.model.value, pane.model, pane.effort)
+    val modelLabel = formatTmuxModelName(session.agent, repo.tmuxModelRaw(session.id), pane.model, pane.effort)
     val modeLabel = tmuxModeLabel(pane.normalizedMode)
     when (sheet) {
         TmuxSheet.NONE -> {}
@@ -586,7 +586,7 @@ private fun TmuxModelSheet(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
             if (!isAgy) {
-                val activeAlias = claudeModelAlias(repo.model.value)
+                val activeAlias = claudeModelAlias(repo.tmuxModelRaw(session.id))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                     SelectListRow(
                         title = "Opus",
