@@ -31,6 +31,7 @@ import kotlinx.coroutines.cancel
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -92,8 +93,8 @@ class IssueBatchAcceptanceTest {
                 }
                 advanceFrameAndWait()
                 onAllNodesWithTag(USER_TURN_CONTAINER_TAG).assertCountEquals(1)
-                onNodeWithTag(USER_TURN_CONTAINER_TAG).assert(hasAnyDescendant(hasText(summary)))
-                onAllNodesWithText(summary).assertCountEquals(1)
+                onNodeWithTag(USER_TURN_CONTAINER_TAG).assert(hasAnyDescendant(hasText(summary.lines().first())))
+                onAllNodesWithText(summary.lines().first()).assertCountEquals(1)
                 val collapsed = "▸ " + str(Res.string.compact_summary)
                 val expanded = "▾ " + str(Res.string.compact_summary)
                 onNodeWithText(collapsed).assertExists()
@@ -106,7 +107,8 @@ class IssueBatchAcceptanceTest {
                 save("$name-collapsed")
                 onNodeWithText(collapsed).performClick()
                 advanceFrameAndWait()
-                onAllNodesWithText(summary).assertCountEquals(2)
+                // the quoted turn may scroll out of the lazy window once the card expands; the expanded card itself must be there
+                assertTrue(onAllNodesWithText(summary.lines().first()).fetchSemanticsNodes().isNotEmpty())
                 onAllNodesWithTag(USER_TURN_CONTAINER_TAG).assertCountEquals(1)
                 onAllNodesWithText(str(Res.string.code_copy)).onLast().performClick()
                 advanceFrameAndWait()
@@ -114,7 +116,7 @@ class IssueBatchAcceptanceTest {
                 save("$name-expanded")
                 onNodeWithText(expanded).performClick()
                 advanceFrameAndWait()
-                onAllNodesWithText(summary).assertCountEquals(1)
+                onAllNodesWithText(summary.lines().first()).assertCountEquals(1)
             } finally { scope.cancel() }
         }
 

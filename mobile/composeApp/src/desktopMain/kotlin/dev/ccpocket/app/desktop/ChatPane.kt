@@ -1348,7 +1348,7 @@ private fun MessageRow(
                     // renderClip: one pathological row (~800 KB skill injection) shouldn't hit the
                     // pathLinked regex + single-paragraph layout whole; CopyableBlock keeps full text
                     val shown = renderClip(item.text)
-                    Text(pathLinked(shown), color = Tok.tx, fontFamily = Dk.ui, fontSize = 14.5.sp, lineHeight = 22.sp)
+                    MarkdownText(shown, Tok.tx)
                     if (shown.length < item.text.length) TruncatedNote(item.text.length)
                 }
                 // delivery state (issue #66): "sending…" after a short grace while the daemon hasn't

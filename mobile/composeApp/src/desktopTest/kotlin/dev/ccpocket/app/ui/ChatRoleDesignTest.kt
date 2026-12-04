@@ -119,7 +119,7 @@ class ChatRoleDesignTest {
             mainClock.autoAdvance = false
             advanceFrameAndWait()
             val label = onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().getUnclippedBoundsInRoot()
-            val body = onAllNodes(hasText(prompt)).onFirst().getUnclippedBoundsInRoot()
+            val body = onAllNodes(hasText(prompt.lines().first())).onFirst().getUnclippedBoundsInRoot()
             onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().assertReadableRoleLabel()
             assertTrue(body.top >= label.bottom, "role label must remain above content")
             assertTrue(body.left.value >= 0 && body.right.value <= width, "prompt must fit the phone column")
@@ -144,10 +144,10 @@ class ChatRoleDesignTest {
         setContent { PocketTheme { ChatPane(model) } }
         advanceFrameAndWait()
         mainClock.autoAdvance = true
-        onAllNodes(hasText(message)).onFirst().performScrollTo()
+        onAllNodes(hasText(message.lines().first())).onFirst().performScrollTo()
         mainClock.autoAdvance = false
         advanceFrameAndWait()
-        val body = onAllNodes(hasText(message)).onFirst().getUnclippedBoundsInRoot()
+        val body = onAllNodes(hasText(message.lines().first())).onFirst().getUnclippedBoundsInRoot()
         val labelNode = onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst()
         labelNode.assertReadableRoleLabel()
         val label = labelNode.getUnclippedBoundsInRoot()

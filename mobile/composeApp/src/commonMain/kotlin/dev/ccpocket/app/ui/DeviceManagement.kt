@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,15 +137,17 @@ private fun PairedDaemon.accountCaption() = "${accountId.take(16)}…"
  *  (internal: the Entry Flow computers surface hosts the same dialog from its own row menu.) */
 @Composable
 internal fun RenameDeviceDialog(d: PairedDaemon, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(d.label ?: "") }
+    val initial = d.label ?: ""
+    var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val text = field.text
     DeviceDialog(
         title = stringResource(Res.string.rename_device_title),
         confirmLabel = stringResource(Res.string.device_save), confirmColor = Tok.accent,
-        onConfirm = { onSave(text.trim()) }, onDismiss = onDismiss,
+        onConfirm = { val t = text.trim(); if (t.isNotEmpty()) onSave(t) }, onDismiss = onDismiss,
     ) {
         Text(d.accountCaption(), color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp)
         OutlinedTextField(
-            text, { text = it }, singleLine = true,
+            field, { field = it }, singleLine = true,
             label = { Text(stringResource(Res.string.rename_device_hint)) },
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )

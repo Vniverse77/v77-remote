@@ -1788,6 +1788,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         // say so under the bubble instead of letting it look sent (issue #41 — frames queue
                         // silently offline)
                         // (a memo bubble says its own delivery state; it has no resend and is never "queued offline")
+                        // a stale "unanswered question" row must not sit above the live dialog card for the same
+                        // question (or while the turn is still open): only the latest such row is ever the live one
+                        if (m is ChatItem.QuestionsUnanswered &&
+                            (repo.pendingAsk.value?.questions != null || repo.streaming.value) &&
+                            shown.items.indexOfLast { it is ChatItem.QuestionsUnanswered } == mi
+                        ) return@itemsIndexed
                         val undelivered = m is ChatItem.User && m.pending && m.memoTodo == null && (repo.phase.value != ConnPhase.Ready || repo.sendStalled.value)
                         Column(Modifier.readableMeasure().padding(top = shown.rhythmExtraAbove(ri)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             // seam (0714 handoff B3): for a beat after a page of older history lands,
@@ -2624,13 +2630,14 @@ private fun MessageItem(
                         // renderClip: this row is a single Text paragraph — an ~800 KB replayed prompt
                         // (skill injection) OOM'd iOS on open; render a prefix, copy keeps the whole thing
                         val shown = remember(body) { renderClip(body) }
+                        // same markdown/link renderer as the assistant text: [label](url) -> clickable label,
+                        // file:/// -> path link, bare URLs clickable
                         SelectionContainer { // drag-select to copy (no native toolbar on iOS)
-                            LinkifiedText(
-                                AnnotatedString(shown),
-                                color = Tok.tx,
-                                fontSize = 14.sp * LocalFontScale.current,
-                                lineHeight = CHAT_BODY_LINE * LocalFontScale.current,
-                            )
+                            val scale = LocalFontScale.current
+                            CompositionLocalProvider(
+                                LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = CHAT_BODY_LINE * scale),
+                                LocalMdParagraphGap provides 4.dp,
+                            ) { MarkdownText(shown, Tok.tx) }
                         }
                         if (shown.length < body.length) TruncatedNote(body.length)
                     }
