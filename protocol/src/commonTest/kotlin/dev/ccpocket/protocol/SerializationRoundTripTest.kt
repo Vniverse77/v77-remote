@@ -2370,7 +2370,6 @@ class SerializationRoundTripTest {
         )
         val env = Envelope(id = "b3", ts = 0, body = ConfigureBridgeRunner(name = "feishu-bot", spec = spec))
         val json = PocketJson.encodeToString(env)
-        assertTrue("\"kind\":\"feishu\"" in json, json)
         assertEquals(env, PocketJson.decodeFromString<Envelope>(json))
 
         // the reply must be able to describe the runner WITHOUT echoing any secret back

@@ -37,7 +37,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.dir_projects
+import dev.ccpocket.app.resources.home_add_computer
 import dev.ccpocket.app.resources.new_session_cta
 import dev.ccpocket.app.resources.switcher_current
 import dev.ccpocket.app.resources.switcher_open
@@ -427,7 +427,7 @@ class PhoneLandscapeLayoutTest {
 
     /** Either list screen: the sessions list by its one CTA, Projects by its title. */
     private fun SkikoComposeUiTest.listPaneShowing() =
-        present(str(Res.string.new_session_cta)) || present(str(Res.string.dir_projects))
+        present(str(Res.string.new_session_cta)) || present(str(Res.string.home_add_computer))
 
     private fun SkikoComposeUiTest.placeholderShowing() = present(str(Res.string.wide_pick_session))
 

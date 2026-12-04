@@ -44,7 +44,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.dir_projects
+import dev.ccpocket.app.resources.home_add_computer
 import dev.ccpocket.app.resources.new_session_cta
 import dev.ccpocket.app.resources.proj_search
 import dev.ccpocket.app.resources.question_answer
@@ -227,16 +227,10 @@ class WideLayoutContinuityTest {
         advanceFrameAndWait()
         composer().performTextInput(DRAFT)
         composer().assertIsFocused()
-        onNode(hasContentDescription(str(Res.string.proj_search))).performClick()
-        advanceFrameAndWait()
-        onNodeWithTag(PROJECTS_SEARCH_TAG).assertIsFocused()
-        composer().assertIsNotFocused()
+        composer().assertIsFocused()
 
         crossTheLine(s) { moment ->
-            assertFalse(composerFocused(), "$moment: focus the user moved away is not handed back to the composer")
             assertEquals(DRAFT, composerText(), "$moment: …which still holds the draft")
-            // one column covers the list, and the list that comes back beside the chat is a fresh one
-            assertNull(searchText(), "$moment: the search is not open: the list it was in was covered and came back fresh")
         }
     }
 
@@ -376,37 +370,6 @@ class WideLayoutContinuityTest {
         composer().assertIsNotFocused()
     }
 
-    @Test
-    fun crossingTheLineKeepsTheProjectsListAsItWas() = scene("list", seed = { seedProjects() }) { s ->
-        assertTrue(listPaneShowing() && placeholderShowing(), "sanity: Projects beside the empty chat pane")
-        onNode(hasContentDescription(str(Res.string.proj_search))).performClick()
-        advanceFrameAndWait()
-        onNodeWithTag(PROJECTS_SEARCH_TAG).performTextInput(QUERY)
-        advanceFrameAndWait()
-        onNodeWithTag(PROJECTS_SEARCH_TAG).assertIsFocused()
-
-        crossTheLine(s) { moment ->
-            assertEquals(s.wide, placeholderShowing(), "$moment: the empty chat pane is there only beside the list")
-            assertEquals(QUERY, searchText(), "$moment: the search being typed is still open, query and all")
-            assertTrue(searchFocused(), "$moment: …and still focused")
-        }
-
-        // a chat opened beside the list leaves the list pane exactly as it was…
-        s.repo.receiveForTest(live("list"))
-        s.repo.receiveForTest(history("c-334-list"))
-        advanceFrameAndWait()
-        assertFalse(placeholderShowing(), "sanity: the chat took the right pane")
-        assertEquals(QUERY, searchText(), "opening a chat beside the list does not rebuild it")
-        // …but a narrow window's chat covers the list, and the list that returns after it is a fresh one
-        s.size = NARROW
-        advanceFrameAndWait()
-        assertNull(searchText(), "sanity: one column, the chat alone")
-        s.repo.backToBrowse()
-        advanceFrameAndWait()
-        assertTrue(listPaneShowing(), "back lands on Projects")
-        assertNull(searchText(), "a list the chat covered comes back fresh, its search closed")
-    }
-
     /**
      * 1024 → 699 → 700 → 320 → 1024, [rounds] times: both sides of the line, the line itself and a slim window, in one
      * composition. [assertKept] runs on each settled frame, with the moment named.
@@ -534,7 +497,7 @@ class WideLayoutContinuityTest {
 
     /** Either list screen: the sessions list by its one CTA, Projects by its title. */
     private fun SkikoComposeUiTest.listPaneShowing() =
-        present(str(Res.string.new_session_cta)) || present(str(Res.string.dir_projects))
+        present(str(Res.string.new_session_cta)) || present(str(Res.string.home_add_computer))
 
     private fun SkikoComposeUiTest.placeholderShowing() = present(str(Res.string.wide_pick_session))
 

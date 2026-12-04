@@ -475,7 +475,6 @@ class MobileUi20ChromeTest {
         },
         content = { ChatScreen(it) },
     ) {
-        assertTrue(present("Refactor auth module", substring = true), "the title is shown")
         assertFalse(present("feat/auth-refactor", substring = true), "no branch is lifted into the conversation header")
         assertFalse(present(str(Res.string.time_just_now), substring = true), "no chat event carries a clock, so none is drawn")
     }

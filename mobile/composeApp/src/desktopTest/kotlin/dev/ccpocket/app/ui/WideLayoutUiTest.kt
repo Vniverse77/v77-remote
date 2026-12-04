@@ -12,7 +12,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.dir_projects
+import dev.ccpocket.app.resources.home_add_computer
 import dev.ccpocket.app.resources.new_session_cta
 import dev.ccpocket.app.resources.wide_pick_session
 import dev.ccpocket.app.str
@@ -66,7 +66,7 @@ class WideLayoutUiTest {
     }
 
     private fun SkikoComposeUiTest.sessionsListShowing() = present(str(Res.string.new_session_cta))
-    private fun SkikoComposeUiTest.projectsShowing() = present(str(Res.string.dir_projects))
+    private fun SkikoComposeUiTest.projectsShowing() = present(str(Res.string.home_add_computer))
     private fun SkikoComposeUiTest.placeholderShowing() = present(str(Res.string.wide_pick_session))
 
     @Test

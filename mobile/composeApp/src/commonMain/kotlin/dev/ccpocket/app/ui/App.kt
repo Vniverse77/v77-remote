@@ -2888,28 +2888,25 @@ private fun VoiceActionButton(failed: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Label(text: String) =
-    Text(text, color = Tok.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-
-/**
- * A section label that can carry the list's view-mode toggle on its trailing edge (issue #260).
- *
- * The toggle used to live in the search row above the list; with that row gone it rides the FIRST group
- * label instead — beside the thing it reshapes, rather than in chrome of its own. [label] may be null for
- * the case where the list leads straight into rows and there is no group to name: the control still needs
- * a home, and a bare 44 dp row is a smaller price than an invented heading.
- */
-@Composable
-private fun SectionLabel(label: String?, showToggle: Boolean, tree: Boolean, onToggle: () -> Unit) {
-    if (!showToggle) { label?.let { Label(it) }; return }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) { label?.let { Label(it) } }
-        ViewToggle(tree, onToggle)
+private fun SettingsIconButton(repo: PocketRepository, size: Dp, onClick: () -> Unit) {
+    IconButton(onClick, modifier = Modifier.size(size)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Settings, stringResource(Res.string.settings_open), tint = Tok.tx2, modifier = Modifier.size(20.dp))
+            if (repo.versionStatus.value.anyBehind) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp)
+                        .size(7.dp).clip(CircleShape).background(Tok.accent),
+                )
+            }
+        }
     }
 }
+
+internal val LocalReduceMotion = staticCompositionLocalOf { false }
+
+@Composable
+private fun Label(text: String) =
+    Text(text, color = Tok.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
 
 /**
  * "Thinking…" activity row: a pulsing dot + label shown while a turn is running but nothing live is on
