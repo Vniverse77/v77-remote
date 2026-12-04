@@ -38,7 +38,6 @@ import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.allow_once
 import dev.ccpocket.app.resources.ap_required
 import dev.ccpocket.app.resources.chat_src_tool
-import dev.ccpocket.app.resources.tool_process_group
 import dev.ccpocket.app.resources.chat_tool_failed
 import dev.ccpocket.app.resources.chat_you
 import dev.ccpocket.app.resources.copy_path
@@ -504,7 +503,7 @@ class MobileUi20ChromeTest {
         assertTrue(present("CLAUDE"), "the agent turn names the REAL backend, not a generic \"assistant\"")
         // Tool Process Live v1: a run of tool calls is labeled ONCE, by its fold's own header — the bands inside
         // the opened card carry no "Tool" source label of their own (each chip already names its call)
-        assertTrue(present(str(Res.string.tool_process_group), substring = true), "and the tool calls say so, on their fold")
+        assertTrue(present("Ran ", substring = true), "and the tool calls say so, on their fold")
         assertEquals(
             0, onAllNodes(hasText(str(Res.string.chat_src_tool).uppercase())).fetchSemanticsNodes().size,
             "no per-band source label inside the fold's card",
