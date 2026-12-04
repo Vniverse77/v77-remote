@@ -1,0 +1,173 @@
+package dev.ccpocket.daemon.tmux
+
+import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+import dev.ccpocket.protocol.TMUX_MODE_ASK
+import dev.ccpocket.protocol.TMUX_MODE_AUTO
+import dev.ccpocket.protocol.TMUX_MODE_BYPASS
+import dev.ccpocket.protocol.TMUX_MODE_PLAN
+import dev.ccpocket.protocol.TmuxAgentState
+import dev.ccpocket.protocol.TmuxDialog
+
+/**
+ * Pure text parsing of an agent pane (`tmux capture-pane -p`). Everything here is derived from the strings the
+ * CLIs really print (verified against claude 2.1.336 and agy 1.5.23 on 2026-12-04):
+ *
+ *  - agy footer (last line, right aligned): `[auto|plan|accept-edits · ]<Model name> · <low|medium|high|xhigh>`;
+ *    no mode prefix means "ask". Its mode cycle on shift+tab is auto -> plan -> ask -> accept-edits.
+ *  - claude footer (last line): `⏵⏵ bypass permissions on`, `⏵⏵ auto mode on`, `⏸ manual mode on`,
+ *    `⏵⏵ accept edits on`, `⏸ plan mode on`; effort at the top right: `◐ medium · /effort`; mid-turn the footer
+ *    gains `esc to interrupt`.
+ *  - dialogs: agy `Switch Model` (+ `Keyboard: ... esc Go Back|Clear search`), claude `Select model` / `Effort`
+ *    (`... Esc to cancel`), generic `Enter to confirm`, `↑/↓ Navigate`.
+ */
+object PaneParser {
+    private val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
+
+    // agy: the footer segment after the left hint, e.g. "auto · Gemini 4 Neon · low"
+    private val AGY_FOOTER = Regex("""^(?:(auto|plan|accept-edits) · )?(.+?) · (low|medium|high|xhigh|max)$""")
+    private val AGY_FOOTER_NO_EFFORT = Regex("""^(auto|plan|accept-edits) · (.+)$""")
+    private val CLAUDE_EFFORT = Regex("""\b(low|medium|high|xhigh|max)\s+·\s+/effort""")
+    private val BUSY = Regex("""esc to (interrupt|stop)""", RegexOption.IGNORE_CASE)
+    private val DIALOG_FOOTER = Regex(
+        """(\besc\b[^\n]{0,20}(cancel|go back|clear search|exit|close)|enter to (confirm|select|save)|↑/↓\s+navigate|\bkeyboard:\s)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Display names agy shows -> what a caller may type as [SetTmuxModelQuery]. */
+    fun agyModelQuery(requested: String): String {
+        var m = requested.trim()
+        m = m.replace(Regex("""[-_ ](low|medium|high|xhigh|max)$""", RegexOption.IGNORE_CASE), "")
+        m = m.replace(Regex("""(\d)[-.](\d)"""), "$1.$2")
+        return m.replace('-', ' ').replace('_', ' ').replace(Regex("\\s+"), " ").trim()
+    }
+
+    /** Effort suffix of an agy model id (`gemini-4-neon-high` -> `high`), or null. */
+    fun effortSuffix(requested: String): String? =
+        Regex("""[-_ ](low|medium|high|xhigh|max)$""", RegexOption.IGNORE_CASE).find(requested.trim())?.groupValues?.get(1)?.lowercase()
+
+    fun parse(agent: String?, screen: String): TmuxAgentState? {
+        val lines = screen.lines().map { it.trimEnd() }
+        val nonEmpty = lines.filter { it.isNotBlank() }
+        if (nonEmpty.isEmpty()) return null
+        val dialog = findDialog(nonEmpty)
+        return when (agent) {
+            "agy" -> parseAgy(nonEmpty, dialog)
+            "claude" -> parseClaude(nonEmpty, dialog)
+            else -> if (dialog != null) TmuxAgentState(dialog = dialog, busy = false) else null
+        }
+    }
+
+    private fun parseAgy(lines: List<String>, dialog: TmuxDialog?): TmuxAgentState {
+        // the footer is the last line; the dialog layout keeps it too (right aligned after the keyboard hint)
+        val footer = lines.last().trim().split(Regex("\\s{2,}")).last().trim()
+        var mode = TMUX_MODE_ASK
+        var model: String? = null
+        var effort: String? = null
+        AGY_FOOTER.matchEntire(footer)?.let { m ->
+            m.groupValues[1].takeIf { it.isNotEmpty() }?.let { mode = agyMode(it) }
+            model = m.groupValues[2].trim()
+            effort = m.groupValues[3]
+        } ?: AGY_FOOTER_NO_EFFORT.matchEntire(footer)?.let { m ->
+            mode = agyMode(m.groupValues[1])
+            model = m.groupValues[2].trim()
+        }
+        val busy = lines.takeLast(6).any { BUSY.containsMatchIn(it) }
+        return TmuxAgentState(
+            model = model, effort = effort, mode = if (model == null) null else mode,
+            modes = listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS),
+            busy = busy, dialog = dialog,
+        )
+    }
+
+    private fun agyMode(label: String) = when (label) {
+        "auto" -> TMUX_MODE_AUTO
+        "plan" -> TMUX_MODE_PLAN
+        "accept-edits" -> TMUX_MODE_ACCEPT_EDITS
+        else -> TMUX_MODE_ASK
+    }
+
+    /** claude mode from the footer line, or null when none of the labels is visible. */
+    fun claudeMode(screen: String): String? {
+        val tail = screen.lines().filter { it.isNotBlank() }.takeLast(4).joinToString("\n")
+        return when {
+            "bypass permissions on" in tail -> TMUX_MODE_BYPASS
+            "auto mode on" in tail -> TMUX_MODE_AUTO
+            "manual mode on" in tail -> TMUX_MODE_ASK
+            "accept edits on" in tail -> TMUX_MODE_ACCEPT_EDITS
+            "plan mode on" in tail -> TMUX_MODE_PLAN
+            else -> null
+        }
+    }
+
+    private fun parseClaude(lines: List<String>, dialog: TmuxDialog?): TmuxAgentState {
+        val screen = lines.joinToString("\n")
+        val mode = claudeMode(screen)
+        val effort = CLAUDE_EFFORT.find(screen)?.groupValues?.get(1)
+        val busy = lines.takeLast(4).any { BUSY.containsMatchIn(it) }
+        // bypass is only in the shift+tab cycle when the session was started with it allowed: i.e. only list it
+        // while it is the live mode (the cycle always passes through it then).
+        val modes = buildList {
+            add(TMUX_MODE_ASK); add(TMUX_MODE_ACCEPT_EDITS); add(TMUX_MODE_PLAN); add(TMUX_MODE_AUTO)
+            if (mode == TMUX_MODE_BYPASS) add(TMUX_MODE_BYPASS)
+        }
+        return TmuxAgentState(effort = effort, mode = mode, modes = modes, busy = busy && dialog == null, dialog = dialog)
+    }
+
+    /** The open modal, or null. The banner `esc to dismiss` (agy) and `esc to interrupt` (claude busy) are not modals. */
+    fun findDialog(lines: List<String>): TmuxDialog? {
+        val tail = lines.takeLast(30)
+        val idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) }
+        if (idx < 0) return null
+        val text = tail.joinToString("\n")
+        val kind = when {
+            "Switch Model" in text || "Select model" in text -> "model_picker"
+            Regex("""^\s*Effort\s*$""", RegexOption.MULTILINE).containsMatchIn(text) -> "effort_picker"
+            else -> "selection"
+        }
+        // block = from the last full-width rule / "Switch Model" / "Select model" / "Effort" header to the footer line
+        var start = idx
+        while (start > 0 && !isBlockStart(tail[start - 1], tail[start])) start--
+        val block = tail.subList(start, idx + 1).map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
+        val title = block.firstOrNull { it == "Switch Model" || it == "Select model" || it == "Effort" } ?: block.firstOrNull()
+        return TmuxDialog(kind = kind, title = title, lines = block.take(24))
+    }
+
+    private fun isBlockStart(prev: String, cur: String): Boolean {
+        val p = prev.trim()
+        return p.isNotEmpty() && p.all { it in "─▔━-" } && p.length >= 40
+    }
+
+    /** Selected row (first `>`/`❯` marker) and the row labels of a model picker, for key navigation. */
+    data class PickerRows(val labels: List<String>, val cursor: Int)
+
+    /** claude `/model` rows: `  ❯ 3.  Sonnet 5.5 ✔  ...` / `    5.  Haiku 5.5 ...`. */
+    fun claudePickerRows(screen: String): PickerRows? {
+        val rows = Regex("""^\s*(❯)?\s*(\d+)\.\s+(.+?)(?:\s{2,}.*)?$""", RegexOption.MULTILINE).findAll(screen).toList()
+        if (rows.isEmpty()) return null
+        val labels = rows.map { it.groupValues[3].replace("✔", "").trim() }
+        val cursor = rows.indexOfFirst { it.groupValues[1].isNotEmpty() }
+        return if (cursor < 0) null else PickerRows(labels, cursor)
+    }
+
+    /** The effort slider's labels (`low medium high xhigh [max]`) from the line under the bar, or empty. */
+    fun sliderLabels(screen: String): List<String> =
+        screen.lines().map { it.trim() }.lastOrNull { l ->
+            val toks = l.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            toks.size >= 2 && toks.all { it in EFFORTS } && toks.first() == "low"
+        }?.split(Regex("\\s+"))?.filter { it.isNotEmpty() } ?: emptyList()
+
+    /** Effort names accepted by [SetTmuxModel]. */
+    fun normalizeEffort(e: String?): String? = e?.trim()?.lowercase()?.takeIf { it in EFFORTS }
+
+    /** Claude `/model` row index for an alias/name (`sonnet`, `claude-haiku-5-5`, `Opus 5.5`), or -1. */
+    fun claudeRowFor(labels: List<String>, requested: String): Int {
+        val r = requested.trim().lowercase()
+        if (r.isEmpty()) return -1
+        if (r == "default") return labels.indexOfFirst { it.lowercase().startsWith("default") }
+        val family = listOf("fable", "opus", "sonnet", "haiku").firstOrNull { it in r } ?: return -1
+        // a specific version in the request (5.5 / 5-5) must match the row, otherwise the first row of the family
+        val ver = Regex("""(\d)[-.](\d)""").find(r)?.let { "${it.groupValues[1]}.${it.groupValues[2]}" }
+        val rows = labels.withIndex().filter { family in it.value.lowercase() && !it.value.lowercase().startsWith("default") }
+        return (rows.firstOrNull { ver != null && ver in it.value }?.index) ?: rows.firstOrNull()?.index ?: -1
+    }
+}

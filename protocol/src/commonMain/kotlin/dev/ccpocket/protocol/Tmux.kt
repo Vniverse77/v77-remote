@@ -34,6 +34,55 @@ data class TmuxSession(
     val sessionId: String? = null,
     /** The hosting agent process's working directory (what OpenSession needs next to [sessionId]). */
     val workdir: String? = null,
+    /** Parsed live state (model, effort, mode, busy, context usage, open dialog), or null when the pane is not
+     *  a known agent (or an older daemon). Refreshed on every list and every [TmuxScreen]. */
+    val state: TmuxAgentState? = null,
+)
+
+/** Canonical mode ids used by [TmuxAgentState.mode] / [TmuxAgentState.modes] / [SetTmuxMode.mode]. */
+const val TMUX_MODE_ASK = "ask"
+const val TMUX_MODE_ACCEPT_EDITS = "accept_edits"
+const val TMUX_MODE_PLAN = "plan"
+const val TMUX_MODE_AUTO = "auto"
+const val TMUX_MODE_BYPASS = "bypass"
+
+/**
+ * What the daemon could read off an agent pane (footer / header) and its transcript. Every field is null/false
+ * when the pane does not show it; the phone must treat the values as display state only.
+ */
+@Serializable
+data class TmuxAgentState(
+    /** Model display name as the CLI shows it (`Gemini 4 Neon`, `Haiku 5.5`); claude: newest transcript model. */
+    val model: String? = null,
+    /** Raw model id when known (claude transcript `message.model`), else null. */
+    val modelId: String? = null,
+    /** `low` / `medium` / `high` / `xhigh` / `max` (what the pane shows), or null. */
+    val effort: String? = null,
+    /** One of the `TMUX_MODE_*` ids, or null when the footer shows none. */
+    val mode: String? = null,
+    /** Modes the phone may request with [SetTmuxMode] for this agent. `bypass` is listed for claude only while the
+     *  session currently shows it (the CLI offers it in the cycle only when started with it allowed). */
+    val modes: List<String> = emptyList(),
+    /** The agent is mid-turn (claude `esc to interrupt`). */
+    val busy: Boolean = false,
+    /** Context window usage 0..100 (claude: last transcript usage vs the model window), or null when unknown. */
+    val contextPercent: Int? = null,
+    val contextTokens: Long? = null,
+    val contextWindow: Long? = null,
+    /** A modal dialog/picker is open: typed text would land in it, so the daemon refuses [SendTmux.text]. */
+    val dialog: TmuxDialog? = null,
+)
+
+/** A modal selection dialog the agent is showing. The phone renders it as a card with [keys]. */
+@Serializable
+data class TmuxDialog(
+    /** `model_picker`, `effort_picker` or `selection`. */
+    val kind: String = "selection",
+    val title: String? = null,
+    /** The pane lines of the dialog, trimmed, for the card body. */
+    val lines: List<String> = emptyList(),
+    /** Keys from [TMUX_KEYS] that make sense for it (navigate / confirm / cancel). */
+    val keys: List<String> = listOf("Up", "Down", "Left", "Right", "Enter", "Escape"),
 )
 
 /** daemon -> phone: reply to [ListTmuxSessions]. */
@@ -55,6 +104,8 @@ data class TmuxScreen(
     val cols: Int = 0,
     val rows: Int = 0,
     val error: String? = null,
+    /** Parsed state of the same pane (see [TmuxAgentState]); null for an unknown program. */
+    val state: TmuxAgentState? = null,
 ) : ToPhone
 
 /**
@@ -75,3 +126,29 @@ val TMUX_KEYS: Set<String> = setOf(
     "Enter", "Escape", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right",
     "PageUp", "PageDown", "Home", "End", "C-c", "C-d", "C-l", "C-r", "C-o", "C-t", "M-m",
 )
+
+/**
+ * phone -> daemon, owner only: switch the model (and optionally the effort) of an agent pane. The DAEMON drives
+ * the CLI's own dialog keys (agy `/model` picker + effort slider, claude `/model` + `/effort` pickers, always
+ * "this session only"), re-reads the footer to verify, and presses Escape if a picker is still open.
+ * [model] is an id, alias or display name (`gemini-4-neon`, `sonnet`, `Claude Sonnet 5.5`); [effort] is
+ * `low|medium|high|xhigh|max`. Reply: one [TmuxStateReply].
+ */
+@Serializable
+@SerialName("pocket/tmux.set_model")
+data class SetTmuxModel(val id: String, val model: String? = null, val effort: String? = null) : ToDaemon
+
+/** phone -> daemon, owner only: move the agent pane to [mode] (a `TMUX_MODE_*` id) by cycling shift+tab. Reply: [TmuxStateReply]. */
+@Serializable
+@SerialName("pocket/tmux.set_mode")
+data class SetTmuxMode(val id: String, val mode: String) : ToDaemon
+
+/** daemon -> phone: result of [SetTmuxModel] / [SetTmuxMode] with the re-read state. [ok]=false carries [error]. */
+@Serializable
+@SerialName("pocket/tmux.state")
+data class TmuxStateReply(
+    val id: String,
+    val ok: Boolean,
+    val error: String? = null,
+    val state: TmuxAgentState? = null,
+) : ToPhone

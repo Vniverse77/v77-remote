@@ -603,6 +603,9 @@ class RequestRouter(
                 sink.emit(dev.ccpocket.protocol.TmuxSessions(tmux.list()))
             }
             is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }
+            // model/effort/mode switches drive the CLI's dialog keys (seconds): owner only, replies with the verified state
+            is dev.ccpocket.protocol.SetTmuxModel -> if (isOwner(origin)) scope.launch { sink.emit(tmux.setModel(frame)) }
+            is dev.ccpocket.protocol.SetTmuxMode -> if (isOwner(origin)) scope.launch { sink.emit(tmux.setMode(frame)) }
             is dev.ccpocket.protocol.SendTmux -> if (isOwner(origin)) scope.launch {
                 val err = tmux.send(frame)
                 // give the program a moment to redraw, then answer with the new screen

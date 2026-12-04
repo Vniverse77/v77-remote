@@ -2,13 +2,21 @@ package dev.ccpocket.daemon.tmux
 
 import dev.ccpocket.protocol.ReadTmux
 import dev.ccpocket.protocol.SendTmux
+import dev.ccpocket.protocol.SetTmuxMode
+import dev.ccpocket.protocol.SetTmuxModel
 import dev.ccpocket.protocol.TMUX_KEYS
+import dev.ccpocket.protocol.TMUX_MODE_BYPASS
+import dev.ccpocket.protocol.TmuxAgentState
 import dev.ccpocket.protocol.TmuxScreen
 import dev.ccpocket.protocol.TmuxSession
+import dev.ccpocket.protocol.TmuxStateReply
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,7 +28,15 @@ import java.util.concurrent.TimeUnit
 class TmuxService(
     private val tmux: String = System.getenv("V77_TMUX_BIN") ?: "tmux",
     private val socketDir: () -> Path? = ::defaultSocketDir,
+    /** Where claude transcripts live (tests point it at a temp dir). */
+    private val claudeProjects: () -> Path = dev.ccpocket.daemon.disk.ProjectPaths::projectsRoot,
 ) {
+    /** One switch/typing operation per session at a time, so a model switch never interleaves with typed text. */
+    private val locks = ConcurrentHashMap<String, Mutex>()
+
+    /** Sessions where THIS daemon opened an agy picker and has not closed it yet: the only picker we auto-escape. */
+    internal val ownPickers: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     suspend fun list(): List<TmuxSession> = withContext(Dispatchers.IO) { listBlocking() }
 
     private fun listBlocking(): List<TmuxSession> {
@@ -35,23 +51,41 @@ class TmuxService(
                 val p = line.split('\t')
                 val session = p[0]
                 val hosted = p.getOrNull(3)?.trim()?.toLongOrNull()?.let { agentOfPane(it) }
+                val agent = hosted?.agent ?: agentOf(name)
+                val screen = run(listOf(tmux, "-S", sock.toString(), "capture-pane", "-p", "-t", "=$session:"))
                 TmuxSession(
                     id = "$name:$session",
                     label = labelOf(name, session),
                     socket = name,
                     session = session,
-                    agent = agentOf(name),
+                    agent = agent,
                     attached = (p.getOrNull(1)?.toIntOrNull() ?: 0) > 0,
                     cwd = p.getOrNull(2)?.takeIf { it.isNotBlank() },
-                    sessionId = hosted?.first,
-                    workdir = hosted?.second,
+                    sessionId = hosted?.sessionId,
+                    workdir = hosted?.workdir,
+                    state = screen?.let { stateOf(agent, it, hosted?.workdir ?: p.getOrNull(2), hosted?.sessionId) },
                 )
             }
         }
     }
 
-    /** (conversation id, cwd) of the claude/agy process in the pane's process tree; null when none is found. */
-    private fun agentOfPane(panePid: Long): Pair<String?, String?>? = runCatching {
+    /** The agent process hosted by a pane. */
+    internal data class Hosted(val agent: String, val sessionId: String?, val workdir: String?)
+
+    /** Pane text + transcript -> [TmuxAgentState]. Claude's model and context usage come from its transcript. */
+    internal fun stateOf(agent: String?, screen: String, workdir: String?, sessionId: String?): TmuxAgentState? {
+        val base = PaneParser.parse(agent, screen) ?: return null
+        if (agent != "claude") return base
+        val info = ClaudeTranscriptState.transcriptFor(workdir, sessionId, claudeProjects())?.let { ClaudeTranscriptState.read(it) }
+            ?: return base
+        return base.copy(
+            model = info.displayName, modelId = info.modelId,
+            contextTokens = info.tokens, contextWindow = info.window, contextPercent = info.percent,
+        )
+    }
+
+    /** claude/agy/codex process in the pane's process tree (conversation id from argv, cwd from /proc); null when none. */
+    private fun agentOfPane(panePid: Long): Hosted? = runCatching {
         val root = ProcessHandle.of(panePid).orElse(null) ?: return null
         (sequenceOf(root) + root.descendants().toList().asSequence()).forEach { h ->
             // argv[0] from /proc: ~/.local/bin/claude is a symlink to a versioned binary, so the resolved
@@ -59,10 +93,10 @@ class TmuxService(
             val argv = runCatching { Files.readAllBytes(Path.of("/proc/${h.pid()}/cmdline")).toString(Charsets.UTF_8).split(Char(0)).filter { it.isNotEmpty() } }
                 .getOrDefault(emptyList())
             val name = (argv.firstOrNull() ?: h.info().command().orElse("")).substringAfterLast('/')
-            if (name != "claude" && name != "agy") return@forEach
+            if (name != "claude" && name != "agy" && name != "codex") return@forEach
             val args = argv.drop(1)
             val cwd = runCatching { Files.readSymbolicLink(Path.of("/proc/${h.pid()}/cwd")).toString() }.getOrNull()
-            return parseConversationId(args) to cwd
+            return Hosted(name, parseConversationId(args), cwd)
         }
         null
     }.getOrNull()
@@ -70,48 +104,268 @@ class TmuxService(
     suspend fun read(req: ReadTmux): TmuxScreen = withContext(Dispatchers.IO) {
         val target = resolve(req.id) ?: return@withContext TmuxScreen(req.id, error = "tmux session not found")
         val history = req.history.coerceIn(0, 2000)
-        val text = run(listOf(tmux, "-S", target.first, "capture-pane", "-p", "-J", "-t", target.second, "-S", "-$history"))
+        val text = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-J", "-t", target.pane, "-S", "-$history"))
             ?: return@withContext TmuxScreen(req.id, error = "could not read the tmux pane")
-        val size = run(listOf(tmux, "-S", target.first, "display-message", "-p", "-t", target.second, "#{pane_width} #{pane_height}"))
+        val size = run(listOf(tmux, "-S", target.socket, "display-message", "-p", "-t", target.pane, "#{pane_width} #{pane_height}"))
             ?.trim()?.split(' ')
         TmuxScreen(
             id = req.id,
             text = text.trimEnd('\n', ' '),
             cols = size?.getOrNull(0)?.toIntOrNull() ?: 0,
             rows = size?.getOrNull(1)?.toIntOrNull() ?: 0,
+            state = target.live.state,
         )
     }
 
     /** Types [req] into the pane. Returns an error message, or null on success. */
     suspend fun send(req: SendTmux): String? = withContext(Dispatchers.IO) {
         val target = resolve(req.id) ?: return@withContext "tmux session not found"
+        locks.getOrPut(req.id) { Mutex() }.withLock { sendLocked(req, target) }
+    }
+
+    private fun sendLocked(req: SendTmux, target: Target): String? {
         // Exit tmux copy-mode if a desktop viewer left the pane scrolled back, otherwise send-keys is swallowed.
-        if (run(listOf(tmux, "-S", target.first, "display-message", "-p", "-t", target.second, "#{pane_in_mode}"))?.trim() == "1") {
-            run(listOf(tmux, "-S", target.first, "copy-mode", "-q", "-t", target.second))
+        if (run(listOf(tmux, "-S", target.socket, "display-message", "-p", "-t", target.pane, "#{pane_in_mode}"))?.trim() == "1") {
+            run(listOf(tmux, "-S", target.socket, "copy-mode", "-q", "-t", target.pane))
         }
-        val base = listOf(tmux, "-S", target.first, "send-keys", "-t", target.second)
-        req.key?.let { key ->
-            if (key !in TMUX_KEYS) return@withContext "key not allowed: $key"
-            run(base + key) ?: return@withContext "send-keys failed"
-        }
+        val base = listOf(tmux, "-S", target.socket, "send-keys", "-t", target.pane)
         val hasText = !req.text.isNullOrEmpty()
+        if (hasText) guardDialog(req.id, target, base)?.let { return it }
+        req.key?.let { key ->
+            if (key !in TMUX_KEYS) return "key not allowed: $key"
+            run(base + key) ?: return "send-keys failed"
+        }
         req.text?.takeIf { it.isNotEmpty() }?.let { text ->
-            if (text.length > MAX_TEXT) return@withContext "text too long"
-            run(base + listOf("-l", "--", text)) ?: return@withContext "send-keys failed"
+            if (text.length > MAX_TEXT) return "text too long"
+            run(base + listOf("-l", "--", text)) ?: return "send-keys failed"
         }
         if (req.enter) {
             // Brief settle after literal text so TUI input/autocomplete never treats text+Enter as a paste burst.
             if (hasText) Thread.sleep(250)
-            run(base + "Enter") ?: return@withContext "send-keys failed"
+            run(base + "Enter") ?: return "send-keys failed"
         }
-        null
+        return null
     }
 
+    /**
+     * Dialog guard (typed text must never land in a picker's search box or a selection dialog). Returns the
+     * refusal, or null when the pane is free for text. The one dialog closed automatically is the agy model
+     * picker THIS daemon left open ([ownPickers]); every other dialog is the agent's and the phone has to show
+     * it as a card ([TmuxAgentState.dialog]) and answer it with keys.
+     */
+    private fun guardDialog(id: String, target: Target, base: List<String>): String? {
+        val screen = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-t", target.pane)) ?: return null
+        val dialog = PaneParser.parse(target.live.agent, screen)?.dialog ?: return null
+        if (dialog.kind == "model_picker" && target.live.agent == "agy" && id in ownPickers) {
+            repeat(2) { run(base + "Escape"); Thread.sleep(150) }
+            ownPickers.remove(id)
+            val after = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-t", target.pane)) ?: return null
+            if (PaneParser.parse(target.live.agent, after)?.dialog == null) return null
+        }
+        return DIALOG_OPEN
+    }
+
+    // ── model / effort / mode switching (daemon drives the CLI's own dialogs) ──────────────────────────────────
+
+    /** Switch the model and/or effort of an agy or claude pane, session-only, and verify it from the screen. */
+    suspend fun setModel(req: SetTmuxModel): TmuxStateReply = withContext(Dispatchers.IO) {
+        val target = resolve(req.id) ?: return@withContext TmuxStateReply(req.id, false, "tmux session not found")
+        locks.getOrPut(req.id) { Mutex() }.withLock {
+            val r = runCatching {
+                when (target.live.agent) {
+                    "agy" -> switchAgy(req, target)
+                    "claude" -> switchClaude(req, target)
+                    else -> "model switching is only supported for claude and agy panes"
+                }
+            }.getOrElse { "switch failed: ${it.message}" }
+            val state = captureState(target)
+            TmuxStateReply(req.id, r == null, r, state)
+        }
+    }
+
+    /** Cycle shift+tab until the footer shows [req]'s mode; fails when the CLI's cycle never reaches it. */
+    suspend fun setMode(req: SetTmuxMode): TmuxStateReply = withContext(Dispatchers.IO) {
+        val target = resolve(req.id) ?: return@withContext TmuxStateReply(req.id, false, "tmux session not found")
+        locks.getOrPut(req.id) { Mutex() }.withLock {
+            val err = runCatching { cycleMode(req.mode, target) }.getOrElse { "mode switch failed: ${it.message}" }
+            TmuxStateReply(req.id, err == null, err, captureState(target))
+        }
+    }
+
+    private fun keys(target: Target, vararg k: String) { run(listOf(tmux, "-S", target.socket, "send-keys", "-t", target.pane) + k) }
+    private fun literal(target: Target, text: String) { run(listOf(tmux, "-S", target.socket, "send-keys", "-t", target.pane, "-l", "--", text)) }
+    private fun capture(target: Target): String = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-t", target.pane)) ?: ""
+    private fun captureState(target: Target): TmuxAgentState? =
+        stateOf(target.live.agent, capture(target), target.live.workdir ?: target.live.cwd, target.live.sessionId)
+
+    private fun waitFor(target: Target, timeoutMs: Long = 4000, until: (String) -> Boolean): String? {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            val s = capture(target)
+            if (until(s)) return s
+            if (System.currentTimeMillis() > end) return null
+            Thread.sleep(120)
+        }
+    }
+
+    private fun closePicker(target: Target, id: String) {
+        repeat(3) {
+            if (PaneParser.parse(target.live.agent, capture(target))?.dialog == null) return@repeat
+            keys(target, "Escape"); Thread.sleep(200)
+        }
+        if (PaneParser.parse(target.live.agent, capture(target))?.dialog == null) ownPickers.remove(id)
+    }
+
+    /** Refuses when a dialog (other than our own leftover agy picker) is open or the agent is mid-turn. */
+    private fun precheck(target: Target, id: String): String? {
+        val state = PaneParser.parse(target.live.agent, capture(target)) ?: return "pane is empty"
+        if (state.dialog != null) {
+            if (state.dialog!!.kind == "model_picker" && target.live.agent == "agy" && id in ownPickers) closePicker(target, id)
+            else return DIALOG_OPEN
+            if (PaneParser.parse(target.live.agent, capture(target))?.dialog != null) return DIALOG_OPEN
+        }
+        if (state.busy) return "agent is busy — wait for the turn to finish"
+        return null
+    }
+
+    private fun moveBy(target: Target, delta: Int) {
+        if (delta > 0) repeat(delta) { keys(target, "Down"); Thread.sleep(60) }
+        if (delta < 0) repeat(-delta) { keys(target, "Up"); Thread.sleep(60) }
+    }
+
+    /** Left to the first stop, then Right [index] times (the slider's labels are read from the screen). */
+    private fun setSlider(target: Target, labels: List<String>, want: String) {
+        val idx = labels.indexOf(want)
+        repeat(labels.size) { keys(target, "Left"); Thread.sleep(50) }
+        repeat(idx) { keys(target, "Right"); Thread.sleep(50) }
+    }
+
+    private fun switchAgy(req: SetTmuxModel, target: Target): String? {
+        val id = req.id
+        precheck(target, id)?.let { return it }
+        val wantEffort = PaneParser.normalizeEffort(req.effort) ?: req.model?.let(PaneParser::effortSuffix)
+        if (req.model.isNullOrBlank() && wantEffort == null) return "nothing to change"
+        val query = req.model?.takeIf { it.isNotBlank() }?.let(PaneParser::agyModelQuery)
+        ownPickers.add(id)
+        try {
+            keys(target, "-l", "/model") // never type the model into the command line: agy opens a picker and the text lands in its search box
+            Thread.sleep(250); keys(target, "Enter")
+            val picker = waitFor(target) { "Switch Model" in it } ?: run { closePicker(target, id); return "the /model picker did not open" }
+            var screen = picker
+            var chosen: String? = null
+            if (!query.isNullOrBlank()) {
+                literal(target, query); Thread.sleep(350)
+                screen = capture(target)
+                val rows = agyPickerRows(screen)
+                if (rows.labels.isEmpty()) { closePicker(target, id); return "no model matches \"$query\"" }
+                val pick = rows.labels.indexOfFirst { norm(it) == norm(query) }.takeIf { it >= 0 } ?: 0
+                moveBy(target, pick - rows.cursor)
+                chosen = rows.labels[pick]
+                Thread.sleep(150); screen = capture(target)
+            }
+            if (wantEffort != null) {
+                val labels = PaneParser.sliderLabels(screen)
+                if (wantEffort !in labels) { closePicker(target, id); return "effort \"$wantEffort\" is not available for this model (${labels.joinToString("/")})" }
+                setSlider(target, labels, wantEffort)
+            }
+            keys(target, "Enter")
+            waitFor(target) { "Switch Model" !in it } ?: run { closePicker(target, id); return "the picker did not close" }
+            val state = captureState(target)
+            if (state?.dialog != null) { closePicker(target, id); return DIALOG_OPEN }
+            if (chosen != null && state?.model?.let(::norm) != norm(chosen)) return "switch not confirmed: footer shows ${state?.model}"
+            if (wantEffort != null && state?.effort != wantEffort) return "effort not confirmed: footer shows ${state?.effort}"
+            return null
+        } finally {
+            if (PaneParser.parse("agy", capture(target))?.dialog == null) ownPickers.remove(id) else closePicker(target, id)
+        }
+    }
+
+    private fun norm(s: String) = s.lowercase().replace(Regex("""\(current\)"""), "").replace(Regex("[^a-z0-9.]+"), " ").trim()
+
+    /** Rows of the agy `Switch Model` list (between the Search rule and the Effort slider). */
+    internal fun agyPickerRows(screen: String): PaneParser.PickerRows {
+        val lines = screen.lines()
+        val start = lines.indexOfFirst { it.trim().startsWith("Search:") }
+        if (start < 0) return PaneParser.PickerRows(emptyList(), 0)
+        val labels = ArrayList<String>()
+        var cursor = 0
+        for (l in lines.drop(start + 1)) {
+            val t = l.trim()
+            if (t.isEmpty() || t.all { it in "─━-" }) continue
+            if (t.startsWith("Effort") || t.startsWith("Keyboard:")) break
+            val marked = t.startsWith(">")
+            val label = t.removePrefix(">").replace("(current)", "").trim()
+            if (marked) cursor = labels.size
+            labels.add(label)
+        }
+        return PaneParser.PickerRows(labels, cursor)
+    }
+
+    private fun switchClaude(req: SetTmuxModel, target: Target): String? {
+        val id = req.id
+        precheck(target, id)?.let { return it }
+        val wantEffort = PaneParser.normalizeEffort(req.effort)
+        if (req.model.isNullOrBlank() && wantEffort == null) return "nothing to change"
+        if (!req.model.isNullOrBlank()) {
+            // `/model` WITHOUT an argument opens the picker; `/model <alias>` would save the choice as the user's
+            // default for new sessions, the picker's `s` key switches this session only.
+            keys(target, "-l", "/model"); Thread.sleep(250); keys(target, "Enter")
+            val picker = waitFor(target) { "Select model" in it } ?: return "the /model picker did not open"
+            val rows = PaneParser.claudePickerRows(picker)
+            if (rows == null) { keys(target, "Escape"); return "could not read the model picker" }
+            val row = PaneParser.claudeRowFor(rows.labels, req.model!!)
+            if (row < 0) { keys(target, "Escape"); return "model \"${req.model}\" is not in the picker (${rows.labels.joinToString(", ")})" }
+            moveBy(target, row - rows.cursor)
+            Thread.sleep(150)
+            keys(target, "s")
+            val after = waitFor(target) { "Select model" !in it } ?: run { keys(target, "Escape"); return "the picker did not close" }
+            if ("this session only" !in after && "Kept model" !in after) return "switch not confirmed"
+        }
+        if (wantEffort != null) {
+            keys(target, "-l", "/effort"); Thread.sleep(250); keys(target, "Enter")
+            val slider = waitFor(target) { "to use this session only" in it || "s to use this session" in it } ?: return "the /effort slider did not open"
+            val labels = PaneParser.sliderLabels(slider)
+            if (wantEffort !in labels) { keys(target, "Escape"); return "effort \"$wantEffort\" is not available (${labels.joinToString("/")})" }
+            setSlider(target, labels, wantEffort)
+            Thread.sleep(150)
+            keys(target, "s")
+            waitFor(target) { "to use this session only" !in it } ?: run { keys(target, "Escape"); return "the slider did not close" }
+            Thread.sleep(300)
+            val state = captureState(target)
+            if (state?.effort != wantEffort) return "effort not confirmed: pane shows ${state?.effort}"
+        }
+        return null
+    }
+
+    private fun cycleMode(mode: String, target: Target): String? {
+        val agent = target.live.agent
+        if (agent != "claude" && agent != "agy") return "mode switching is only supported for claude and agy panes"
+        val first = PaneParser.parse(agent, capture(target)) ?: return "pane is empty"
+        if (first.dialog != null) return DIALOG_OPEN
+        val start = first.mode ?: return "the pane shows no mode"
+        if (start == mode) return null
+        if (mode == TMUX_MODE_BYPASS && agent == "claude" && start != TMUX_MODE_BYPASS) {
+            // only offered by a session started with bypass allowed: the cycle tells (we walk it fully below)
+        }
+        val seen = arrayListOf(start)
+        repeat(8) {
+            keys(target, "BTab"); Thread.sleep(350)
+            val cur = PaneParser.parse(agent, capture(target))?.mode
+            if (cur == mode) return null
+            if (cur == null) return@repeat
+            if (cur == start) return "mode \"$mode\" is not available in this session (cycle: ${seen.joinToString(" > ")})"
+            seen.add(cur)
+        }
+        return "mode \"$mode\" not reached (cycle: ${seen.joinToString(" > ")})"
+    }
+
+    internal data class Target(val socket: String, val pane: String, val live: TmuxSession)
+
     /** `<socket>:<session>` → (socket path, exact session target), only for a session that is live now. */
-    private fun resolve(id: String): Pair<String, String>? {
+    private fun resolve(id: String): Target? {
         val live = listBlocking().firstOrNull { it.id == id } ?: return null
         val dir = socketDir() ?: return null
-        return dir.resolve(live.socket).toString() to "=${live.session}:"
+        return Target(dir.resolve(live.socket).toString(), "=${live.session}:", live)
     }
 
     private fun run(cmd: List<String>): String? = runCatching {
@@ -123,6 +377,9 @@ class TmuxService(
 
     companion object {
         const val MAX_TEXT = 8_000
+
+        /** The refusal [send] returns while the agent shows a dialog; the phone keys on this exact text. */
+        const val DIALOG_OPEN = "agent is showing a dialog"
 
         fun agentOf(socket: String): String? = when (socket) {
             "claude" -> "claude"

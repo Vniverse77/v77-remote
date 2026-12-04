@@ -1,0 +1,35 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.23
+     ▀▀▀▀▀▀       user@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Claude Sonnet 5.5 (Medium)
+   ▄▀▀    ▀▀▄     /home/user/proj
+  ▄▀▀      ▀▀▄
+
+> /model
+  ⎿  Model set to Gemini 4 Neon (Medium)
+
+> /model
+  ⎿  Model set to Claude Sonnet 5.5 (Medium)
+
+────────────────────────────────────────────────────────────
+> say ok
+
+  ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Switch Model
+
+  Search: neon
+          ────────────────────
+
+> Gemini 4 Neon
+
+  Effort  ◂      ●━━━━━━━━━━◉──────────○──────────○      ▸
+                low      medium      high       xhigh
+            Balanced speed and reasoning quality for most tasks
+
+Keyboard: ↑/↓ Navigate  ←/→ Effort  enter Select  esc Clear search
+
+                                                                                                                                                                              Claude Sonnet 5.5 · medium

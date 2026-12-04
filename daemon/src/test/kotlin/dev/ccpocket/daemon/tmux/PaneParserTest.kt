@@ -1,0 +1,128 @@
+package dev.ccpocket.daemon.tmux
+
+import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+import dev.ccpocket.protocol.TMUX_MODE_ASK
+import dev.ccpocket.protocol.TMUX_MODE_AUTO
+import dev.ccpocket.protocol.TMUX_MODE_PLAN
+import dev.ccpocket.protocol.TMUX_MODE_BYPASS
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Real pane captures (agy 1.5.23, claude 2.1.336; email/paths scrubbed) under src/test/resources/tmux. */
+class PaneParserTest {
+    private fun fixture(name: String) = checkNotNull(javaClass.getResource("/tmux/$name.txt")) { name }.readText()
+
+    @Test fun agyIdleFooterGivesModelEffortAndMode() {
+        val s = assertNotNull(PaneParser.parse("agy", fixture("agy_idle")))
+        assertEquals("Claude Sonnet 5.5", s.model)
+        assertEquals("medium", s.effort)
+        assertEquals(TMUX_MODE_ASK, s.mode)
+        assertNull(s.dialog, "the 'esc to dismiss' banner is not a dialog")
+        assertEquals(false, s.busy)
+    }
+
+    @Test fun agyFooterModePrefixes() {
+        fun st(footer: String) = assertNotNull(PaneParser.parse("agy", "> \n\u2500\u2500\u2500\n? for shortcuts      $footer"))
+        assertEquals(TMUX_MODE_AUTO, st("auto \u00b7 Gemini 4 Neon \u00b7 low").mode)
+        assertEquals("Gemini 4 Neon", st("auto \u00b7 Gemini 4 Neon \u00b7 low").model)
+        assertEquals(TMUX_MODE_PLAN, st("plan \u00b7 Claude Opus 5.5 \u00b7 high").mode)
+        assertEquals(TMUX_MODE_ACCEPT_EDITS, st("accept-edits \u00b7 Claude Opus 5.5 \u00b7 xhigh").mode)
+        assertEquals(TMUX_MODE_ASK, st("Claude Opus 5.5 \u00b7 xhigh").mode)
+    }
+
+    @Test fun agyFooterWithoutModePrefixIsAsk() {
+        val s = assertNotNull(PaneParser.parse("agy", fixture("agy_after_escape")))
+        assertEquals("Claude Sonnet 5.5", s.model)
+        assertEquals("medium", s.effort)
+        assertEquals(TMUX_MODE_ASK, s.mode)
+        assertNull(s.dialog)
+    }
+
+    @Test fun agyModelPickerIsADialog() {
+        val s = assertNotNull(PaneParser.parse("agy", fixture("agy_model_picker")))
+        val d = assertNotNull(s.dialog)
+        assertEquals("model_picker", d.kind)
+        assertEquals("Switch Model", d.title)
+        assertTrue(d.lines.any { "Effort" in it })
+    }
+
+    @Test fun agyPickerWithSearchTextIsStillADialog() {
+        val d = assertNotNull(PaneParser.parse("agy", fixture("agy_model_picker_search"))?.dialog)
+        assertEquals("model_picker", d.kind)
+        assertTrue(d.lines.any { "Search: neon" in it })
+    }
+
+    @Test fun agyPickerRowsAndSliderLabelsAreReadForNavigation() {
+        val svc = TmuxService()
+        val rows = svc.agyPickerRows(fixture("agy_model_picker"))
+        assertEquals(listOf("Gemini 4 Neon", "Gemini 4 Carbon", "Gemini 4 Hydrogen", "Orchestrator", "Claude Opus 5.5", "Claude Sonnet 5.5"), rows.labels)
+        assertEquals(5, rows.cursor)
+        assertEquals(listOf("low", "medium", "high"), PaneParser.sliderLabels(fixture("agy_model_picker")))
+        assertEquals(listOf("low", "medium", "high", "xhigh"), PaneParser.sliderLabels(fixture("agy_model_picker_search")))
+        assertEquals(listOf("Gemini 4 Neon"), svc.agyPickerRows(fixture("agy_model_picker_search")).labels)
+    }
+
+    @Test fun agyQueryNormalisationTurnsIdsIntoDisplaySearch() {
+        assertEquals("gemini 4 neon", PaneParser.agyModelQuery("gemini-4-neon-low"))
+        assertEquals("claude sonnet 5.5", PaneParser.agyModelQuery("claude-sonnet-5-5-high"))
+        assertEquals("Claude Sonnet 5.5", PaneParser.agyModelQuery("Claude Sonnet 5.5"))
+        assertEquals("high", PaneParser.effortSuffix("claude-sonnet-5-5-high"))
+        assertNull(PaneParser.effortSuffix("gemini-4-neon"))
+    }
+
+    @Test fun claudeIdleShowsBypassModeAndEffort() {
+        val s = assertNotNull(PaneParser.parse("claude", fixture("claude_idle")))
+        assertEquals(TMUX_MODE_BYPASS, s.mode)
+        assertEquals(false, s.busy)
+        assertNull(s.dialog)
+        assertTrue(TMUX_MODE_BYPASS in s.modes)
+        // the effort lives in the header line, which scrolls out of a short capture
+        assertEquals("medium", PaneParser.parse("claude", "\u25d0 medium \u00b7 /effort\n\u276f \n\u2500\u2500\n  \u23f5\u23f5 auto mode on (shift+tab to cycle)")?.effort)
+    }
+
+    @Test fun claudeBusyFooterSetsBusyButNotDialog() {
+        val s = assertNotNull(PaneParser.parse("claude", fixture("claude_busy")))
+        assertEquals(true, s.busy)
+        assertNull(s.dialog)
+    }
+
+    @Test fun claudeModelPickerAndEffortSliderAreDialogs() {
+        val picker = assertNotNull(PaneParser.parse("claude", fixture("claude_model_picker"))?.dialog)
+        assertEquals("model_picker", picker.kind)
+        val rows = assertNotNull(PaneParser.claudePickerRows(fixture("claude_model_picker")))
+        assertEquals(listOf("Default (recommended)", "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 5.5"), rows.labels)
+        assertEquals(4, rows.cursor)
+        assertEquals(2, PaneParser.claudeRowFor(rows.labels, "sonnet"))
+        assertEquals(4, PaneParser.claudeRowFor(rows.labels, "claude-haiku-5-5"))
+        assertEquals(0, PaneParser.claudeRowFor(rows.labels, "default"))
+        assertEquals(-1, PaneParser.claudeRowFor(rows.labels, "gpt-5"))
+        val slider = assertNotNull(PaneParser.parse("claude", fixture("claude_effort_slider"))?.dialog)
+        assertEquals("effort_picker", slider.kind)
+        assertEquals(listOf("low", "medium", "high", "xhigh", "max"), PaneParser.sliderLabels(fixture("claude_effort_slider")))
+    }
+
+    @Test fun claudeFooterModeLabels() {
+        fun mode(label: String) = PaneParser.claudeMode("x\n❯ \n────\n  $label (shift+tab to cycle)")
+        assertEquals("bypass", mode("⏵⏵ bypass permissions on"))
+        assertEquals("auto", mode("⏵⏵ auto mode on"))
+        assertEquals("ask", mode("⏸ manual mode on"))
+        assertEquals("accept_edits", mode("⏵⏵ accept edits on"))
+        assertEquals("plan", mode("⏸ plan mode on"))
+    }
+
+    @Test fun claudeDisplayNameAndContextWindow() {
+        assertEquals("Haiku 5.5", ClaudeTranscriptState.displayName("claude-haiku-5-5"))
+        assertEquals("Sonnet 5.5", ClaudeTranscriptState.displayName("claude-sonnet-5-5-20260101"))
+        assertEquals("weird", ClaudeTranscriptState.displayName("weird"))
+        assertEquals(200_000L, ClaudeTranscriptState.contextWindow("claude-haiku-5-5"))
+        assertEquals(1_000_000L, ClaudeTranscriptState.contextWindow("claude-opus-5-5[1m]"))
+    }
+
+    @Test fun unknownProgramWithoutDialogHasNoState() {
+        assertNull(PaneParser.parse(null, "hello\nworld"))
+        assertNull(PaneParser.parse("claude", ""))
+    }
+}

@@ -1,0 +1,50 @@
+
+ ▐▛███▛█   Claude Code v2.1.336
+▝▜██████▀  Haiku 5.5 with xhigh effort · Claude Pro
+ ▝▝   ▝▝   /home/user/proj
+
+
+❯ /effort
+  ⎿  Cancelled
+
+❯ /effort low
+  ⎿  Set effort level to low (saved as your default for new sessions): Quick, straightforward implementation with minimal overhead
+
+❯ /effort
+  ⎿  Set effort level to xhigh (this session only): Deeper reasoning than high, just below maximum (on supported models)
+
+❯ /model
+  ⎿  Kept model as Haiku 5.5
+
+❯ /model sonnet
+  ⎿  Set model to Sonnet 5.5 and saved as your default for new sessions
+
+❯ /model
+  ⎿  Set model to Sonnet 5.5 and saved as your default for new sessions
+
+❯ /model
+  ⎿  Set model to Haiku 5.5 for this session only
+
+● Session was started with bypass permissions, so plan mode won't ask before most edits or commands. Start a new session without bypass permissions for prompts in plan mode.
+
+❯ Reply with the single word ok
+
+● ok
+
+✻ Crunched for 1s · done 2:57 AM
+
+❯ /model
+  ⎿  Kept model as Haiku 5.5
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+                                                                               Faster                             Smarter
+                                                                               ──────────────────────────────▲───────────
+                                                                               low     medium     high     xhigh      max
+                                                                            ~3.9x the estimated cost of medium (the default)
+
+
+  ←/→ to adjust · s to use this session only · Enter to save · Esc to cancel
