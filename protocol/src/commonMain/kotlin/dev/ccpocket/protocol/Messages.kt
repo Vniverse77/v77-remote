@@ -736,7 +736,6 @@ data class ControlBridgeRunner(val name: String, val action: String) : ToDaemon
 @SerialName("pocket/bridge.runner.detach")
 data class DetachBridgeRunner(val name: String) : ToDaemon
 
-const val RUNNER_KIND_FEISHU = "feishu"
 const val RUNNER_START = "start"
 const val RUNNER_STOP = "stop"
 const val RUNNER_RESTART = "restart"

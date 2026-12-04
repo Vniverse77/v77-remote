@@ -55,7 +55,6 @@ enum class SettingsDest {
     COMPUTERS,
     SHARED_FOLDERS,
     JOIN_FOLDER,
-    BRIDGES,
 
     // ── security & approvals ──
     APPROVAL_NO_AUTO_DENY,
@@ -84,7 +83,7 @@ val SettingsDest.category: SettingsCategory?
         SettingsDest.CONTEXT_WINDOW, SettingsDest.PER_MODEL_WINDOWS, SettingsDest.AGENT_FILTER ->
             SettingsCategory.AGENT
 
-        SettingsDest.COMPUTERS, SettingsDest.SHARED_FOLDERS, SettingsDest.JOIN_FOLDER, SettingsDest.BRIDGES ->
+        SettingsDest.COMPUTERS, SettingsDest.SHARED_FOLDERS, SettingsDest.JOIN_FOLDER ->
             SettingsCategory.CONNECTIONS
 
         SettingsDest.APPROVAL_NO_AUTO_DENY, SettingsDest.FULL_CONTROL_EXPIRY, SettingsDest.APP_LOCK ->

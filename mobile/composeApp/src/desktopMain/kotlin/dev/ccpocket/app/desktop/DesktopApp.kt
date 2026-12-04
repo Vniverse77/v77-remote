@@ -290,8 +290,6 @@ fun DesktopApp(
                     modelsNoteFor = { a -> model.modelsNoteForAgent(a) },
                     modelsStatusFor = { a -> model.modelsStatusForAgent(a) },
                     onRefreshModels = { a, dir -> model.refreshModels(a, dir) },
-                    // #333: the same daemon answer the model rows come from — empty means no preset row
-                    agentPresetsFor = { a -> model.agentPresetsForAgent(a) },
                     // the catalog is the typed project's (Codex catalog cache); onCatalogContext carries the directory
                     onCatalogContext = { a, dir -> model.fetchModels(a, dir) },
                 ) { dir, agent, mode, native, pickedModel, preset ->

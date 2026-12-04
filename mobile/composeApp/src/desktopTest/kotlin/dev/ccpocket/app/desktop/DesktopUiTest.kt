@@ -855,25 +855,6 @@ class DesktopUiTest {
             "seed has both online and offline computers",
         )
     }
-@Test
-    fun bridgeFormComposesInsideTheSettingsScrollContainer() = runComposeUiTest {
-        setContent {
-            PocketTheme {
-                // the same shape SettingsModal gives every pane: an unbounded verticalScroll Box.
-                // A nested unbounded scrollable inside the form crashed at measure time (infinite
-                // max-height) — this test exists so that regression can't come back silently.
-                androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                ) {
-                    NewBridgeForm(model = SeedDesktopModel(), onCancel = {}, onCreate = { _, _, _, _, _ -> })
-                }
-            }
-        }
-        waitForIdle()
-        assertPresent(str(Res.string.bridge_request_approval).uppercase())
-        assertPresent(str(Res.string.bridge_manage_toggle))
-    }
-
     // ── session archive (issue #202) ──────────────────────────────────────────────────────────────
 
     @Test

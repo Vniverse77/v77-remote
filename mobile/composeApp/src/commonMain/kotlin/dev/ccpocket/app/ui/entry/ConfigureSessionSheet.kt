@@ -63,10 +63,6 @@ import dev.ccpocket.app.resources.cfg_model_follow
 import dev.ccpocket.app.resources.cfg_model_none
 import dev.ccpocket.app.resources.cfg_model_reported
 import dev.ccpocket.app.resources.cfg_permission
-import dev.ccpocket.app.resources.cfg_preset
-import dev.ccpocket.app.resources.cfg_preset_custom
-import dev.ccpocket.app.resources.cfg_preset_follow
-import dev.ccpocket.app.resources.cfg_preset_note
 import dev.ccpocket.app.resources.cfg_start
 import dev.ccpocket.app.resources.cfg_start_caption
 import dev.ccpocket.app.resources.cfm_body
@@ -107,7 +103,6 @@ import dev.ccpocket.app.ui.session.Hairline
 import dev.ccpocket.app.ui.session.PathWithCopy
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.AgentModePreset
-import dev.ccpocket.protocol.AgentPresetInfo
 import dev.ccpocket.protocol.PermissionMode
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -159,15 +154,6 @@ fun ConfigureSessionSheet(
     /** Codex catalog cache: the user's manual refresh of an agent's catalog; null = no refresh control. */
     onRefreshModels: ((AgentKind) -> Unit)? = null,
     modePresetsFor: (AgentKind) -> List<AgentModePreset> = { emptyList() },
-    /**
-     * The connected daemon's advertised AGENT presets, per agent (issue #333; dsh only today). A lambda for
-     * the same reason as [modePresetsFor] — the agent chips switch backends in place.
-     *
-     * EMPTY MEANS NO ROW AT ALL, and that is the degradation contract, not a styling choice: a daemon that
-     * never advertised presets also never reads [OpenSession.agentPreset], so a picker shown against one
-     * would let the user choose something that is silently dropped on the wire and never takes effect.
-     */
-    agentPresetsFor: (AgentKind) -> List<AgentPresetInfo> = { emptyList() },
     /** The Full-access confirmation was already accepted once on this device — Start skips it. */
     fullAccessConfirmed: Boolean = false,
     /** Fires when the user accepts the Full-access confirmation, so the host can remember it. */
@@ -186,10 +172,6 @@ fun ConfigureSessionSheet(
     // null = "follow the default" (Settings / the CLI's own). Reset per agent: a Claude alias is not a model
     // Codex can run, and compatibleModelForAgent would drop it silently anyway.
     var chosenModel by remember(chosenAgent) { mutableStateOf<String?>(null) }
-    // #333. Reset per agent like the model above: a dsh preset id means nothing to Claude. Null = "follow
-    // the backend's own default", which is also what an un-answered catalogue leaves it at.
-    val agentPresets = agentPresetsFor(chosenAgent)
-    var chosenPreset by remember(chosenAgent) { mutableStateOf<String?>(null) }
     // The rung the user picked BY HAND, kept as its value pair and NOT keyed on the agent: it is an answer
     // about how this session should behave, and it outlives both an agent switch and a capability refresh
     // (the peer's list can land a beat AFTER the sheet opens — Claude's native Auto row appears then, and
@@ -218,11 +200,9 @@ fun ConfigureSessionSheet(
     val start = {
         if (!started && modeValid) {
             started = true
-            // The preset only travels when this agent really advertised one — otherwise a value left over
-            // from a build that did would ride out to a daemon that ignores it.
             onPick(
                 chosenMode.mode, chosenAgent, chosenMode.nativeMode, chosenModel,
-                chosenPreset?.takeIf { agentPresets.isNotEmpty() },
+                null,
             )
         }
     }
@@ -297,15 +277,6 @@ fun ConfigureSessionSheet(
                 }
                 modeFootnote(chosenAgent)?.let {
                     EntryNote(it, Modifier.padding(top = Metric.gap))
-                }
-
-                // #333: a THIRD axis, under the mode ladder because it is the least often changed of the
-                // three and reads as a refinement of "how should this session behave". Shown only when the
-                // daemon advertised presets for this agent.
-                if (agentPresets.isNotEmpty()) {
-                    EntryLabel(stringResource(Res.string.cfg_preset), Modifier.padding(top = 22.dp, bottom = Metric.gapS))
-                    PresetSection(agentPresets, chosenPreset) { chosenPreset = it }
-                    EntryNote(stringResource(Res.string.cfg_preset_note), Modifier.padding(top = Metric.gap))
                 }
             }
             Hairline()
@@ -411,79 +382,6 @@ private fun ModelSection(choices: List<ModelChoice>, chosen: String?, fallback: 
             "", false, chosen == null,
         ) { onChoose(null) }
         Hairline()
-    }
-}
-
-/**
- * The agent-preset section — the same list-row shape as [ModelSection], deliberately.
- *
- * Copy is the BACKEND's, verbatim ([AgentPresetInfo.label] / [AgentPresetInfo.detail]), so a preset this
- * App build has never heard of — including one the user wrote themselves — still shows up readable
- * instead of as a bare id. A user-authored preset is tagged, because "mine" versus "shipped" is the one
- * distinction the backend makes that the label alone does not carry.
- *
- * "Follow the computer's default" leads and is the initial selection: the backend already HAS a default
- * (marked [AgentPresetInfo.recommended]) and pre-selecting a named row would send an explicit choice the
- * user never made. The recommended row is still marked so the default is visible, not merely implied.
- */
-@Composable
-private fun PresetSection(presets: List<AgentPresetInfo>, chosen: String?, onChoose: (String?) -> Unit) {
-    val recommended = presets.firstOrNull { it.recommended }
-    Column(Modifier.fillMaxWidth()) {
-        PresetRow(
-            name = stringResource(Res.string.cfg_preset_follow),
-            detail = recommended?.label,
-            custom = false,
-            selected = chosen == null,
-        ) { onChoose(null) }
-        presets.forEach { preset ->
-            PresetRow(
-                name = preset.label,
-                detail = preset.detail,
-                custom = preset.custom,
-                selected = chosen == preset.id,
-            ) { onChoose(preset.id) }
-        }
-        Hairline()
-    }
-}
-
-@Composable
-private fun PresetRow(name: String, detail: String?, custom: Boolean, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Hairline()
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = Metric.touch)
-                .clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = Metric.gap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EntryCheckMark(selected)
-            Column(Modifier.weight(1f).padding(start = Metric.gapS)) {
-                // CLAUDE.md 铁律：同排两个不同字号的 Text，两个都要 tightCenter——只给一个照样错位。
-                // 15sp 是 TypeRole.action 的字号，权重在这里显式带上（tightCenter 只管行高，不带字重）。
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        name, color = Tok.tx, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        style = tightCenter(15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (custom) {
-                        Spacer(Modifier.width(Metric.gapXs))
-                        Text(
-                            stringResource(Res.string.cfg_preset_custom),
-                            color = Tok.tx2, fontSize = 11.sp, style = tightCenter(11.sp),
-                        )
-                    }
-                }
-                detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it, color = Tok.tx2, style = TypeRole.caption,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-        }
     }
 }
 

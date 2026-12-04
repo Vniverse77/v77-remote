@@ -63,8 +63,6 @@ import dev.ccpocket.app.resources.label_effort
 import dev.ccpocket.app.resources.label_mode
 import dev.ccpocket.app.resources.label_thinking
 import dev.ccpocket.app.resources.label_model
-import dev.ccpocket.app.resources.cfg_preset_custom
-import dev.ccpocket.app.resources.label_agent_preset
 import dev.ccpocket.app.resources.value_model_default
 import dev.ccpocket.app.resources.mode_accept_short
 import dev.ccpocket.app.resources.mode_auto_short
@@ -117,7 +115,6 @@ import dev.ccpocket.app.ui.agentName
 import dev.ccpocket.app.ui.agentTintBorder
 import dev.ccpocket.app.ui.agentTintFill
 import dev.ccpocket.protocol.AgentKind
-import dev.ccpocket.protocol.AgentPresetInfo
 import dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO
 import dev.ccpocket.protocol.PermissionMode
 
@@ -216,9 +213,6 @@ fun NewSessionPopover(
      *  names the directory typed INSIDE the popover — the catalog is that project's, not the open chat's. */
     modelsStatusFor: (AgentKind) -> CodexCatalogStatus? = { null },
     onRefreshModels: ((AgentKind, String) -> Unit)? = null,
-    /** issue #333 — the daemon's advertised agent presets for the agent picked INSIDE the popover.
-     *  Empty = no preset row: a daemon that never advertised them never reads the choice back either. */
-    agentPresetsFor: (AgentKind) -> List<AgentPresetInfo> = { emptyList() },
     onAgentPicked: (AgentKind) -> Unit = {},
     /** Codex catalog cache: the (agent, directory) the catalog should describe — fired when the agent is picked and,
      *  debounced by [CATALOG_PATH_DEBOUNCE_MS], when the typed path settles on a plausible directory, so typing does
@@ -246,9 +240,6 @@ fun NewSessionPopover(
     val modeValid = availableModes.any { it.mode == selectedMode.mode && it.nativeMode == selectedMode.nativeMode }
     // null = follow the per-agent default. Reset per agent: a Claude alias isn't a model Codex can run.
     var chosenModel by remember(agent) { mutableStateOf<String?>(null) }
-    // #333: reset per agent, same as the model — a dsh preset id means nothing to Claude.
-    val agentPresets = agentPresetsFor(agent)
-    var chosenPreset by remember(agent) { mutableStateOf<String?>(null) }
     LaunchedEffect(agent) { onAgentPicked(agent) }
     var path by remember(initialPath) { mutableStateOf(TextFieldValue(initialPath, selection = TextRange(initialPath.length))) }
     val trimmed = path.text.trim()
@@ -277,7 +268,7 @@ fun NewSessionPopover(
                         selected.mode,
                         selected.nativeMode.takeIf { agent == AgentKind.CLAUDE },
                         chosenModel,
-                        chosenPreset?.takeIf { agentPresets.isNotEmpty() },
+                        null,
                     )
                     true
                 } else false
@@ -352,10 +343,6 @@ fun NewSessionPopover(
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
-            // #333: mobile parity — the preset sits under the mode ladder, and only when advertised.
-            if (agentPresets.isNotEmpty()) {
-                NewSessionPresetRow(agentPresets, chosenPreset) { chosenPreset = it }
-            }
             Text(
                 stringResource(Res.string.new_path_start), color = Tok.base, fontFamily = Dk.ui, fontSize = 13.5.sp, style = tightCenter(13.5.sp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).alpha(if (looksAbsolute && modeValid) 1f else 0.45f)
@@ -371,7 +358,7 @@ fun NewSessionPopover(
                             selected.mode,
                             selected.nativeMode.takeIf { agent == AgentKind.CLAUDE },
                             chosenModel,
-                            chosenPreset?.takeIf { agentPresets.isNotEmpty() },
+                            null,
                         )
                     }.padding(vertical = 10.dp),
             )
@@ -441,54 +428,6 @@ internal fun DesktopCodexCatalogNotes(status: CodexCatalogStatus?, note: String?
         status?.let { Text(codexCatalogStatusText(it), color = Tok.muted, fontFamily = Dk.ui, fontSize = 11.sp, lineHeight = 15.sp) }
         detail?.let {
             Text(it, color = Tok.muted, fontFamily = Dk.ui, fontSize = 11.sp, lineHeight = 15.sp, modifier = if (status != null) Modifier.padding(top = 3.dp) else Modifier)
-        }
-    }
-}
-
-/**
- * The new-session AGENT PRESET row (issue #333) — the disclosure shape of [NewSessionModelRow], because it
- * answers the same kind of question and is opened even less often.
- *
- * Copy is the backend's own ([AgentPresetInfo.label] / [AgentPresetInfo.detail]), so a preset this build
- * has never heard of still reads properly. "Default" leads and is the initial selection: the backend
- * already has one (marked [AgentPresetInfo.recommended], shown as this row's summary token), and
- * pre-selecting a named preset would send an explicit choice the user never made.
- */
-@Composable
-private fun NewSessionPresetRow(presets: List<AgentPresetInfo>, chosen: String?, onChoose: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val defaultLabel = stringResource(Res.string.value_model_default)
-    val customTag = stringResource(Res.string.cfg_preset_custom)
-    val recommended = presets.firstOrNull { it.recommended }
-    val summary = chosen?.let { id -> presets.firstOrNull { it.id == id }?.label ?: id } ?: defaultLabel
-    PopoverLabel(stringResource(Res.string.label_agent_preset))
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = if (open) 6.dp else 14.dp).clip(RoundedCornerShape(8.dp))
-            .border(1.dp, Tok.hair, RoundedCornerShape(8.dp))
-            .clickable { open = !open }.padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // CLAUDE.md 铁律：同排三个不同字号的 Text（12.5 / 10 / 13sp），三个都要 tightCenter；
-        // 只给其中一个，另外两个照旧按字体自带度量落点，肉眼就是没对齐。
-        Text(
-            summary, color = Tok.tx, fontFamily = Dk.ui, fontSize = 12.5.sp, style = tightCenter(12.5.sp),
-            maxLines = 1, modifier = Modifier.weight(1f),
-        )
-        if (chosen == null) Text(
-            recommended?.label ?: defaultLabel,
-            color = Tok.muted, fontFamily = Dk.ui, fontSize = 10.sp, maxLines = 1, style = tightCenter(10.sp),
-        )
-        Text(
-            if (open) "⌃" else "›", color = Tok.muted, fontFamily = Dk.ui, fontSize = 13.sp,
-            style = tightCenter(13.sp),
-        )
-    }
-    if (open) {
-        Column(Modifier.padding(bottom = 8.dp)) {
-            QaOption(defaultLabel, chosen == null, token = recommended?.label) { onChoose(null); open = false }
-            presets.forEach { p ->
-                QaOption(p.label, chosen == p.id, token = customTag.takeIf { p.custom }) { onChoose(p.id); open = false }
-            }
         }
     }
 }

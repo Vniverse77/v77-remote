@@ -170,9 +170,6 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
     // scheduled tasks (issue #137): list + cancel, full-screen like usage
     var showSchedules by remember { mutableStateOf(false) }
     if (showSchedules) { ScheduleScreen(repo, onBack = { showSchedules = false }); return }
-    // headless bridges (issue #91 follow-up): monitor + revoke the IM bots driving this machine
-    var showBridges by remember { mutableStateOf(false) }
-    if (showBridges) { dev.ccpocket.app.ui.bridge.BridgesScreen(repo, onBack = { showBridges = false }); return }
     // back pops a category to the landing first, and only then leaves Settings — so it never falls
     // through to the app-level navigation while a drill-down is open
     dev.ccpocket.app.SystemBackHandler(enabled = true) { if (category != null) category = null else onBack() }
@@ -213,7 +210,6 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
                         // switching and pairing both tear this screen down, so they leave Settings first
                         onSwitch = { target -> onBack(); repo.switchDaemon(target) },
                         onAdd = { onBack(); repo.beginAddDevice() },
-                        onBridges = { showBridges = true },
                     )
 
                     SettingsCategory.SECURITY -> SecurityPage(repo)
@@ -702,15 +698,9 @@ private fun ConnectionsPage(
     repo: PocketRepository,
     onSwitch: (dev.ccpocket.app.pairing.PairedDaemon) -> Unit,
     onAdd: () -> Unit,
-    onBridges: () -> Unit,
 ) {
     SectionLabel(stringResource(Res.string.settings_paired_computers))
     DeviceList(repo = repo, onSwitch = onSwitch, onAdd = onAdd)
-
-    SectionLabel(stringResource(Res.string.settings_sharing_section))
-    Hairline()
-    FirstHopRow(stringResource(Res.string.settings_bridges), onClick = onBridges)
-    Hairline()
 }
 
 // ══ Security & approvals ═══════════════════════════════════════════════════════════════════════════

@@ -1521,8 +1521,6 @@ class RepoDesktopModel(
         if (agent != AgentKind.CODEX) id
         else repo.modelListFor(agent)?.modelCapabilities?.firstOrNull { it.model == id }?.displayName?.takeIf { it.isNotBlank() } ?: id
     override fun modelsKnownFor(agent: AgentKind): Boolean = repo.modelListFor(agent) != null
-
-    override fun agentPresetsForAgent(agent: AgentKind) = repo.agentPresetsFor(agent)
     override fun fetchModels(agent: AgentKind) = repo.fetchModels(agent)
     override fun clearConversation() = repo.clearConversation()
 

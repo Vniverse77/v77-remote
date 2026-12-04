@@ -41,7 +41,6 @@ import dev.ccpocket.app.resources.notifications_section
 import dev.ccpocket.app.resources.per_model_section
 import dev.ccpocket.app.resources.schedule_tasks_title
 import dev.ccpocket.app.resources.security_section
-import dev.ccpocket.app.resources.settings_bridges
 import dev.ccpocket.app.resources.settings_cat_agent
 import dev.ccpocket.app.resources.settings_cat_agent_sub
 import dev.ccpocket.app.resources.settings_cat_connections
@@ -274,7 +273,6 @@ class SettingsIaTest {
         }
         openCategory(str(Res.string.settings_cat_connections)) {
             assertPresent(str(Res.string.settings_paired_computers))
-            assertPresent(str(Res.string.settings_bridges))
         }
         openCategory(str(Res.string.settings_cat_security)) {
             // the approval half is gated on a daemon reply this scene never got — app lock is not

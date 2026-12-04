@@ -35,7 +35,7 @@ data class GatewayModelPreset(
  * own dark/light pair in the same key as the palette. Terracotta (`Tok.accent`) is deliberately
  * absent — it stays reserved for the selected state and the "suggested" tick.
  */
-enum class GatewayTint { BLUE, VIOLET, AMBER, TEAL, PINK }
+enum class GatewayTint { BLUE, VIOLET, AMBER, TEAL, SLATE }
 
 /** Resolve a [GatewayTint] against the live palette (reads [Tok], so composition retints on theme flips). */
 fun GatewayTint.color(): Color = when (this) {
@@ -43,7 +43,7 @@ fun GatewayTint.color(): Color = when (this) {
     GatewayTint.AMBER -> Tok.warn
     GatewayTint.TEAL -> Tok.codex
     GatewayTint.VIOLET -> if (Tok.current.dark) Color(0xFF9B8CD9) else Color(0xFF7A63BE)
-    GatewayTint.PINK -> if (Tok.current.dark) Color(0xFFD982A8) else Color(0xFFB25579)
+    GatewayTint.SLATE -> Tok.agy
 }
 
 /**
@@ -68,7 +68,7 @@ val GATEWAY_MODEL_PRESETS: List<GatewayModelPreset> = listOf(
     GatewayModelPreset("GLM", "glm-4.7", "GL", GatewayTint.VIOLET, listOf("bigmodel", "zhipu", "z.ai")),
     GatewayModelPreset("Kimi", "kimi-k3", "KM", GatewayTint.AMBER, listOf("moonshot", "kimi")),
     GatewayModelPreset("Qwen", "qwen3-coder-plus", "QW", GatewayTint.TEAL, listOf("dashscope", "qwen", "aliyun")),
-    GatewayModelPreset("MiniMax", "MiniMax-M2.5", "MM", GatewayTint.PINK, listOf("minimax")),
+    GatewayModelPreset("MiniMax", "MiniMax-M2.5", "MM", GatewayTint.SLATE, listOf("minimax")),
 )
 
 /** Compact display host of a gateway base URL: scheme/path stripped, port kept

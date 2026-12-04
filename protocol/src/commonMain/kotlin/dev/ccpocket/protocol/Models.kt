@@ -736,7 +736,7 @@ data class BridgeInfo(
 data class BridgeRunnerSpec(
     val scriptPath: String,
     val env: Map<String, String> = emptyMap(),
-    val kind: String = RUNNER_KIND_FEISHU,
+    val kind: String = "",
     /** interpreter for [scriptPath]; null = the daemon resolves python3 off its own PATH. */
     val interpreter: String? = null,
     val autostart: Boolean = true,

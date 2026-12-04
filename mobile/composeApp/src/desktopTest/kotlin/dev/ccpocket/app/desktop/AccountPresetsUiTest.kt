@@ -13,7 +13,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.ccpocket.app.assertPresent
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.bridge_edit
+import dev.ccpocket.app.resources.menu_edit
 import dev.ccpocket.app.resources.per_model_delete
 import dev.ccpocket.app.resources.settings_api_key
 import dev.ccpocket.app.resources.settings_model_routing
@@ -134,7 +134,7 @@ class AccountPresetsUiTest {
         // hover the idle row to reveal its actions (design 1a), then enter the edit form
         onAllNodes(hasText("Personal key")).onFirst().performScrollTo().performMouseInput { moveTo(center) }
         waitForIdle()
-        onAllNodes(hasText(str(Res.string.bridge_edit))).onFirst().performClick()
+        onAllNodes(hasText(str(Res.string.menu_edit))).onFirst().performClick()
         waitForIdle()
         assertPresent(str(Res.string.settings_preset_edit))
         assertPresent(str(Res.string.settings_preset_token_stored))     // never prefilled, blank = keep (design 2b)

@@ -115,7 +115,6 @@ enum class SettingsTab(internal val label: StringResource, internal val icon: Im
     USAGE(Res.string.settings_usage, Icons.Rounded.DataUsage),
     COMPUTERS(Res.string.settings_tab_computers, Icons.Rounded.Devices),
     SCHEDULES(Res.string.settings_tab_schedules, Icons.Rounded.Schedule),
-    BRIDGES(Res.string.settings_bridges, Icons.Rounded.SmartToy),
     SHORTCUTS(Res.string.settings_tab_shortcuts, Icons.Rounded.Keyboard),
     HELP(Res.string.settings_tab_help, Icons.AutoMirrored.Outlined.HelpOutline),
     ABOUT(Res.string.settings_tab_about, Icons.Outlined.Info),
@@ -169,7 +168,6 @@ fun SettingsModal(model: DesktopModel, initialTab: SettingsTab = SettingsTab.GEN
                     SettingsTab.USAGE -> UsagePane(model)
                     SettingsTab.COMPUTERS -> ComputersPane(model)
                     SettingsTab.SCHEDULES -> SchedulesPane(model)
-                    SettingsTab.BRIDGES -> BridgesPane(model)
                     SettingsTab.SHORTCUTS -> ShortcutsPane()
                     SettingsTab.HELP -> HelpPane()
                     SettingsTab.ABOUT -> AboutPane(model)
@@ -1194,7 +1192,7 @@ private fun PresetRow(
                 modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Tok.accent.copy(alpha = 0.13f)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             hovered -> Row {
-                TextBtn(stringResource(Res.string.bridge_edit), Tok.tx2, onClick = onEdit)
+                TextBtn(stringResource(Res.string.menu_edit), Tok.tx2, onClick = onEdit)
                 TextBtn(stringResource(Res.string.per_model_delete), Tok.danger, onClick = onDelete)
             }
         }
@@ -1396,7 +1394,7 @@ private fun WorkingBlockersCard(
                     )
                 }
                 // stops this one (background shells die with it; transcript persists) and retries the switch
-                TextBtn(stringResource(Res.string.bridge_runner_stop), Tok.danger) { onStopOne(b.convoId) }
+                TextBtn(stringResource(Res.string.stop), Tok.danger) { onStopOne(b.convoId) }
             }
         }
         Spacer(Modifier.height(10.dp))

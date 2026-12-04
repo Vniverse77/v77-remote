@@ -2374,7 +2374,7 @@ class SerializationRoundTripTest {
         assertEquals(env, PocketJson.decodeFromString<Envelope>(json))
 
         // the reply must be able to describe the runner WITHOUT echoing any secret back
-        val state = BridgeRunnerState(kind = RUNNER_KIND_FEISHU, scriptPath = spec.scriptPath,
+        val state = BridgeRunnerState(kind = "custom", scriptPath = spec.scriptPath,
             envKeys = spec.env.keys.toList(), running = true, pid = 42)
         val reply = PocketJson.encodeToString(Envelope(id = "b4", ts = 0, body = BridgeRunnerStatus("feishu-bot", ok = true, state = state)))
         assertFalse("s3cret" in reply, "runner state must never carry env VALUES: $reply")
@@ -2436,7 +2436,7 @@ class SerializationRoundTripTest {
         // daemon too old to know them decodes as FALSE. That direction is the whole safety property — an absent
         // key reading as "on" would make an old daemon look like it had waived approvals it still enforces.
         val state = BridgeRunnerState(
-            kind = RUNNER_KIND_FEISHU, scriptPath = "built-in", running = true,
+            kind = "custom", scriptPath = "built-in", running = true,
             ownerBypass = true, noApproval = true,
         )
         for (carrier in listOf<Frame>(
@@ -2465,7 +2465,7 @@ class SerializationRoundTripTest {
     @Test
     fun a_managed_bridge_returns_a_runner_and_no_credential_to_copy() {
         // the managed path's whole point: the ticket never leaves the machine
-        val managed = BridgeCreated(ok = true, runner = BridgeRunnerState(kind = RUNNER_KIND_FEISHU, scriptPath = "/x.py", running = true, pid = 7))
+        val managed = BridgeCreated(ok = true, runner = BridgeRunnerState(kind = "custom", scriptPath = "/x.py", running = true, pid = 7))
         val json = PocketJson.encodeToString(Envelope(id = "b7", ts = 0, body = managed))
         assertFalse("credential" in json, "a managed bridge must not ship a ticket back: $json")
         assertEquals(managed, PocketJson.decodeFromString<Envelope>(json).body)

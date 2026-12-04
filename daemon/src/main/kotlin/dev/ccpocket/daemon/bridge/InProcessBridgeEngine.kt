@@ -11,7 +11,7 @@ import java.io.File
  * This interface is what removes the "generic infrastructure depends on a concrete IM" layering leak
  * (issue #91 design review): BridgeRunners and BridgeService talk to THIS, and a new IM only needs an
  * implementation plus a factory registered by kind ([BridgeRunners.registerEngine]) — no `feishu`-shaped
- * branch anywhere in the runner or the control plane. The wire kind string (e.g. `RUNNER_KIND_FEISHU`)
+ * branch anywhere in the runner or the control plane. The wire kind string
  * stays in the protocol as an agreed VALUE, but no daemon code branches on a specific one.
  */
 interface InProcessBridgeEngine {

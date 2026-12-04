@@ -889,11 +889,6 @@ interface DesktopModel {
     /** Codex catalog cache: whether the daemon has ANSWERED for [agent] on this link (or a preview is restored). False
      *  = no rows known yet, which is the only case the Codex surfaces fall back to the static trio. */
     fun modelsKnownFor(agent: AgentKind): Boolean = modelsForAgent(agent).isNotEmpty()
-
-    /** The daemon's advertised AGENT presets for [agent] (issue #333) — same [fetchModels] answer as the
-     *  model list. Empty = not advertised, and the new-session popover then shows no preset row at all:
-     *  a daemon that never sends them also never reads the choice back. */
-    fun agentPresetsForAgent(agent: AgentKind): List<dev.ccpocket.protocol.AgentPresetInfo> = emptyList()
     fun fetchModels(agent: AgentKind) {}
     fun compactConversation() {}
     fun clearConversation() {}

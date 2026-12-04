@@ -47,10 +47,6 @@ data class Palette(
     val accentPressed: Color,
     val codex: Color,
     val codexPressed: Color,
-    val opencode: Color,
-    val kimi: Color,
-    val zcode: Color,
-    val dsh: Color,
     val agy: Color,
     val ok: Color,
     val warn: Color,
@@ -72,13 +68,7 @@ val DarkPalette = Palette(
     accentPressed = Color(0xFF2A6FB8), // primary pressed/active (desktop hover-press)
     codex = Color(0xFF3FB5AC),         // Codex agent identity — calm teal that sits on the dark palette
     codexPressed = Color(0xFF339B93),  // Codex accent pressed/active (issue #204 — parity with accentPressed)
-    opencode = Color(0xFF9B72CF),      // OpenCode agent identity — soft purple
-    kimi = Color(0xFFE8863F),          // Kimi Code agent identity — warm orange (was blue; blue now belongs to the primary)
-    zcode = Color(0xFFE07A9D),         // ZCode agent identity — restrained rose, distinct from the existing four
     agy = Color(0xFF7D95C4),           // AGY (Antigravity) identity: the brand muted blue-grey, monochrome by design
-    dsh = Color(0xFF9B7BFF),           // DSH agent identity (issue #255) — vivid periwinkle violet. DeepSeek's brand
-                                       // is indigo, but a true blue would collide with Kimi; this leans violet and
-                                       // separates from OpenCode's muted mauve by saturation, not hue alone.
     ok = Color(0xFF4FB477),
     warn = Color(0xFFE0A93B),
     danger = Color(0xFFE5604D),
@@ -100,11 +90,7 @@ val LightPalette = Palette(
     accentPressed = Color(0xFF145599),
     codex = Color(0xFF1C8B82),
     codexPressed = Color(0xFF16706A),  // Codex accent pressed/active (issue #204)
-    opencode = Color(0xFF7B52AB),      // OpenCode agent identity — deeper purple for light mode
-    kimi = Color(0xFFC4651F),          // Kimi Code agent identity — deeper warm orange for light mode
-    zcode = Color(0xFFB4496E),         // ZCode agent identity — deeper rose for light-mode contrast
     agy = Color(0xFF4F6794),           // AGY identity, darker for light-mode contrast
-    dsh = Color(0xFF6E4AD9),           // DSH agent identity (issue #255) — deeper violet for light-mode contrast
     ok = Color(0xFF2E9E5B),
     warn = Color(0xFFB07D1C),
     danger = Color(0xFFC53D2B),
@@ -146,10 +132,6 @@ object Tok {
     /** The literal Codex identity hue — always teal regardless of [accentTheme], so agent tags/badges that
      *  mean "this is Codex" stay teal even when the global accent is terracotta. */
     val codex: Color get() = current.codex
-    val opencode: Color get() = current.opencode
-    val kimi: Color get() = current.kimi
-    val zcode: Color get() = current.zcode
-    val dsh: Color get() = current.dsh
     val agy: Color get() = current.agy
     val ok: Color get() = current.ok
     val warn: Color get() = current.warn

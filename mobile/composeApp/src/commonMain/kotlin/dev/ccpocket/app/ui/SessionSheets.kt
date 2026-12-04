@@ -268,10 +268,6 @@ internal fun CodexCatalogRefreshButton(refreshing: Boolean, enabled: Boolean = t
  * deleted after starting the session) the RAW ID is shown rather than a placeholder: the id is what the
  * backend is actually running, and "default" would be a claim this surface cannot make.
  */
-internal fun agentPresetLabel(repo: PocketRepository, id: String): String =
-    repo.agentPresetsFor(repo.sessionAgent.value ?: AgentKind.CLAUDE)
-        .firstOrNull { it.id == id }?.label?.takeIf { it.isNotBlank() } ?: id
-
 /** Short header alias for a model id: "claude-opus-4-8[1m]" -> "opus". */
 fun modelAlias(model: String?): String {
     val m = model?.trim().orEmpty()
@@ -438,14 +434,6 @@ fun SessionInfoSheet(repo: PocketRepository, onDismiss: () -> Unit) {
                             },
                         ),
                     )
-                }
-                // #333: read-only on purpose. The preset is fixed when the session is created and the
-                // backend locks it once output starts, so this row states a fact — it is never a control.
-                // Absent (older daemon / a backend with no presets) shows nothing rather than "default":
-                // this surface has no way to know what that backend's default would be.
-                repo.sessionAgentPreset.value?.takeIf { it.isNotBlank() }?.let { preset ->
-                    Hairline()
-                    AboutRow(stringResource(Res.string.label_agent_preset), agentPresetLabel(repo, preset))
                 }
                 if (repo.serviceTier.value == "priority") {
                     Hairline()

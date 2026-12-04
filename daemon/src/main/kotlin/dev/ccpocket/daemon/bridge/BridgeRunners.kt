@@ -122,7 +122,7 @@ class BridgeRunners(
     /** The in-process bridges' specs — BridgeService.list() merges these with the registry's rows. */
     fun inProcessSpecs(): List<BridgeSpec> = entries.values.mapNotNull { it.bridgeSpec }
 
-    /** Register a BUILT-IN engine factory for an IM [kind] (e.g. RUNNER_KIND_FEISHU). The daemon's run
+    /** Register a BUILT-IN engine factory for an IM [kind]. The daemon's run
      *  path calls this once at startup; a kind with no registered factory has no built-in adapter. */
     fun registerEngine(kind: String, factory: InProcessEngineFactory) { engineFactories[kind] = factory }
 
