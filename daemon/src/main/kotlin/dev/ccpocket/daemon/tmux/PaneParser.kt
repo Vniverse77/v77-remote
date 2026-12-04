@@ -29,6 +29,8 @@ object PaneParser {
     private val AGY_FOOTER_NO_EFFORT = Regex("""^(auto|plan|accept-edits) · (.+)$""")
     private val CLAUDE_EFFORT = Regex("""\b(low|medium|high|xhigh|max)\s+·\s+/effort""")
     private val BUSY = Regex("""esc to (interrupt|stop)""", RegexOption.IGNORE_CASE)
+    /** agy's working footer: `esc to cancel` plus the right-aligned model status; not a modal's hint line. */
+    private val AGY_BUSY_FOOTER = Regex("""^\s*esc to cancel\s{2,}\S""", RegexOption.IGNORE_CASE)
     private val NUMBERED_CURSOR_ROW = Regex("""^\s*❯\s*\d+\.\s+\S""")
     private val DIALOG_FOOTER = Regex(
         """(\besc\b[^\n]{0,20}(cancel|go back|clear search|exit|close)|enter to (confirm|select|save)|↑/↓\s+navigate|\bkeyboard:\s)""",
@@ -73,7 +75,7 @@ object PaneParser {
             mode = agyMode(m.groupValues[1])
             model = m.groupValues[2].trim()
         }
-        val busy = lines.takeLast(6).any { BUSY.containsMatchIn(it) }
+        val busy = lines.takeLast(6).any { BUSY.containsMatchIn(it) || AGY_BUSY_FOOTER.containsMatchIn(it) }
         return TmuxAgentState(
             model = model, effort = effort, mode = if (model == null) null else mode,
             modes = listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS),
@@ -118,7 +120,7 @@ object PaneParser {
     /** The open modal, or null. The banner `esc to dismiss` (agy) and `esc to interrupt` (claude busy) are not modals. */
     fun findDialog(lines: List<String>): TmuxDialog? {
         val tail = lines.takeLast(30)
-        var idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) }
+        var idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) && !AGY_BUSY_FOOTER.containsMatchIn(it) }
         if (idx < 0) {
             // claude's plan approval / permission questions end in a numbered list with the cursor on a row and no
             // "enter to confirm" footer: the dialog runs from the last full-width rule to the last non-blank line.
@@ -134,7 +136,13 @@ object PaneParser {
         }
         // block = from the last full-width rule / "Switch Model" / "Select model" / "Effort" header to the footer line
         var start = idx
-        while (start > 0 && !isBlockStart(tail[start - 1], tail[start])) start--
+        while (true) {
+            while (start > 0 && !isBlockStart(tail[start - 1], tail[start])) start--
+            // a full-width rule can sit INSIDE the option list (claude's AskUserQuestion puts one above "Chat about this"):
+            // when the line under it is an option row continuing a list above it, the dialog starts further up
+            val above = if (start > 1) tail.subList(0, start - 1).takeLastWhile { !isRuleLine(it) } else emptyList()
+            if (start > 1 && OPTION_ROW.matches(tail[start]) && above.any { OPTION_ROW.matches(it) }) start-- else break
+        }
         val raw = tail.subList(start, idx + 1)
         val block = raw.map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
         val title = block.firstOrNull { it == "Switch Model" || it == "Select model" || it == "Effort" } ?: block.firstOrNull()
@@ -175,7 +183,9 @@ object PaneParser {
                 val cols = body.split(Regex("""\s{2,}"""), limit = 2)
                 acc.add(Acc(cols[0].trim(), cols.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }, m.groupValues[1].isNotEmpty()))
             } else if (line.isBlank() || RULE.matches(line)) {
-                if (acc.size >= 2 || RULE.matches(line)) break
+                // a rule between two option rows (claude's "Chat about this") does not end the list
+                val continues = RULE.matches(line) && raw.drop(i + 1).firstOrNull { it.isNotBlank() }?.let { OPTION_ROW.matches(it) } == true
+                if (!continues && (acc.size >= 2 || RULE.matches(line))) break
             } else if (acc.isNotEmpty() && !HINT_LINE.containsMatchIn(line) && line.length - line.trimStart().length > rowIndent) {
                 val t = line.trim()
                 if (t.startsWith("▸")) { i++; continue }
@@ -241,6 +251,8 @@ object PaneParser {
     /** Header banner of a claude pane (`Sonnet 5.5 · Claude Pro`): the model name before the plan, or null. */
     fun claudeBannerModel(screen: String): String? =
         Regex("""^[\s▐▛█▜▌▝▘]*((?:Opus|Sonnet|Haiku|Fable) \d+(?:\.\d+)?)\s+·\s""", RegexOption.MULTILINE).find(screen)?.groupValues?.get(1)
+
+    private fun isRuleLine(l: String): Boolean = l.trim().let { it.length >= 40 && it.all { c -> c in "─▔━-" } }
 
     private fun isBlockStart(prev: String, cur: String): Boolean {
         val p = prev.trim()

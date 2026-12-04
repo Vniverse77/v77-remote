@@ -1860,7 +1860,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 }
                 }
                 if (!pinned) {
-                    JumpToLatestPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) {
+                    JumpToLatestPill(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 12.dp)) {
                         pinned = true
                         jumpScope.launch {
                             if (repo.messages.isNotEmpty()) listState.animateScrollToItem(toolProcess.presentation.rows.lastIndex + (if (historyLoaderVisible) 1 else 0), Int.MAX_VALUE)
@@ -3012,16 +3012,12 @@ internal fun PulseDot(color: Color, size: Dp = 6.dp) {
  *  surface with a soft shadow, centered just above the composer). */
 @Composable
 private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(999.dp)
-    Row(
-        modifier.shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
-            .background(Tok.surface).border(1.dp, Tok.hair, shape)
-            .clickable(onClick = onClick).padding(start = 12.dp, end = 16.dp).heightIn(min = 36.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    Box(
+        modifier.size(36.dp).shadow(4.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape)
+            .background(Tok.surface).border(1.dp, Tok.hair, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx, modifier = Modifier.size(16.dp))
-        Text(stringResource(Res.string.jump_to_latest), color = Tok.tx, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp))
+        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(Res.string.jump_to_latest), tint = Tok.tx, modifier = Modifier.size(20.dp))
     }
 }
 

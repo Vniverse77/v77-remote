@@ -6,6 +6,12 @@ import kotlin.test.assertTrue
 
 class MarkdownLinkTargetTest {
     @Test
+    fun fileUrlLinkWithDigitsAndDashesIsParsed() {
+        val t = inline("Wrote `hi` to [e2e4-out.txt](file:///tmp/claude-1000/s/550718075820/scratchpad/e2e4-out.txt) via shell and ran `sleep 8`.")
+        assertEquals("Wrote hi to e2e4-out.txt via shell and ran sleep 8.", t.text)
+    }
+
+    @Test
     fun labelledChineseDocumentKeepsTheCompleteDestination() {
         val target = "/Users/panda/Desktop/Pairlet/_local/用户反馈修改交接.md"
         val text = inline("请看 [交接文档]($target)。")

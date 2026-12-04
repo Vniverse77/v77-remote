@@ -281,7 +281,11 @@ fun TmuxComposer(
     val modelName = formatTmuxModelOnly(session.agent, state.model, state.modelId, repo.tmuxModelRaw(session.id))
     val effortLabel = tmuxEffortLabel(state.effort)
     val modelChipLabel = formatTmuxModelChip(modelName, effortLabel)
-    val modeLabel = tmuxModeWireLabel(state.mode)
+    // Keep the last mode seen for this session: a dialog can hide the footer, but the chip must never fall back to the placeholder.
+    var lastMode by remember(session.id) { mutableStateOf<String?>(null) }
+    state.mode?.let { lastMode = it }
+    val shownMode = state.mode ?: lastMode
+    val modeLabel = tmuxModeWireLabel(shownMode)
 
     Column(
         modifier.fillMaxWidth().background(Tok.base).windowInsetsPadding(WindowInsets.navigationBars),
@@ -469,14 +473,14 @@ fun TmuxComposer(
                     tone = ChipTone.NEUTRAL,
                     onClick = { onOpenSheet(TmuxSheet.MODEL) },
                 )
-                val modeTone = when (state.mode) {
+                val modeTone = when (shownMode) {
                     TMUX_MODE_BYPASS -> ChipTone.WARN
                     TMUX_MODE_PLAN, TMUX_MODE_AUTO -> ChipTone.ACCENT
                     else -> ChipTone.NEUTRAL
                 }
                 PillSelectorChip(
                     label = modeLabel ?: stringResource(Res.string.tmux_mode),
-                    icon = tmuxModeWireIcon(state.mode),
+                    icon = tmuxModeWireIcon(shownMode),
                     tone = modeTone,
                     onClick = { onOpenSheet(TmuxSheet.MODE) },
                 )

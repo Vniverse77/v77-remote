@@ -15,6 +15,19 @@ import kotlin.test.assertTrue
 class PaneParserTest {
     private fun fixture(name: String) = checkNotNull(javaClass.getResource("/tmux/$name.txt")) { name }.readText()
 
+    @Test fun claudeAskQuestionKeepsOptionsAcrossTheInnerRule() {
+        val d = assertNotNull(PaneParser.parse("claude", fixture("claude_ask_question"))?.dialog)
+        assertEquals(listOf("Red", "Blue", "Type something.", "Chat about this"), d.options.map { it.label })
+        assertEquals("Which do you pick: red or blue?", d.question)
+    }
+
+    @Test fun agyWorkingFooterIsBusyNotADialog() {
+        val screen = "> create a file\n\u25cf Create(x)\n\u28fd  Editing files...\n\u2500\u2500\u2500\n>\n\u2500\u2500\u2500\nesc to cancel                    Gemini 4 Carbon \u00b7 medium"
+        val s = assertNotNull(PaneParser.parse("agy", screen))
+        assertNull(s.dialog)
+        assertEquals(true, s.busy)
+    }
+
     @Test fun agyIdleFooterGivesModelEffortAndMode() {
         val s = assertNotNull(PaneParser.parse("agy", fixture("agy_idle")))
         assertEquals("Claude Sonnet 5.5", s.model)

@@ -159,7 +159,13 @@ class TmuxService(
             if (name != "claude" && name != "agy" && name != "codex") return@forEach
             val args = argv.drop(1)
             val cwd = runCatching { Files.readSymbolicLink(Path.of("/proc/${h.pid()}/cwd")).toString() }.getOrNull()
-            return Hosted(name, parseConversationId(args), cwd)
+            val startMs = h.info().startInstant().map { it.toEpochMilli() }.orElse(0L)
+            val id = parseConversationId(args) ?: when (name) {
+                "agy" -> inferAgyConversation(agyConversationsDir(), h.pid(), startMs)
+                "claude" -> inferClaudeSession(claudeProjects(), cwd, h.pid(), startMs)
+                else -> null
+            }
+            return Hosted(name, id, cwd)
         }
         null
     }.getOrNull()
@@ -489,6 +495,42 @@ class TmuxService(
             "claude" -> "Claude RC"
             "agy" -> "Antigravity RC"
             else -> if (socket == "default") "tmux · $session" else "tmux · $socket/$session"
+        }
+
+        private fun agyConversationsDir(): Path =
+            (System.getenv("AGY_HOME")?.let { Path.of(it) }
+                ?: Path.of(System.getProperty("user.home"), ".gemini", "antigravity-cli")).resolve("conversations")
+
+        /** Files with [ext] under [dir] that the process [pid] holds open (via /proc/<pid>/fd). */
+        private fun openFiles(pid: Long, dir: Path, ext: String): List<Path> = runCatching {
+            Files.list(Path.of("/proc/$pid/fd")).use { s ->
+                s.map { runCatching { Files.readSymbolicLink(it) }.getOrNull() }.toList().filterNotNull()
+                    .filter { it.startsWith(dir) && it.fileName.toString().endsWith(ext) }
+            }
+        }.getOrDefault(emptyList())
+
+        private const val START_SLACK_MS = 2_000L
+
+        private fun pick(dir: Path, ext: String, pid: Long, startMs: Long, nameOk: (String) -> Boolean): String? {
+            val held = openFiles(pid, dir, ext).map { it.fileName.toString().removeSuffix(ext) }.filter(nameOk)
+            if (held.size == 1) return held[0]
+            val files = runCatching { Files.list(dir).use { s -> s.toList() } }.getOrDefault(emptyList())
+                .filter { it.fileName.toString().endsWith(ext) && nameOk(it.fileName.toString().removeSuffix(ext)) }
+                .mapNotNull { f -> runCatching { f to Files.getLastModifiedTime(f).toMillis() }.getOrNull() }
+                .filter { startMs <= 0 || it.second >= startMs - START_SLACK_MS }
+            val cand = files.maxByOrNull { it.second }?.first ?: return held.firstOrNull()
+            return cand.fileName.toString().removeSuffix(ext)
+        }
+
+        /** agy started without `--conversation`: the conversation db it holds open, else the one modified since it started. */
+        internal fun inferAgyConversation(convDir: Path, pid: Long, startMs: Long): String? =
+            pick(convDir, ".db", pid, startMs) { ID_RE.matches(it) }
+
+        /** claude started without `--resume`: the transcript it holds open, else the newest in its cwd's project dir since start. */
+        internal fun inferClaudeSession(projects: Path, cwd: String?, pid: Long, startMs: Long): String? {
+            cwd ?: return null
+            val dir = dev.ccpocket.daemon.disk.ProjectPaths.dirForUnder(projects, cwd)
+            return pick(dir, ".jsonl", pid, startMs) { ID_RE.matches(it) }
         }
 
         private val ID_RE = Regex("[0-9A-Za-z][0-9A-Za-z_-]{7,79}")

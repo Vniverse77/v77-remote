@@ -97,6 +97,21 @@ class AgyTranscriptTest {
         Files.delete(f)
     }
 
+    @Test fun streamingModelRowIsWatchedUntilSettled() {
+        val f = Files.createTempFile("agy", ".db")
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$f").use { c ->
+            c.createStatement().execute("CREATE TABLE steps (idx integer, step_type integer, status integer, step_payload blob, PRIMARY KEY(idx))")
+            c.prepareStatement("INSERT INTO steps VALUES (?,?,?,?)").use {
+                it.setInt(1, 0); it.setInt(2, 15); it.setInt(3, 2); it.setBytes(4, model("Wrote [a](file:///tm")); it.executeUpdate()
+            }
+        }
+        val win = AgyTranscript.readWindowWithUnsettled(f, maxRows = 80)
+        assertEquals(setOf(0L), win.unsettledTools.keys)
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$f").use { c -> c.createStatement().execute("UPDATE steps SET status = 3") }
+        assertTrue(AgyTranscript.unsettledChanged(f, win.unsettledTools))
+        Files.delete(f)
+    }
+
     @Test fun conversationIdFromCommandLines() {
         val id = "9776a9e2-15a0-46fb-8893-7c0fbd53c028"
         assertEquals(id, dev.ccpocket.daemon.tmux.TmuxService.parseConversationId(listOf("--resume", id, "--model", "sonnet")))

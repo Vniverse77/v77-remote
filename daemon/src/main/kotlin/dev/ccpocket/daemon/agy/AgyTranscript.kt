@@ -229,7 +229,7 @@ object AgyTranscript {
                             val payload = r.getBytes(4) ?: continue
                             val mapped = rowsOf(idx, type, status, payload)
                             if (mapped.isEmpty() && PbMsg.parse(payload) == null) failed++
-                            if (type == STEP_TOOL && status != STATUS_DONE && status != STATUS_FAILED && mapped.isNotEmpty()) {
+                            if (status != STATUS_DONE && status != STATUS_FAILED && ((type == STEP_TOOL && mapped.isNotEmpty()) || type == STEP_MODEL)) {
                                 unsettled[idx] = status
                             }
                             rows.addAll(0, mapped)
@@ -285,7 +285,7 @@ object AgyTranscript {
                             val payload = r.getBytes(4) ?: continue
                             val mapped = rowsOf(idx, type, status, payload)
                             if (mapped.isEmpty() && PbMsg.parse(payload) == null) failed++
-                            if (type == STEP_TOOL && status != STATUS_DONE && status != STATUS_FAILED && mapped.isNotEmpty()) {
+                            if (status != STATUS_DONE && status != STATUS_FAILED && ((type == STEP_TOOL && mapped.isNotEmpty()) || type == STEP_MODEL)) {
                                 unsettled[idx] = status
                             }
                             rows.addAll(mapped)
