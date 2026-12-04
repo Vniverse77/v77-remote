@@ -183,3 +183,30 @@ data class TmuxStateReply(
     val error: String? = null,
     val state: TmuxAgentState? = null,
 ) : ToPhone
+
+/**
+ * phone -> daemon, owner only: subscribe this connection to [TmuxDialogEvent] pushes. The daemon then polls the
+ * agent panes read-only (capture-pane, never any input) and tells the phone when a permission request or question
+ * dialog opens or closes, so a backgrounded app can raise a notification. Idempotent; an older daemon drops it.
+ */
+@Serializable
+@SerialName("pocket/tmux.watch")
+data object WatchTmuxDialogs : ToDaemon
+
+/**
+ * daemon -> phone (owner subscribers only): a numbered dialog appeared on an agent pane ([open]=true, sent once per
+ * distinct dialog) or went away ([open]=false: answered, cancelled or replaced). [options] are the rows as shown;
+ * [sessionId]/[workdir] let the phone open the matching chat.
+ */
+@Serializable
+@SerialName("pocket/tmux.dialog")
+data class TmuxDialogEvent(
+    val id: String,
+    val label: String,
+    val agent: String? = null,
+    val title: String? = null,
+    val options: List<TmuxDialogOption> = emptyList(),
+    val open: Boolean = true,
+    val sessionId: String? = null,
+    val workdir: String? = null,
+) : ToPhone

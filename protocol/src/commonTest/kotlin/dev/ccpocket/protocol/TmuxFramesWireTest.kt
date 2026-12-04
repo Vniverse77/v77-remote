@@ -23,4 +23,16 @@ class TmuxFramesWireTest {
         )
         assertEquals(r, json.decodeFromString<ToPhone>(json.encodeToString(ToPhone.serializer(), r)))
     }
+
+    @Test fun dialogEventAndWatchRoundTrip() {
+        val e: ToPhone = TmuxDialogEvent(
+            "claude:claude", "Claude RC", agent = "claude", title = "Proceed?",
+            options = listOf(TmuxDialogOption(0, "Yes"), TmuxDialogOption(1, "No")), sessionId = "s1", workdir = "/w",
+        )
+        val wire = json.encodeToString(ToPhone.serializer(), e)
+        assertEquals(e, json.decodeFromString<ToPhone>(wire))
+        assertEquals(true, wire.contains("pocket/tmux.dialog"))
+        val w: ToDaemon = WatchTmuxDialogs
+        assertEquals(w, json.decodeFromString<ToDaemon>(json.encodeToString(ToDaemon.serializer(), w)))
+    }
 }

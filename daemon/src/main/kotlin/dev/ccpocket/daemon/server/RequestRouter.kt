@@ -178,6 +178,9 @@ class RequestRouter(
     // V77 tmux attach: mirrors the always-on claude-rc / agy-rc tmux sessions (owner only)
     private val tmux: dev.ccpocket.daemon.tmux.TmuxService = dev.ccpocket.daemon.tmux.TmuxService(),
 ) {
+    /** Pushes tmux agent dialog open/close events to subscribed owner phones (read-only polling). */
+    private val tmuxWatcher = dev.ccpocket.daemon.tmux.TmuxDialogWatcher(scope, { tmux.list() })
+
     /** Both transports attach their owner push targets through the router they already hold (issue #360). */
     internal val managedSessionService: dev.ccpocket.daemon.session.ManagedSessionService? get() = managedSessions
 
@@ -602,6 +605,7 @@ class RequestRouter(
             is dev.ccpocket.protocol.ListTmuxSessions -> if (isOwner(origin)) scope.launch {
                 sink.emit(dev.ccpocket.protocol.TmuxSessions(tmux.list()))
             }
+            is dev.ccpocket.protocol.WatchTmuxDialogs -> if (isOwner(origin)) tmuxWatcher.subscribe(sinkKey(sink)) { sink.emit(it) }
             is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }
             // model/effort/mode switches drive the CLI's dialog keys (seconds): owner only, replies with the verified state
             is dev.ccpocket.protocol.SetTmuxModel -> if (isOwner(origin)) scope.launch { sink.emit(tmux.setModel(frame)) }
