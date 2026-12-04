@@ -49,8 +49,6 @@
     <string name="open_session_timeout">Couldn't open the session — the computer didn't respond</string>
     <string name="open_session_timeout_link">Couldn't open the session — not connected to the computer</string>
     <string name="turn_done_marker">done</string>
-    <string name="dir_empty_title">No projects yet</string>
-    <string name="dir_empty_body">This computer has no projects to open yet. Pick a folder to start your first session here.</string>
     <string name="dir_refresh">Refresh</string>
     <string name="dir_no_matches">No matches</string>
 
@@ -58,13 +56,9 @@
     <string name="exit">Exit</string>
     <string name="filter_hint">Filter projects</string>
     <string name="history_badge">history</string>
-    <string name="dir_open_sessions">Open Sessions</string>
     <string name="dir_projects">Projects</string>
-    <string name="dir_sessions_opening">Opening %1$s…</string>
-    <string name="dir_sessions_open_timeout">No reply from your computer yet for %1$s. A project with many sessions or a slow link can take longer — tap to try again.</string>
     <string name="dir_active">Active</string>
     <string name="dir_pinned">Pinned</string>
-    <string name="dir_current_project">Current project</string>
     <string name="pin_project">Pin to top</string>
     <string name="unpin_project">Unpin</string>
     <string name="new_session_here">New session here</string>
@@ -106,13 +100,7 @@
     <string name="ses_empty_sub">Start one from the button below.</string>
 
     <!-- ── Mobile UI 2.0 · Chat header context ────────────────────── -->
-    <string name="chat_context">Context</string>
-    <string name="chat_context_expand">Show full context</string>
-    <string name="chat_context_collapse">Hide full context</string>
     <!-- the disclosure's STATE, announced beside its action label (Chat Master v2 accessibility) -->
-    <string name="chat_context_expanded">Expanded</string>
-    <string name="chat_context_collapsed">Collapsed</string>
-    <string name="chat_session_info">Session info</string>
     <string name="chat_src_tool">Tool</string>
     <string name="chat_tool_failed">Failed</string>
 
@@ -812,48 +800,19 @@
     <string name="access_tier_autonomous">Autonomous</string>
 
     <!-- the bridge card's live-session count -->
-    <string name="bridge_sessions_live">%1$d live</string>
     <!-- the retired folder share's verb: no screen uses it; BridgesUiTest names it to prove the bridge card doesn't -->
     <string name="share_revoke">Revoke</string>
 
     <!-- headless bridges (issue #91 follow-up): phone-side monitor + revoke + runner control -->
-    <string name="settings_bridges">Bridges</string>
     <string name="bridges_title">Bridges</string>
     <string name="bridges_empty">No bridges yet</string>
     <string name="bridges_empty_hint">Create one from the desktop app. Bridges let a Feishu / Slack bot drive this machine — you monitor and revoke them here.</string>
     <string name="bridges_stale">Update the daemon to manage bridges, then reopen.</string>
-    <string name="bridge_online">Online</string>
-    <string name="bridge_idle">Idle</string>
-    <string name="bridge_offline">Offline</string>
-    <string name="bridge_waiting_adapter">waiting for the adapter to connect</string>
-    <string name="bridge_runner_start">Start</string>
-    <string name="bridge_runner_stop">Stop</string>
-    <string name="bridge_runner_restart">Restart</string>
-    <string name="bridge_runner_unmanaged">You run this adapter yourself.</string>
-    <string name="bridge_adapter_log">Adapter log</string>
-    <string name="bridge_exited_code">Exited (code %1$d)</string>
-    <string name="bridge_last_error">Last error</string>
-    <string name="bridge_projects">Projects</string>
     <!-- the card's one destructive action (issue #259). NOT share_revoke: "Revoke" reads as "undo my last
          step" on a control that deletes a credential, and the trailing ellipsis (U+2026) is part of the
          spec — it is the promise that a confirm sheet comes first, on phone and desktop alike. -->
-    <string name="bridge_unbind">Disconnect…</string>
-    <string name="bridge_revoke_title">Revoke this bridge?</string>
-    <string name="bridge_revoke_c1">Its live sessions end immediately.</string>
-    <string name="bridge_revoke_c2">The credential is deleted; a managed adapter is stopped too.</string>
-    <string name="bridge_revoke_confirm">Revoke bridge</string>
-    <string name="bridge_edit">Edit</string>
-    <string name="bridge_edit_title">Edit adapter config</string>
-    <string name="bridge_edit_hint">Blank fields keep their current values. Set now: %1$s</string>
-    <string name="bridge_edit_admin_ph">FEISHU_ADMIN_OPEN_ID (ou_…)</string>
-    <string name="bridge_edit_appid_ph">FEISHU_APP_ID (cli_…, blank = unchanged)</string>
-    <string name="bridge_edit_secret_ph">FEISHU_APP_SECRET (blank = unchanged)</string>
-    <string name="bridge_edit_save">Save &amp; restart</string>
-    <string name="bridge_expand_toggle">Expand or collapse</string>
-    <string name="bridge_merge_lost">The daemon is too old for partial edits — it CLEARED these values instead of keeping them: %1$s. Update the daemon, then edit again and re-enter them.</string>
 
     <!-- settings: the Connections page's group title above the bridges row -->
-    <string name="settings_sharing_section">Sharing</string>
     <!-- session archive (issue #202) — shared by desktop and mobile -->
     <string name="archive_session">Archive session</string>
     <string name="archive_session_sub">Hides it on all devices. Nothing is deleted.</string>
@@ -1287,51 +1246,6 @@
     <string name="term_default_hint_link">Settings → Terminal</string>
 
     <!-- bridges: desktop manager -->
-    <string name="bridge_new">New bridge</string>
-    <string name="bridge_intro">IM bots that can drive this machine. They only open sessions in projects you pick. Built-in Feishu asks you to approve each outsider request before execution; one approval never carries into the next request.</string>
-    <string name="bridge_live_count">%1$d/%2$d live</string>
-    <string name="bridge_adapter">Adapter</string>
-    <string name="bridge_configured">Configured</string>
-    <string name="bridge_exited">Exited</string>
-    <string name="bridge_tier_asks">asks before anything risky</string>
-    <string name="bridge_tier_silent">edits files silently</string>
-    <string name="bridge_cred_title">Credential for “%1$s” — copy it NOW</string>
-    <string name="bridge_cred_note">Single-use, expires in %1$ds. Save it as bridge-credential.json next to the adapter and start it.</string>
-    <string name="bridge_name_hint">shown as “via &lt;name&gt;” on any session it starts</string>
-    <string name="bridge_projects_hint">the ONLY directories it may open sessions in — pick dedicated, low-sensitivity checkouts</string>
-    <string name="bridge_autonomy">Autonomy</string>
-    <string name="bridge_autonomy_hint">anyone in the chat can send it prompts — this is what it may do without asking you</string>
-    <string name="bridge_tier_ask_title">Ask me first</string>
-    <string name="bridge_tier_ask_sub">shell, writes and edits all prompt your phone</string>
-    <string name="bridge_tier_edit_title">Edit files silently</string>
-    <string name="bridge_tier_edit_sub">edits apply unprompted; shell still asks</string>
-    <string name="bridge_manage_toggle">Let the daemon run the adapter</string>
-    <string name="bridge_manage_on">It starts on boot, restarts on crash, and the credential never leaves this machine.</string>
-    <string name="bridge_manage_off">You'll get a credential to copy into an adapter you run yourself.</string>
-    <string name="bridge_feishu_app">Feishu app</string>
-    <string name="bridge_feishu_hint">from open.feishu.cn — the bot needs im:message + im:message:send_as_bot (+ im:resource to read images/videos), and event subscription im.message.receive_v1 in long-connection mode</string>
-    <string name="bridge_ph_appid">cli_xxx  (App ID)</string>
-    <string name="bridge_ph_admin">your open_id — optional; leave empty and the bot tells you yours</string>
-    <string name="bridge_custom_adapter">Custom adapter (optional)</string>
-    <string name="bridge_custom_hint">leave empty to use the built-in Feishu adapter — no python needed. Set a script path only to run your own.</string>
-    <string name="bridge_bind_hint">After it connects, @mention the bot in a chat and send  /bind &lt;project&gt;  to point that chat at one of these projects.</string>
-    <string name="bridge_edit_projects_hint">the directories this bot may open sessions in — add or remove, then Save &amp; restart</string>
-    <string name="bridge_adapter_config">Adapter config</string>
-    <string name="bridge_none_yet">(nothing yet)</string>
-    <string name="bridge_ph_admin_edit">FEISHU_ADMIN_OPEN_ID — paste the open_id the bot echoed after /bind</string>
-    <string name="bridge_add_project">+ Add project</string>
-    <string name="bridge_owner_bypass">Run MY own messages without approval</string>
-    <string name="bridge_owner_bypass_hint_create">Only the open_id above skips approval — full trust, your own machine. Everyone else still asks. Needs your open_id set.</string>
-    <string name="bridge_owner_bypass_hint_edit">Only the owner open_id skips approval — full trust, your own machine. Everyone else still asks.</string>
-    <string name="bridge_allow_cmds">Run these without asking</string>
-    <string name="bridge_allow_cmds_hint_create">one command per line (e.g.  npm test  /  ./gradlew build  /  pytest). Matching commands run with no phone prompt so a task finishes in one go. Dangerous commands and anything with a pipe / redirect / $var still ask you.</string>
-    <string name="bridge_allow_cmds_hint">one command per line — matching commands run with no phone prompt. Dangerous commands and anything with a pipe / redirect / $var still ask you.</string>
-    <string name="bridge_request_approval">One request, one approval</string>
-    <string name="bridge_request_approval_hint">Each outsider request is shown on your phone before the agent sees it. Approve once and that request runs to completion; the next request starts locked again. Sensitive data is still withheld from the reply.</string>
-    <string name="bridge_request_approval_tag">approves each request</string>
-    <string name="bridge_no_approval">Allow group trust modes</string>
-    <string name="bridge_no_approval_hint">Off by default, and this alone trusts nobody: per group you then send /review for Smart Review (an AI screens each request — only clearly low-risk, on-purpose ones run without a card; the rest still ask you) or /trust for no-approval; every other group keeps per-request approval. Card-free runs stay confined to that project's reads, edits and searches. Shell commands are unchanged — dangerous ones refused, anything unproven still asks you — and every card-free run is logged.</string>
-    <string name="bridge_no_approval_tag">trust modes allowed</string>
     <string name="approval_fab_label">Pending</string>
     <string name="approval_fab_a11y">%1$d pending approvals</string>
     <string name="approval_fab_refreshing">Last known · refreshing</string>
@@ -1484,22 +1398,7 @@
     <string name="proj_machine_line">%1$s · %2$s</string>
     <!-- the wait for the project list, told once in the header (issue #261) — it names the computer being
          read, and replaces both "connecting…" and the engineer's note that used to sit under the rows -->
-    <string name="proj_loading_on_machine">Reading projects on %1$s…</string>
-    <string name="proj_loading_projects">Reading projects…</string>
-    <string name="proj_state_reconnecting">reconnecting</string>
-    <string name="proj_open_computers">Computers</string>
-    <string name="proj_more">More options</string>
-    <string name="proj_help">Help</string>
     <string name="proj_settings">Settings</string>
-    <string name="proj_view_tree">Tree</string>
-    <string name="proj_view_flat">Flat</string>
-    <string name="proj_open_any">Open any folder…</string>
-    <string name="proj_no_match_title">No projects match “%1$s”</string>
-    <string name="proj_no_match_body">The filter searches the names and paths this computer reported. Nothing here matched.</string>
-    <string name="proj_clear_filter">Clear filter</string>
-    <string name="proj_agent_filtered_title">The agent filter is hiding every project</string>
-    <string name="proj_agent_filtered_body">Only %1$s projects are shown right now. The rest are still on this computer — clear the filter to bring them back.</string>
-    <string name="proj_clear_agent_filter">Clear agent filter</string>
 
     <!-- ── directory picker ─────────────────────────────────────────────────── -->
     <string name="dir_picker_on_computer">on %1$s</string>
@@ -1515,11 +1414,6 @@
     <string name="cfg_model_none">this computer reported no model list</string>
     <string name="cfg_permission">Permission</string>
     <!-- ── agent preset (issue #333; dsh standard / minimal / PTC / user-authored) ── -->
-    <string name="label_agent_preset">Preset</string>
-    <string name="cfg_preset">Preset · the toolset this session boots with</string>
-    <string name="cfg_preset_follow">Follow the computer's default</string>
-    <string name="cfg_preset_custom">yours</string>
-    <string name="cfg_preset_note">Chosen when the session starts. It cannot be changed once the session has replied.</string>
     <string name="cfg_start">Start session</string>
     <string name="cfg_start_caption">%1$s · %2$s · %3$s</string>
     <string name="cfg_mode_automatic">automatic</string>
@@ -1578,8 +1472,6 @@
     <string name="new_task_keeps_running_question">This chat keeps running; its question is still waiting.</string>
     <string name="chat_start_defaults_note">Mode and model follow your defaults</string>
     <string name="proj_search">Search projects</string>
-    <string name="proj_search_cancel">Cancel</string>
-    <string name="proj_view_mode">List style</string>
     <!-- session rewind / fork (issue #282) -->
     <string name="rewind_menu_rewind">Rewind from here</string>
     <string name="rewind_menu_rewind_sub">Retry this message with a different wording</string>
@@ -2338,20 +2230,20 @@
     <string name="bg_notify_channel_service">Connection</string>
     <string name="bg_notify_battery_hint">If notifications arrive late, set V77 Remote to Unrestricted battery use.</string>
     <string name="bg_notify_battery_open">Battery settings</string>
-    <string name="tmux_section">Agent terminals</string>
+    <string name="home_sessions_title">Sessions</string>
+    <string name="home_add_computer">Add computer</string>
+    <string name="home_no_sessions">No active agent sessions</string>
+    <string name="home_machine_offline">Computer offline</string>
     <string name="tmux_unresolved">This agent does not report its conversation yet, so it cannot open as a chat.</string>
     <string name="tmux_reply_hint">Reply…</string>
     <string name="tmux_more">More</string>
     <string name="tmux_refresh">Refresh</string>
     <string name="tmux_details">Details</string>
     <string name="tmux_actions">Actions</string>
-    <string name="tmux_change_mode">Change mode</string>
     <string name="tmux_commands">Slash commands</string>
     <string name="tmux_interrupt">Interrupt</string>
-    <string name="tmux_dialog_keys">Dialog keys</string>
     <string name="tmux_asking">The agent is asking something</string>
-    <string name="tmux_remote_subtitle">Remote Control · %1$s</string>
-    <string name="tmux_remote_label">Remote Control</string>
+    <string name="tmux_dialog_refused_hint">Answer the dialog first — your message is still in the box</string>
     <string name="tmux_photo_or_file">Photo / file</string>
     <string name="tmux_attach_photo">Photo</string>
     <string name="tmux_attach_file">File</string>
@@ -2362,24 +2254,29 @@
     <string name="tmux_effort_low">Low</string>
     <string name="tmux_effort_medium">Medium</string>
     <string name="tmux_effort_high">High</string>
+    <string name="tmux_effort_xhigh">XHigh</string>
     <string name="tmux_effort_max">Max</string>
+    <string name="tmux_effort_low_desc">Fastest responses with light reasoning</string>
+    <string name="tmux_effort_medium_desc">Balanced speed and reasoning quality</string>
+    <string name="tmux_effort_high_desc">Deeper reasoning for complex problems</string>
+    <string name="tmux_effort_xhigh_desc">Extra-deep analysis before answering</string>
+    <string name="tmux_effort_max_desc">Maximum thinking budget for hardest tasks</string>
     <string name="tmux_model_opus_desc">Most capable for complex work</string>
     <string name="tmux_model_sonnet_desc">Balanced speed and intelligence</string>
     <string name="tmux_model_haiku_desc">Fastest for quick answers</string>
     <string name="tmux_models_loading">Loading models…</string>
     <string name="tmux_models_empty">No models available</string>
     <string name="tmux_models_retry">Retry</string>
-    <string name="tmux_mode_manual">Manual</string>
-    <string name="tmux_mode_manual_desc">Ask before edits and commands</string>
-    <string name="tmux_mode_default">Default</string>
-    <string name="tmux_mode_default_desc">Ask before edits and commands</string>
+    <string name="tmux_mode_ask">Ask</string>
+    <string name="tmux_mode_ask_desc">Ask before edits and commands</string>
     <string name="tmux_mode_accept_edits">Accept edits</string>
     <string name="tmux_mode_accept_edits_desc">Auto-approve file edits</string>
     <string name="tmux_mode_plan">Plan</string>
     <string name="tmux_mode_plan_desc">Research and plan before editing</string>
     <string name="tmux_mode_auto">Auto</string>
     <string name="tmux_mode_auto_desc">Auto-approve safe actions</string>
-    <string name="tmux_mode_bypass">Bypass</string>
+    <string name="tmux_mode_bypass">Bypass permissions</string>
+    <string name="tmux_mode_bypass_desc">Skip all permission prompts — use with care</string>
     <string name="tmux_cmd_compact_desc">Summarize conversation to free context</string>
     <string name="tmux_cmd_clear_desc">Clear conversation history</string>
     <string name="tmux_cmd_status_desc">Show session and connection status</string>

@@ -49,8 +49,6 @@
     <string name="open_session_timeout">Oturum açılamadı — bilgisayar yanıt vermedi</string>
     <string name="open_session_timeout_link">Oturum açılamadı — bilgisayara bağlı değilsin</string>
     <string name="turn_done_marker">bitti</string>
-    <string name="dir_empty_title">Henüz proje yok</string>
-    <string name="dir_empty_body">Bu bilgisayarda açılacak proje yok. İlk oturumunu burada başlatmak için bir klasör seç.</string>
     <string name="dir_refresh">Yenile</string>
     <string name="dir_no_matches">Eşleşme yok</string>
 
@@ -58,13 +56,9 @@
     <string name="exit">Çıkış</string>
     <string name="filter_hint">Projeleri filtrele</string>
     <string name="history_badge">geçmiş</string>
-    <string name="dir_open_sessions">Açık oturumlar</string>
     <string name="dir_projects">Projeler</string>
-    <string name="dir_sessions_opening">%1$s açılıyor…</string>
-    <string name="dir_sessions_open_timeout">%1$s için bilgisayarından henüz yanıt gelmedi. Çok oturumlu bir proje ya da yavaş bağlantı daha uzun sürebilir — tekrar denemek için dokun.</string>
     <string name="dir_active">Aktif</string>
     <string name="dir_pinned">Sabitlenenler</string>
-    <string name="dir_current_project">Geçerli proje</string>
     <string name="pin_project">En üste sabitle</string>
     <string name="unpin_project">Sabitlemeyi kaldır</string>
     <string name="new_session_here">Burada yeni oturum</string>
@@ -106,13 +100,7 @@
     <string name="ses_empty_sub">Aşağıdaki düğmeyle bir tane başlat.</string>
 
     <!-- ── Mobile UI 2.0 · Chat header context ────────────────────── -->
-    <string name="chat_context">Bağlam</string>
-    <string name="chat_context_expand">Tüm bağlamı göster</string>
-    <string name="chat_context_collapse">Tüm bağlamı gizle</string>
     <!-- the disclosure's STATE, announced beside its action label (Chat Master v2 accessibility) -->
-    <string name="chat_context_expanded">Genişletildi</string>
-    <string name="chat_context_collapsed">Daraltıldı</string>
-    <string name="chat_session_info">Oturum bilgisi</string>
     <string name="chat_src_tool">Araç</string>
     <string name="chat_tool_failed">Başarısız</string>
 
@@ -813,48 +801,19 @@
     <string name="access_tier_autonomous">Özerk</string>
 
     <!-- the bridge card's live-session count -->
-    <string name="bridge_sessions_live">%1$d canlı</string>
     <!-- the retired folder share's verb: no screen uses it; BridgesUiTest names it to prove the bridge card doesn't -->
     <string name="share_revoke">İptal et</string>
 
     <!-- headless bridges (issue #91 follow-up): phone-side monitor + revoke + runner control -->
-    <string name="settings_bridges">Köprüler</string>
     <string name="bridges_title">Köprüler</string>
     <string name="bridges_empty">Henüz köprü yok</string>
     <string name="bridges_empty_hint">Masaüstü uygulamasından bir tane oluştur. Köprüler, bir Feishu / Slack botunun bu makineyi yönetmesini sağlar — burada izler ve iptal edersin.</string>
     <string name="bridges_stale">Köprüleri yönetmek için daemon'u güncelle, sonra yeniden aç.</string>
-    <string name="bridge_online">Çevrimiçi</string>
-    <string name="bridge_idle">Boşta</string>
-    <string name="bridge_offline">Çevrimdışı</string>
-    <string name="bridge_waiting_adapter">bağdaştırıcının bağlanması bekleniyor</string>
-    <string name="bridge_runner_start">Başlat</string>
-    <string name="bridge_runner_stop">Durdur</string>
-    <string name="bridge_runner_restart">Yeniden başlat</string>
-    <string name="bridge_runner_unmanaged">Bu bağdaştırıcıyı kendin çalıştırırsın.</string>
-    <string name="bridge_adapter_log">Bağdaştırıcı günlüğü</string>
-    <string name="bridge_exited_code">Çıkıldı (kod %1$d)</string>
-    <string name="bridge_last_error">Son hata</string>
-    <string name="bridge_projects">Projeler</string>
     <!-- the card's one destructive action (issue #259). NOT share_revoke: "Revoke" reads as "undo my last
          step" on a control that deletes a credential, and the trailing ellipsis (U+2026) is part of the
          spec — it is the promise that a confirm sheet comes first, on phone and desktop alike. -->
-    <string name="bridge_unbind">Bağlantıyı kes…</string>
-    <string name="bridge_revoke_title">Bu köprü iptal edilsin mi?</string>
-    <string name="bridge_revoke_c1">Canlı oturumları hemen sona erer.</string>
-    <string name="bridge_revoke_c2">Kimlik bilgisi silinir; yönetilen bir bağdaştırıcı da durdurulur.</string>
-    <string name="bridge_revoke_confirm">Köprüyü iptal et</string>
-    <string name="bridge_edit">Düzenle</string>
-    <string name="bridge_edit_title">Bağdaştırıcı yapılandırmasını düzenle</string>
-    <string name="bridge_edit_hint">Boş alanlar mevcut değerlerini korur. Şu an ayarlı: %1$s</string>
-    <string name="bridge_edit_admin_ph">FEISHU_ADMIN_OPEN_ID (ou_…)</string>
-    <string name="bridge_edit_appid_ph">FEISHU_APP_ID (cli_…, boş = değişmez)</string>
-    <string name="bridge_edit_secret_ph">FEISHU_APP_SECRET (boş = değişmez)</string>
-    <string name="bridge_edit_save">Kaydet &amp; yeniden başlat</string>
-    <string name="bridge_expand_toggle">Genişlet ya da daralt</string>
-    <string name="bridge_merge_lost">Daemon kısmi düzenlemeler için çok eski — bu değerleri korumak yerine TEMİZLEDİ: %1$s. Daemon'u güncelle, sonra yeniden düzenleyip tekrar gir.</string>
 
     <!-- settings: the Connections page's group title above the bridges row -->
-    <string name="settings_sharing_section">Paylaşım</string>
     <!-- session archive (issue #202) — shared by desktop and mobile -->
     <string name="archive_session">Oturumu arşivle</string>
     <string name="archive_session_sub">Tüm cihazlarda gizler. Hiçbir şey silinmez.</string>
@@ -1289,51 +1248,6 @@
     <string name="term_default_hint_link">Ayarlar → Terminal</string>
 
     <!-- bridges: desktop manager -->
-    <string name="bridge_new">Yeni köprü</string>
-    <string name="bridge_intro">Bu bilgisayarı yönetebilen anlık mesajlaşma botları. Yalnızca seçtiğin projelerde oturum açarlar. Yerleşik Feishu, dışarıdan gelen her isteği çalıştırmadan önce senin onayını ister; bir onay sonraki isteğe geçmez.</string>
-    <string name="bridge_live_count">%1$d/%2$d canlı</string>
-    <string name="bridge_adapter">Adaptör</string>
-    <string name="bridge_configured">Yapılandırıldı</string>
-    <string name="bridge_exited">Kapandı</string>
-    <string name="bridge_tier_asks">riskli bir şeyden önce sorar</string>
-    <string name="bridge_tier_silent">dosyaları sormadan düzenler</string>
-    <string name="bridge_cred_title">“%1$s” için kimlik bilgisi — ŞİMDİ kopyala</string>
-    <string name="bridge_cred_note">Tek kullanımlık, %1$ds içinde sona erer. Adaptörün yanına bridge-credential.json olarak kaydet ve başlat.</string>
-    <string name="bridge_name_hint">başlattığı her oturumda “via &lt;name&gt;” olarak görünür</string>
-    <string name="bridge_projects_hint">oturum açabileceği TEK dizinler — özel, düşük hassasiyetli checkout'lar seç</string>
-    <string name="bridge_autonomy">Özerklik</string>
-    <string name="bridge_autonomy_hint">sohbetteki herkes ona istem gönderebilir — bu, sana sormadan yapabileceği şeydir</string>
-    <string name="bridge_tier_ask_title">Önce bana sor</string>
-    <string name="bridge_tier_ask_sub">kabuk, yazma ve düzenlemelerin hepsi telefonuna sorar</string>
-    <string name="bridge_tier_edit_title">Dosyaları sormadan düzenle</string>
-    <string name="bridge_tier_edit_sub">düzenlemeler sormadan uygulanır; kabuk yine sorar</string>
-    <string name="bridge_manage_toggle">Adaptörü daemon çalıştırsın</string>
-    <string name="bridge_manage_on">Açılışta başlar, çökerse yeniden başlar ve kimlik bilgisi bu bilgisayardan çıkmaz.</string>
-    <string name="bridge_manage_off">Kendi çalıştırdığın bir adaptöre kopyalamak için bir kimlik bilgisi alacaksın.</string>
-    <string name="bridge_feishu_app">Feishu uygulaması</string>
-    <string name="bridge_feishu_hint">open.feishu.cn üzerinden — botun im:message + im:message:send_as_bot (+ görsel/video okumak için im:resource) ve uzun bağlantı modunda im.message.receive_v1 olay aboneliğine ihtiyacı var</string>
-    <string name="bridge_ph_appid">cli_xxx  (Uygulama kimliği)</string>
-    <string name="bridge_ph_admin">open_id'n — isteğe bağlı; boş bırakırsan bot sana kendininkini söyler</string>
-    <string name="bridge_custom_adapter">Özel adaptör (isteğe bağlı)</string>
-    <string name="bridge_custom_hint">yerleşik Feishu adaptörünü kullanmak için boş bırak — python gerekmez. Yalnızca kendi betiğini çalıştıracaksan bir betik yolu gir.</string>
-    <string name="bridge_bind_hint">Bağlandıktan sonra bir sohbette botu @ ile etiketle ve  /bind &lt;project&gt;  göndererek o sohbeti bu projelerden birine yönlendir.</string>
-    <string name="bridge_edit_projects_hint">bu botun oturum açabileceği dizinler — ekle veya kaldır, sonra Kaydet &amp; yeniden başlat</string>
-    <string name="bridge_adapter_config">Adaptör yapılandırması</string>
-    <string name="bridge_none_yet">(henüz yok)</string>
-    <string name="bridge_ph_admin_edit">FEISHU_ADMIN_OPEN_ID — /bind sonrasında botun yazdığı open_id'yi yapıştır</string>
-    <string name="bridge_add_project">+ Proje ekle</string>
-    <string name="bridge_owner_bypass">KENDİ mesajlarımı onaysız çalıştır</string>
-    <string name="bridge_owner_bypass_hint_create">Yalnızca yukarıdaki open_id onayı atlar — tam güven, kendi bilgisayarın. Diğer herkese yine sorulur. open_id'nin ayarlı olması gerekir.</string>
-    <string name="bridge_owner_bypass_hint_edit">Yalnızca sahibin open_id'si onayı atlar — tam güven, kendi bilgisayarın. Diğer herkese yine sorulur.</string>
-    <string name="bridge_allow_cmds">Bunları sormadan çalıştır</string>
-    <string name="bridge_allow_cmds_hint_create">her satıra bir komut (örn.  npm test  /  ./gradlew build  /  pytest). Eşleşen komutlar telefonda sormadan çalışır, böylece görev tek seferde biter. Tehlikeli komutlar ve boru / yönlendirme / $var içeren her şey yine sana sorar.</string>
-    <string name="bridge_allow_cmds_hint">her satıra bir komut — eşleşen komutlar telefonda sormadan çalışır. Tehlikeli komutlar ve boru / yönlendirme / $var içeren her şey yine sana sorar.</string>
-    <string name="bridge_request_approval">Bir istek, bir onay</string>
-    <string name="bridge_request_approval_hint">Dışarıdan gelen her istek, ajan görmeden önce telefonunda gösterilir. Bir kez onaylarsan o istek sonuna kadar çalışır; sonraki istek yine kilitli başlar. Hassas veriler yanıttan yine de çıkarılır.</string>
-    <string name="bridge_request_approval_tag">her isteği onaylatır</string>
-    <string name="bridge_no_approval">Grup güven modlarına izin ver</string>
-    <string name="bridge_no_approval_hint">Varsayılan olarak kapalı ve tek başına kimseye güvenmez: açınca her grupta Akıllı İnceleme için /review (bir yapay zeka her isteği tarar — yalnızca açıkça düşük riskli ve bilerek yapılan istekler kartsız çalışır, gerisi yine sana sorar) veya onaysız çalışma için /trust gönderirsin; diğer tüm gruplar istek başına onayda kalır. Kartsız çalışmalar o projenin okuma, düzenleme ve aramalarıyla sınırlı kalır. Kabuk komutları değişmez — tehlikeliler reddedilir, kanıtlanmamış her şey yine sana sorar — ve her kartsız çalışma günlüğe yazılır.</string>
-    <string name="bridge_no_approval_tag">güven modlarına izin var</string>
     <string name="approval_fab_label">Bekleyen</string>
     <string name="approval_fab_a11y">%1$d bekleyen onay</string>
     <string name="approval_fab_refreshing">Son bilinen · yenileniyor</string>
@@ -1486,22 +1400,7 @@
     <string name="proj_machine_line">%1$s · %2$s</string>
     <!-- the wait for the project list, told once in the header (issue #261) — it names the computer being
          read, and replaces both "connecting…" and the engineer's note that used to sit under the rows -->
-    <string name="proj_loading_on_machine">%1$s üzerindeki projeler okunuyor…</string>
-    <string name="proj_loading_projects">Projeler okunuyor…</string>
-    <string name="proj_state_reconnecting">yeniden bağlanıyor</string>
-    <string name="proj_open_computers">Bilgisayarlar</string>
-    <string name="proj_more">Daha fazla seçenek</string>
-    <string name="proj_help">Yardım</string>
     <string name="proj_settings">Ayarlar</string>
-    <string name="proj_view_tree">Ağaç</string>
-    <string name="proj_view_flat">Düz</string>
-    <string name="proj_open_any">Herhangi bir klasörü aç…</string>
-    <string name="proj_no_match_title">“%1$s” ile eşleşen proje yok</string>
-    <string name="proj_no_match_body">Filtre, bu bilgisayarın bildirdiği adlarda ve yollarda arar. Burada eşleşen bir şey çıkmadı.</string>
-    <string name="proj_clear_filter">Filtreyi temizle</string>
-    <string name="proj_agent_filtered_title">Ajan filtresi tüm projeleri gizliyor</string>
-    <string name="proj_agent_filtered_body">Şu anda yalnızca %1$s projeleri gösteriliyor. Gerisi hâlâ bu bilgisayarda — geri getirmek için filtreyi temizle.</string>
-    <string name="proj_clear_agent_filter">Ajan filtresini temizle</string>
 
     <!-- ── directory picker ─────────────────────────────────────────────────── -->
     <string name="dir_picker_on_computer">%1$s üzerinde</string>
@@ -1517,11 +1416,6 @@
     <string name="cfg_model_none">bu bilgisayar model listesi bildirmedi</string>
     <string name="cfg_permission">İzin</string>
     <!-- ── agent preset (issue #333; dsh standard / minimal / PTC / user-authored) ── -->
-    <string name="label_agent_preset">Ön ayar</string>
-    <string name="cfg_preset">Ön ayar · oturumun açıldığı araç seti</string>
-    <string name="cfg_preset_follow">Bilgisayarın varsayılanını izle</string>
-    <string name="cfg_preset_custom">senin</string>
-    <string name="cfg_preset_note">Oturum başlarken seçilir. Oturum yanıt verdikten sonra değiştirilemez.</string>
     <string name="cfg_start">Oturumu başlat</string>
     <string name="cfg_start_caption">%1$s · %2$s · %3$s</string>
     <string name="cfg_mode_automatic">otomatik</string>
@@ -1580,8 +1474,6 @@
     <string name="new_task_keeps_running_question">Bu sohbet çalışmaya devam eder; sorusu hâlâ bekliyor.</string>
     <string name="chat_start_defaults_note">Mod ve model varsayılanlarını izler</string>
     <string name="proj_search">Projelerde ara</string>
-    <string name="proj_search_cancel">İptal</string>
-    <string name="proj_view_mode">Liste stili</string>
     <!-- session rewind / fork (issue #282) -->
     <string name="rewind_menu_rewind">Buradan geri sar</string>
     <string name="rewind_menu_rewind_sub">Bu mesajı farklı bir ifadeyle yeniden dene</string>
@@ -2341,20 +2233,20 @@
     <string name="bg_notify_channel_service">Bağlantı</string>
     <string name="bg_notify_battery_hint">Bildirimler geç gelirse V77 Remote'u Kısıtlanmamış pil kullanımına ayarla.</string>
     <string name="bg_notify_battery_open">Pil ayarları</string>
-    <string name="tmux_section">Ajan terminalleri</string>
+    <string name="home_sessions_title">Oturumlar</string>
+    <string name="home_add_computer">Bilgisayar ekle</string>
+    <string name="home_no_sessions">Etkin ajan oturumu yok</string>
+    <string name="home_machine_offline">Bilgisayar çevrimdışı</string>
     <string name="tmux_unresolved">Bu ajan henüz konuşmasını bildirmiyor, bu yüzden sohbet olarak açılamıyor.</string>
     <string name="tmux_reply_hint">Yanıtla…</string>
     <string name="tmux_more">Daha fazla</string>
     <string name="tmux_refresh">Yenile</string>
     <string name="tmux_details">Ayrıntılar</string>
     <string name="tmux_actions">İşlemler</string>
-    <string name="tmux_change_mode">Modu değiştir</string>
     <string name="tmux_commands">Slash komutları</string>
     <string name="tmux_interrupt">Durdur</string>
-    <string name="tmux_dialog_keys">Diyalog tuşları</string>
     <string name="tmux_asking">Ajan bir şey soruyor</string>
-    <string name="tmux_remote_subtitle">Uzaktan Kontrol · %1$s</string>
-    <string name="tmux_remote_label">Uzaktan Kontrol</string>
+    <string name="tmux_dialog_refused_hint">Önce diyaloğu yanıtla — mesajın hâlâ kutuda</string>
     <string name="tmux_photo_or_file">Fotoğraf / dosya</string>
     <string name="tmux_attach_photo">Fotoğraf</string>
     <string name="tmux_attach_file">Dosya</string>
@@ -2365,24 +2257,29 @@
     <string name="tmux_effort_low">Düşük</string>
     <string name="tmux_effort_medium">Orta</string>
     <string name="tmux_effort_high">Yüksek</string>
+    <string name="tmux_effort_xhigh">Çok yüksek</string>
     <string name="tmux_effort_max">Maks</string>
+    <string name="tmux_effort_low_desc">Hafif akıl yürütmeyle en hızlı yanıtlar</string>
+    <string name="tmux_effort_medium_desc">Dengeli hız ve akıl yürütme kalitesi</string>
+    <string name="tmux_effort_high_desc">Karmaşık sorunlar için daha derin akıl yürütme</string>
+    <string name="tmux_effort_xhigh_desc">Yanıtlamadan önce ekstra derin analiz</string>
+    <string name="tmux_effort_max_desc">En zor işler için maksimum düşünme bütçesi</string>
     <string name="tmux_model_opus_desc">Karmaşık işler için en güçlü model</string>
     <string name="tmux_model_sonnet_desc">Dengeli hız ve zeka</string>
     <string name="tmux_model_haiku_desc">Hızlı yanıtlar için en seri model</string>
     <string name="tmux_models_loading">Modeller yükleniyor…</string>
     <string name="tmux_models_empty">Kullanılabilir model yok</string>
     <string name="tmux_models_retry">Tekrar dene</string>
-    <string name="tmux_mode_manual">Manuel</string>
-    <string name="tmux_mode_manual_desc">Düzenleme ve komutlardan önce sor</string>
-    <string name="tmux_mode_default">Varsayılan</string>
-    <string name="tmux_mode_default_desc">Düzenleme ve komutlardan önce sor</string>
+    <string name="tmux_mode_ask">Sor</string>
+    <string name="tmux_mode_ask_desc">Düzenleme ve komutlardan önce sor</string>
     <string name="tmux_mode_accept_edits">Düzenlemeleri onayla</string>
     <string name="tmux_mode_accept_edits_desc">Dosya düzenlemelerini otomatik onayla</string>
     <string name="tmux_mode_plan">Plan</string>
     <string name="tmux_mode_plan_desc">Düzenlemeden önce araştır ve planla</string>
     <string name="tmux_mode_auto">Otomatik</string>
     <string name="tmux_mode_auto_desc">Güvenli işlemleri otomatik onayla</string>
-    <string name="tmux_mode_bypass">Atla</string>
+    <string name="tmux_mode_bypass">İzinleri atla</string>
+    <string name="tmux_mode_bypass_desc">Tüm izin istemlerini atla — dikkatli kullan</string>
     <string name="tmux_cmd_compact_desc">Bağlam açmak için konuşmayı özetle</string>
     <string name="tmux_cmd_clear_desc">Konuşma geçmişini temizle</string>
     <string name="tmux_cmd_status_desc">Oturum ve bağlantı durumunu göster</string>

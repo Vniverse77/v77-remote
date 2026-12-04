@@ -49,8 +49,6 @@
     <string name="open_session_timeout">Sessiýa açylmady — kompýuter jogap bermedi</string>
     <string name="open_session_timeout_link">Sessiýa açylmady — kompýutere birikme ýok</string>
     <string name="turn_done_marker">tamam</string>
-    <string name="dir_empty_title">Entek proýekt ýok</string>
-    <string name="dir_empty_body">Bu kompýuterde açmaga entek proýekt ýok. Ilkinji sessiýaňyzy şu ýerde başlamak üçin bukjany saýlaň.</string>
     <string name="dir_refresh">Täzele</string>
     <string name="dir_no_matches">Gabat gelýän ýok</string>
 
@@ -58,13 +56,9 @@
     <string name="exit">Çyk</string>
     <string name="filter_hint">Proýektleri süz</string>
     <string name="history_badge">taryh</string>
-    <string name="dir_open_sessions">Açyk sessiýalar</string>
     <string name="dir_projects">Proýektler</string>
-    <string name="dir_sessions_opening">%1$s açylýar…</string>
-    <string name="dir_sessions_open_timeout">%1$s üçin kompýuteriňizden entek jogap ýok. Köp sessiýaly proýekt ýa-da haýal birikme has köp wagt alyp biler — täzeden synanyşmak üçin basyň.</string>
     <string name="dir_active">Işjeň</string>
     <string name="dir_pinned">Berkidilen</string>
-    <string name="dir_current_project">Häzirki proýekt</string>
     <string name="pin_project">Ýokaryk berkit</string>
     <string name="unpin_project">Berkitmäni aýyr</string>
     <string name="new_session_here">Şu ýerde täze sessiýa</string>
@@ -106,13 +100,7 @@
     <string name="ses_empty_sub">Aşakdaky düwmeden birini başlaň.</string>
 
     <!-- ── Mobile UI 2.0 · Chat header context ────────────────────── -->
-    <string name="chat_context">Kontekst</string>
-    <string name="chat_context_expand">Doly konteksti görkez</string>
-    <string name="chat_context_collapse">Doly konteksti gizle</string>
     <!-- the disclosure's STATE, announced beside its action label (Chat Master v2 accessibility) -->
-    <string name="chat_context_expanded">Açyk</string>
-    <string name="chat_context_collapsed">Ýygnalan</string>
-    <string name="chat_session_info">Sessiýa maglumaty</string>
     <string name="chat_src_tool">Gural</string>
     <string name="chat_tool_failed">Şowsuz</string>
 
@@ -813,48 +801,19 @@
     <string name="access_tier_autonomous">Özbaşdak</string>
 
     <!-- the bridge card's live-session count -->
-    <string name="bridge_sessions_live">%1$d işjeň</string>
     <!-- the retired folder share's verb: no screen uses it; BridgesUiTest names it to prove the bridge card doesn't -->
     <string name="share_revoke">Yzyna al</string>
 
     <!-- headless bridges (issue #91 follow-up): phone-side monitor + revoke + runner control -->
-    <string name="settings_bridges">Köprüler</string>
     <string name="bridges_title">Köprüler</string>
     <string name="bridges_empty">Entek köpri ýok</string>
     <string name="bridges_empty_hint">Desktop programmasyndan birini dörediň. Köprüler Feishu / Slack botuna bu maşyny dolandyrmaga mümkinçilik berýär — olary şu ýerde gözegçilikde saklaýarsyňyz we yzyna alýarsyňyz.</string>
     <string name="bridges_stale">Köprüleri dolandyrmak üçin daemon-y täzeläň, soňra täzeden açyň.</string>
-    <string name="bridge_online">Onlaýn</string>
-    <string name="bridge_idle">Boş</string>
-    <string name="bridge_offline">Oflaýn</string>
-    <string name="bridge_waiting_adapter">adapteriň birikmegine garaşylýar</string>
-    <string name="bridge_runner_start">Başla</string>
-    <string name="bridge_runner_stop">Duruz</string>
-    <string name="bridge_runner_restart">Täzeden başla</string>
-    <string name="bridge_runner_unmanaged">Bu adapteri özüňiz işledýärsiňiz.</string>
-    <string name="bridge_adapter_log">Adapter žurnaly</string>
-    <string name="bridge_exited_code">Çykyldy (kod %1$d)</string>
-    <string name="bridge_last_error">Soňky säwlik</string>
-    <string name="bridge_projects">Proýektler</string>
     <!-- the card's one destructive action (issue #259). NOT share_revoke: "Revoke" reads as "undo my last
          step" on a control that deletes a credential, and the trailing ellipsis (U+2026) is part of the
          spec — it is the promise that a confirm sheet comes first, on phone and desktop alike. -->
-    <string name="bridge_unbind">Aýyr…</string>
-    <string name="bridge_revoke_title">Bu köprini yzyna alalymy?</string>
-    <string name="bridge_revoke_c1">Onuň işjeň sessiýalary derrew gutarýar.</string>
-    <string name="bridge_revoke_c2">Ygtyýarnama pozulýar; dolandyrylýan adapter hem duruzylýar.</string>
-    <string name="bridge_revoke_confirm">Köprini yzyna al</string>
-    <string name="bridge_edit">Üýtget</string>
-    <string name="bridge_edit_title">Adapter sazlamasyny üýtget</string>
-    <string name="bridge_edit_hint">Boş meýdanlar häzirki bahalaryny saklaýar. Häzir bellenen: %1$s</string>
-    <string name="bridge_edit_admin_ph">FEISHU_ADMIN_OPEN_ID (ou_…)</string>
-    <string name="bridge_edit_appid_ph">FEISHU_APP_ID (cli_…, boş = üýtgemeýär)</string>
-    <string name="bridge_edit_secret_ph">FEISHU_APP_SECRET (boş = üýtgemeýär)</string>
-    <string name="bridge_edit_save">Sakla &amp; täzeden başla</string>
-    <string name="bridge_expand_toggle">Aç ýa-da ýygna</string>
-    <string name="bridge_merge_lost">Daemon bölekleýin üýtgetmeler üçin gaty köne — ol şu bahalary saklamazdan PÖZDI: %1$s. Daemon-y täzeläň, soňra täzeden üýtgediň we olary täzeden giriziň.</string>
 
     <!-- settings: the Connections page's group title above the bridges row -->
-    <string name="settings_sharing_section">Paýlaşmak</string>
     <!-- session archive (issue #202) — shared by desktop and mobile -->
     <string name="archive_session">Sessiýany arhiwle</string>
     <string name="archive_session_sub">Ony ähli enjamlarda gizleýär. Hiç zat pozulmaýar.</string>
@@ -1289,51 +1248,6 @@
     <string name="term_default_hint_link">Sazlamalar → Terminal</string>
 
     <!-- bridges: desktop manager -->
-    <string name="bridge_new">Täze köpri</string>
-    <string name="bridge_intro">Bu maşyny dolandyryp bilýän IM botlary. Olar diňe siziň saýlan proýektleriňizde sessiýa açýar. Içindäki Feishu her daşky haýyşy ýerine ýetirmezden öň tassyklamagyňyzy soraýar; bir tassyklama indiki haýyşa geçmeýär.</string>
-    <string name="bridge_live_count">%1$d/%2$d işjeň</string>
-    <string name="bridge_adapter">Adapter</string>
-    <string name="bridge_configured">Sazlandy</string>
-    <string name="bridge_exited">Çykdy</string>
-    <string name="bridge_tier_asks">howply zatdan öň soraýar</string>
-    <string name="bridge_tier_silent">faýllary sessiz redaktirleýär</string>
-    <string name="bridge_cred_title">“%1$s” üçin ygtyýarnama — ŞINDI göçüriň</string>
-    <string name="bridge_cred_note">Bir gezeklik, %1$ds içinde möhleti gutarýar. Ony adapteriň ýanynda bridge-credential.json hökmünde saklaň we adapteri başladyň.</string>
-    <string name="bridge_name_hint">başladan her sessiýasynda “via &lt;name&gt;” hökmünde görkezilýär</string>
-    <string name="bridge_projects_hint">sessiýa açyp bilýän ýeke-täk bukjalary — aýratyn, pes duýgurlykly checkout-lary saýlaň</string>
-    <string name="bridge_autonomy">Özbaşdaklyk</string>
-    <string name="bridge_autonomy_hint">çatdaky islendik adam oňa görkezme iberip biler — bu, sizden soramazdan näme edip biljekdigini kesgitleýär</string>
-    <string name="bridge_tier_ask_title">Ilki menden sora</string>
-    <string name="bridge_tier_ask_sub">shell, ýazmak we redaktirlemek telefonyňyzdan soraýar</string>
-    <string name="bridge_tier_edit_title">Faýllary sessiz redaktirle</string>
-    <string name="bridge_tier_edit_sub">redaktirlemeler soramazdan ulanylýar; shell henizem soraýar</string>
-    <string name="bridge_manage_toggle">Adapteri daemon işletsin</string>
-    <string name="bridge_manage_on">Ol açylanda başlaýar, ýykylanda täzeden başlaýar, ygtyýarnama bu maşyndan çykmaýar.</string>
-    <string name="bridge_manage_off">Özüňiziň işledýän adapteriňize göçürmek üçin ygtyýarnama alarsyňyz.</string>
-    <string name="bridge_feishu_app">Feishu programmasy</string>
-    <string name="bridge_feishu_hint">open.feishu.cn-den — bota im:message + im:message:send_as_bot (+ suratlary/wideolary okamak üçin im:resource) we uzak birikme režimde im.message.receive_v1 wakasyna ýazylyş gerek</string>
-    <string name="bridge_ph_appid">cli_xxx  (App ID)</string>
-    <string name="bridge_ph_admin">siziň open_id-iňiz — hökmany däl; boş goýsaňyz bot öz open_id-iňizi aýdar</string>
-    <string name="bridge_custom_adapter">Özboluşly adapter (hökmany däl)</string>
-    <string name="bridge_custom_hint">içindäki Feishu adapterini ulanmak üçin boş goýuň — python gerek däl. Skript ýoluny diňe özüňiziňkini işletmek üçin giriziň.</string>
-    <string name="bridge_bind_hint">Birikenden soň, çatda boty @ bilen agzaň we şol çaty bu proýektleriň birine gönükdirmek üçin  /bind &lt;project&gt;  iberiň.</string>
-    <string name="bridge_edit_projects_hint">bu botuň sessiýa açyp bilýän bukjalary — goşuň ýa-da aýyryň, soň Ýatda sakla &amp; täzeden başla</string>
-    <string name="bridge_adapter_config">Adapter sazlamasy</string>
-    <string name="bridge_none_yet">(entek hiç zat ýok)</string>
-    <string name="bridge_ph_admin_edit">FEISHU_ADMIN_OPEN_ID — /bind-dan soň bot tarapyndan görkezilen open_id-i goýuň</string>
-    <string name="bridge_add_project">+ Proýekt goş</string>
-    <string name="bridge_owner_bypass">ÖZ habarlarymy tassyklamasyz işlet</string>
-    <string name="bridge_owner_bypass_hint_create">Diňe ýokardaky open_id tassyklamany böküp geçýär — doly ynam, öz maşynyňyz. Galanlardan henizem soraýar. open_id-iňiz bellenen bolmaly.</string>
-    <string name="bridge_owner_bypass_hint_edit">Diňe eýesiniň open_id-i tassyklamany böküp geçýär — doly ynam, öz maşynyňyz. Galanlardan henizem soraýar.</string>
-    <string name="bridge_allow_cmds">Muny soramazdan işlet</string>
-    <string name="bridge_allow_cmds_hint_create">her setirde bir buýruk (mysal üçin  npm test  /  ./gradlew build  /  pytest). Gabat gelýän buýruklar telefon soragsyz işleýär, şeýlelik bilen iş bir gezekde gutarýar. Howply buýruklar we turba / ugrukdyrma / $var bolan zatlar henizem sizden soraýar.</string>
-    <string name="bridge_allow_cmds_hint">her setirde bir buýruk — gabat gelýän buýruklar telefon soragsyz işleýär. Howply buýruklar we turba / ugrukdyrma / $var bolan zatlar henizem sizden soraýar.</string>
-    <string name="bridge_request_approval">Bir haýyş, bir tassyklama</string>
-    <string name="bridge_request_approval_hint">Her daşky haýyş agent görmezden öň telefonyňyzda görkezilýär. Bir gezek tassyklasaňyz, şol haýyş ahyryna çenli işleýär; indiki haýyş ýene gulplanyp başlaýar. Duýgur maglumatlar jogapdan henizem gizlenýär.</string>
-    <string name="bridge_request_approval_tag">her haýyşy tassyklaýar</string>
-    <string name="bridge_no_approval">Topar ynam režimlerine rugsat ber</string>
-    <string name="bridge_no_approval_hint">Ilkibaşda öçük we bu ýeke özi hiç kime ynanmaýar: şondan soň her topar üçin Akylly gözden geçirme üçin /review (AI her haýyşy barlaýar — diňe açyk-aýdyň pes howply, niýetlenen haýyşlar kartsyz işleýär; galanlary henizem sizden soraýar) ýa-da tassyklamasyz üçin /trust iberýärsiňiz; beýleki ähli toparlar her haýyşa tassyklamany saklaýar. Kartsyz işlemeler şol proýektiň okamalary, redaktirlemeleri we gözlegleri bilen çäklendirilen bolýar. Shell buýruklary üýtgemeýär — howplylar ret edilýär, subut edilmedik zatlar henizem sizden soraýar — we kartsyz her işleme ýazylýar.</string>
-    <string name="bridge_no_approval_tag">ynam režimlerine rugsat berildi</string>
     <string name="approval_fab_label">Garaşýar</string>
     <string name="approval_fab_a11y">%1$d tassyklama garaşýar</string>
     <string name="approval_fab_refreshing">Soňky belli · täzelenýär</string>
@@ -1486,22 +1400,7 @@
     <string name="proj_machine_line">%1$s · %2$s</string>
     <!-- the wait for the project list, told once in the header (issue #261) — it names the computer being
          read, and replaces both "connecting…" and the engineer's note that used to sit under the rows -->
-    <string name="proj_loading_on_machine">%1$s üstündäki proýektler okalýar…</string>
-    <string name="proj_loading_projects">Proýektler okalýar…</string>
-    <string name="proj_state_reconnecting">täzeden birigýär</string>
-    <string name="proj_open_computers">Kompýuterler</string>
-    <string name="proj_more">Has köp opsiýa</string>
-    <string name="proj_help">Kömek</string>
     <string name="proj_settings">Sazlamalar</string>
-    <string name="proj_view_tree">Agaç</string>
-    <string name="proj_view_flat">Tekiz</string>
-    <string name="proj_open_any">Islendik bukjany aç…</string>
-    <string name="proj_no_match_title">“%1$s” gabat gelýän proýekt ýok</string>
-    <string name="proj_no_match_body">Süzgüç bu kompýuteriň habar beren atlaryny we ýollaryny gözleýär. Bu ýerde hiç zat gabat gelmedi.</string>
-    <string name="proj_clear_filter">Süzgüji arassala</string>
-    <string name="proj_agent_filtered_title">Agent süzgüji ähli proýektleri gizleýär</string>
-    <string name="proj_agent_filtered_body">Häzir diňe %1$s proýektleri görkezilýär. Galanlary henizem bu kompýuterde — olary gaýtarmak üçin süzgüji arassalaň.</string>
-    <string name="proj_clear_agent_filter">Agent süzgüjini arassala</string>
 
     <!-- ── directory picker ─────────────────────────────────────────────────── -->
     <string name="dir_picker_on_computer">%1$s üstünde</string>
@@ -1517,11 +1416,6 @@
     <string name="cfg_model_none">bu kompýuter model sanawyny habar bermedi</string>
     <string name="cfg_permission">Rugsat</string>
     <!-- ── agent preset (issue #333; dsh standard / minimal / PTC / user-authored) ── -->
-    <string name="label_agent_preset">Taýýar sazlama</string>
-    <string name="cfg_preset">Taýýar sazlama · bu sessiýanyň başlaýan gural toplumy</string>
-    <string name="cfg_preset_follow">Kompýuteriň esasy sazlamasyna eýer</string>
-    <string name="cfg_preset_custom">siziňki</string>
-    <string name="cfg_preset_note">Sessiýa başlanda saýlanýar. Sessiýa jogap berenden soň üýtgedip bolmaýar.</string>
     <string name="cfg_start">Sessiýany başla</string>
     <string name="cfg_start_caption">%1$s · %2$s · %3$s</string>
     <string name="cfg_mode_automatic">awtomatik</string>
@@ -1580,8 +1474,6 @@
     <string name="new_task_keeps_running_question">Bu çat işlemegini dowam etdirýär; onuň soragy henizem garaşýar.</string>
     <string name="chat_start_defaults_note">Režim we model esasy sazlamalaryňyza eýerýär</string>
     <string name="proj_search">Proýektlerde gözle</string>
-    <string name="proj_search_cancel">Ret et</string>
-    <string name="proj_view_mode">Sanaw stili</string>
     <!-- session rewind / fork (issue #282) -->
     <string name="rewind_menu_rewind">Şu ýerden yza gaýtar</string>
     <string name="rewind_menu_rewind_sub">Bu habary başga söz bilen täzeden synanyş</string>
@@ -2341,20 +2233,20 @@
     <string name="bg_notify_channel_service">Birikme</string>
     <string name="bg_notify_battery_hint">Bildirişler giç gelse, V77 Remote üçin batareýany çäksiz ulanmagy saýlaň.</string>
     <string name="bg_notify_battery_open">Batareýa sazlamalary</string>
-    <string name="tmux_section">Agent terminallary</string>
+    <string name="home_sessions_title">Sessiýalar</string>
+    <string name="home_add_computer">Kompýuter goş</string>
+    <string name="home_no_sessions">Işjeň agent sessiýasy ýok</string>
+    <string name="home_machine_offline">Kompýuter oflaýn</string>
     <string name="tmux_unresolved">Bu agent entek söhbetdeşligini habar bermeýär, şonuň üçin çat hökmünde açyp bolmaýar.</string>
     <string name="tmux_reply_hint">Jogap ýaz…</string>
     <string name="tmux_more">Has köp</string>
     <string name="tmux_refresh">Täzele</string>
     <string name="tmux_details">Jikme-jiklikler</string>
     <string name="tmux_actions">Amallar</string>
-    <string name="tmux_change_mode">Tertibi çalyş</string>
     <string name="tmux_commands">Sleş buýruklary</string>
     <string name="tmux_interrupt">Bes et</string>
-    <string name="tmux_dialog_keys">Dialog düwmeleri</string>
     <string name="tmux_asking">Agent bir zat soraýar</string>
-    <string name="tmux_remote_subtitle">Uzakdan dolandyryş · %1$s</string>
-    <string name="tmux_remote_label">Uzakdan dolandyryş</string>
+    <string name="tmux_dialog_refused_hint">Ilki dialoga jogap beriň — habaryňyz henizem gutuda</string>
     <string name="tmux_photo_or_file">Surat / faýl</string>
     <string name="tmux_attach_photo">Surat</string>
     <string name="tmux_attach_file">Faýl</string>
@@ -2365,24 +2257,29 @@
     <string name="tmux_effort_low">Pes</string>
     <string name="tmux_effort_medium">Orta</string>
     <string name="tmux_effort_high">Ýokary</string>
+    <string name="tmux_effort_xhigh">Örän ýokary</string>
     <string name="tmux_effort_max">Maks</string>
+    <string name="tmux_effort_low_desc">Ýeňil pikirlenme bilen iň çalt jogaplar</string>
+    <string name="tmux_effort_medium_desc">Deňagramly tizlik we pikirlenme hili</string>
+    <string name="tmux_effort_high_desc">Çylşyrymly meseleler üçin has çuň pikirlenme</string>
+    <string name="tmux_effort_xhigh_desc">Jogap bermezden öň goşmaça çuň seljerme</string>
+    <string name="tmux_effort_max_desc">Iň kyn işler üçin iň ýokary pikirlenme çägi</string>
     <string name="tmux_model_opus_desc">Çylşyrymly işler üçin iň güýçli model</string>
     <string name="tmux_model_sonnet_desc">Deňagramly tizlik we zehin</string>
     <string name="tmux_model_haiku_desc">Çalt jogaplar üçin iň tiz model</string>
     <string name="tmux_models_loading">Modeller ýüklenýär…</string>
     <string name="tmux_models_empty">Elýeterli model ýok</string>
     <string name="tmux_models_retry">Gaýtadan synanyş</string>
-    <string name="tmux_mode_manual">El bilen</string>
-    <string name="tmux_mode_manual_desc">Üýtgetmelerden we buýruklardan öň sora</string>
-    <string name="tmux_mode_default">Adaty</string>
-    <string name="tmux_mode_default_desc">Üýtgetmelerden we buýruklardan öň sora</string>
+    <string name="tmux_mode_ask">Sora</string>
+    <string name="tmux_mode_ask_desc">Üýtgetmelerden we buýruklardan öň sora</string>
     <string name="tmux_mode_accept_edits">Üýtgetmeleri tassykla</string>
     <string name="tmux_mode_accept_edits_desc">Faýl üýtgetmelerini awtomatiki tassykla</string>
     <string name="tmux_mode_plan">Meýilnama</string>
     <string name="tmux_mode_plan_desc">Üýtgetmezden öň öwren we meýilleşdir</string>
     <string name="tmux_mode_auto">Awtomatiki</string>
     <string name="tmux_mode_auto_desc">Howpsuz hereketleri awtomatiki tassykla</string>
-    <string name="tmux_mode_bypass">Geçir</string>
+    <string name="tmux_mode_bypass">Rugsatlary geçir</string>
+    <string name="tmux_mode_bypass_desc">Ähli rugsat soraglaryny geçir — seresap ulanyň</string>
     <string name="tmux_cmd_compact_desc">Kontekst boşatmak üçin söhbeti gysgalt</string>
     <string name="tmux_cmd_clear_desc">Söhbet taryhyny arassala</string>
     <string name="tmux_cmd_status_desc">Sessiýa we birikme ýagdaýyny görkez</string>
