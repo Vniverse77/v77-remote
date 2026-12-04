@@ -1,0 +1,1 @@
+Ajan soru sorduğunda ya da izin istediğinde cevap düğmeli bildirim. Bilgisayar eklerken port yazmak gerekmiyor.
