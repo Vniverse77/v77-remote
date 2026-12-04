@@ -242,6 +242,7 @@ import dev.ccpocket.app.theme.Metric
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.TypeRole
+import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.tightCenter
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
@@ -1573,11 +1574,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             val tmuxLive = tmuxLiveState?.value
             val modelLabel = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
             val headerSubtitle = if (tmuxSession != null) {
-                val tmuxModelName = dev.ccpocket.app.ui.tmux.formatTmuxModelOnly(
-                    tmuxSession.agent, tmuxLive?.model, tmuxLive?.modelId, repo.tmuxModelRaw(tmuxSession.id),
-                )
-                val tmuxEffortLabel = dev.ccpocket.app.ui.tmux.formatTmuxEffortDisplay(tmuxLive?.effort)
-                dev.ccpocket.app.ui.tmux.formatTmuxHeaderSubtitle(machineName, tmuxModelName, tmuxEffortLabel)
+                // the model lives in the composer chip; the header only names the computer
+                machineName?.trim()?.takeIf { it.isNotEmpty() }
             } else {
                 listOfNotNull(
                     machineName?.takeIf { it.isNotBlank() },
@@ -1866,7 +1864,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 }
                 }
                 if (!pinned) {
-                    JumpToLatestPill(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 12.dp)) {
+                    JumpToLatestPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
                         pinned = true
                         jumpScope.launch {
                             if (repo.messages.isNotEmpty()) listState.animateScrollToItem(toolProcess.presentation.rows.lastIndex + (if (historyLoaderVisible) 1 else 0), Int.MAX_VALUE)
@@ -2584,34 +2582,31 @@ private fun MessageItem(
         // iOS text path (issue #5) and the project's selection contract is load-bearing, so a long press
         // landing on the glyphs themselves still starts a selection. Indication is suppressed and the
         // tap arm left empty so the row keeps behaving exactly as before for every non-long gesture.
-        is ChatItem.User -> if (m.compactSummary) CompactSummaryCard(m.text) else Column(
-            Modifier.fillMaxWidth().let { base ->
-                if (onLongPressUser == null) base else base.combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                    onLongClick = { onLongPressUser(m) },
-                )
-            },
-        ) {
-            // issue #397: users read their own prompts and the agent's replies as one undifferentiated
-            // stream ("都混在一起，不容易分辨"). The turn keeps every affordance and its full measure — the
-            // neutral enclosure marks "mine" without reopening the Chat Master v2 layout
-            // above (still no 300dp cap: a pasted log reflows at the same width as the agent's answer).
-            // Chat Rhythm v1: the whole-turn copy rides the source row's trailing end instead of a 复制 line under
-            // the text. Unclipped, so the copy target may rise into the gap above the container (see TurnCopyButton);
-            // the smaller top inset centres the 28dp row where the old label sat.
-            UserTurnContainer(Modifier.fillMaxWidth(), clipContent = false, topPadding = 4.dp) {
-                // one-tap copy of the ORIGINAL text, whole — the reliable path on iOS where select-to-copy has no
-                // menu (issue #5); renderClip below trims only what is drawn
-                TurnSourceRow(
-                    stringResource(if (m.memoTodo != null) Res.string.memo_host_bubble_source else Res.string.chat_you),
-                    // a memo bubble copies what the user confirmed, not the fixed prefix it was sent with
-                    copyText = (m.memoTodo ?: m.text).takeIf { it.isNotBlank() },
-                    user = true,
-                )
+        is ChatItem.User -> if (m.compactSummary) CompactSummaryCard(m.text) else {
+            // Claude style: no "YOU" label and no icon in the bubble. Long-press copies the ORIGINAL text whole
+            // (where a rewind/fork menu exists, long-press opens that instead and its sheet carries "Copy").
+            val copyBody = (m.memoTodo ?: m.text).takeIf { it.isNotBlank() }
+            val (copyOutcome, copyUserText) = rememberCopyOutcome()
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            Column(
+                Modifier.fillMaxWidth().let { base ->
+                    if (onLongPressUser == null && copyBody == null) base else base.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                        onLongClick = {
+                            if (onLongPressUser != null) onLongPressUser(m)
+                            else if (copyBody != null) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                copyUserText(copyBody)
+                            }
+                        },
+                    )
+                },
+            ) {
+            UserTurnContainer(Modifier.fillMaxWidth(), radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
                 Column(
-                    Modifier.fillMaxWidth().padding(top = TURN_SOURCE_BODY_GAP),
+                    Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // images ride the turn whether it was composed here or at the computer (issue #254:
@@ -2632,14 +2627,20 @@ private fun MessageItem(
                         val shown = remember(body) { renderClip(body) }
                         // same markdown/link renderer as the assistant text: [label](url) -> clickable label,
                         // file:/// -> path link, bare URLs clickable
-                        SelectionContainer { // drag-select to copy (no native toolbar on iOS)
+                        val userBody: @Composable () -> Unit = {
                             val scale = LocalFontScale.current
                             CompositionLocalProvider(
                                 LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = CHAT_BODY_LINE * scale),
                                 LocalMdParagraphGap provides 4.dp,
                             ) { MarkdownText(shown, Tok.tx) }
                         }
+                        // with the rewind menu present the glyphs keep drag-select; otherwise long-press copies the turn
+                        if (onLongPressUser != null) SelectionContainer { userBody() } else userBody()
                         if (shown.length < body.length) TruncatedNote(body.length)
+                        if (copyOutcome != CopyOutcome.IDLE) Text(
+                            stringResource(if (copyOutcome == CopyOutcome.COPIED) Res.string.code_copied else Res.string.chat_copy_message_failed),
+                            color = Tok.tx2, fontSize = 12.sp,
+                        )
                     }
                     if (m.memoTodo != null) {
                         // Delivery only. A bubble proven unsent is removed, so one that is still pending after
@@ -2653,6 +2654,7 @@ private fun MessageItem(
                         )
                     }
                 }
+            }
             }
         }
         // the agent flows in the base surface: no container at all, so long prose reads as prose
@@ -2670,7 +2672,7 @@ private fun MessageItem(
             ) {
                 SelectionContainer { MarkdownText(m.text, Tok.tx) } // drag-select any span to copy
             }
-            if (m.text.isNotBlank()) dev.ccpocket.app.ui.chat.TurnCopyFooter(m.text)
+            if (m.text.isNotBlank()) dev.ccpocket.app.ui.chat.TurnCopyFooter(m.text, alignStart = true)
         }
         is ChatItem.Thinking -> ThinkingRow(m)
         // a Workflow tool call with a bound run renders the orchestration card (issue #106);
@@ -2808,8 +2810,9 @@ private fun OpenablePathChip(path: String, modifier: Modifier = Modifier, onOpen
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            path, color = Tok.tx, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, style = tightCenter(12.sp), modifier = Modifier.weight(1f),
+            path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty { path },
+            color = Tok.tx, fontFamily = FontFamily.Monospace, fontSize = 13.sp, letterSpacing = 0.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, style = tightCenter(13.sp), modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(7.dp))
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Tok.accent, modifier = Modifier.size(13.dp))
@@ -3019,12 +3022,16 @@ internal fun PulseDot(color: Color, size: Dp = 6.dp) {
  *  surface with a soft shadow, centered just above the composer). */
 @Composable
 private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        modifier.size(36.dp).shadow(4.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape)
-            .background(Tok.surface).border(1.dp, Tok.hair, CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier.height(40.dp).shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
+            .background(Color(0xFF2A2D33)).border(1.dp, Color(0xFF454A52), shape).clickable(onClick = onClick)
+            .padding(start = 10.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(Res.string.jump_to_latest), tint = Tok.tx, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx, modifier = Modifier.size(20.dp))
+        Text(stringResource(Res.string.jump_to_latest), color = Tok.tx, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = tightCenter(14.sp))
     }
 }
 

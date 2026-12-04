@@ -230,7 +230,7 @@ private fun styled(src: AnnotatedString, items: List<LinkEntity>, onOpen: (LinkE
     // read-doc-inline handoff: an openable file path underlines in terracotta (the "tap to open a document"
     // affordance), a URL keeps the blue open-treatment, and a copy-only path stays the dashed-grey mark
     // (drawn in drawBehind). Three destinations, three distinct reads.
-    val openStyle = TextLinkStyles(SpanStyle(color = Tok.accent, textDecoration = TextDecoration.Underline))
+    val openStyle = TextLinkStyles(SpanStyle(color = Tok.accent, letterSpacing = 0.sp))
     val urlStyle = TextLinkStyles(SpanStyle(color = Tok.info, textDecoration = TextDecoration.Underline))
     return buildAnnotatedString {
         append(src)

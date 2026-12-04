@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +44,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.pairing.displayName
 import dev.ccpocket.app.resources.*
+import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import org.jetbrains.compose.resources.stringResource
@@ -58,28 +59,22 @@ fun DeviceList(repo: PocketRepository, onSwitch: (PairedDaemon) -> Unit, onAdd: 
     var renaming by remember { mutableStateOf<PairedDaemon?>(null) }
     var removing by remember { mutableStateOf<PairedDaemon?>(null) }
     val activeId = repo.paired.value?.accountId
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Tok.surface)
-            .border(1.dp, Tok.hair, RoundedCornerShape(12.dp)),
-    ) {
-        repo.pairedList.forEachIndexed { i, d ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
-            DeviceRow(
-                d, active = d.accountId == activeId,
-                onTap = { onSwitch(d) },
-                onRename = { renaming = d },
-                onRemove = { removing = d },
-            )
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Space.card)).background(Tok.surface)
+                .border(1.dp, Tok.hair, RoundedCornerShape(Space.card)),
         ) {
-            Icon(Icons.Outlined.Add, null, tint = Tok.accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(Res.string.add_device), color = Tok.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(14.sp))
+            repo.pairedList.forEachIndexed { i, d ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
+                DeviceRow(
+                    d, active = d.accountId == activeId,
+                    onTap = { onSwitch(d) },
+                    onRename = { renaming = d },
+                    onRemove = { removing = d },
+                )
+            }
         }
+        AddComputerButton(onClick = onAdd)
     }
     // Dialogs render in their own overlay window — safe to host here even though DeviceList itself sits
     // inside the Settings sheet / a scroll column (a nested PocketSheet would get unbounded constraints).
@@ -95,7 +90,7 @@ fun DeviceList(repo: PocketRepository, onSwitch: (PairedDaemon) -> Unit, onAdd: 
 @Composable
 private fun DeviceRow(d: PairedDaemon, active: Boolean, onTap: () -> Unit, onRename: () -> Unit, onRemove: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onTap).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onTap).padding(start = Space.cardPad, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (active) Tok.ok else Tok.hair))
@@ -111,10 +106,6 @@ private fun DeviceRow(d: PairedDaemon, active: Boolean, onTap: () -> Unit, onRen
                     Text(stringResource(Res.string.device_active), color = Tok.ok, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(10.5.sp))
                 }
             }
-            Text(
-                d.accountCaption(), color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
-            )
         }
         // a visible, labelled action (the machine's code name is what the owner wants to see, not its hostname)
         Box(
@@ -130,9 +121,6 @@ private fun DeviceRow(d: PairedDaemon, active: Boolean, onTap: () -> Unit, onRen
     }
 }
 
-/** The account-id caption shown under a device name (mono, truncated). */
-private fun PairedDaemon.accountCaption() = "${accountId.take(16)}…"
-
 /** Give a computer a local nickname (blank clears it back to the account id).
  *  (internal: the Entry Flow computers surface hosts the same dialog from its own row menu.) */
 @Composable
@@ -145,7 +133,6 @@ internal fun RenameDeviceDialog(d: PairedDaemon, onSave: (String) -> Unit, onDis
         confirmLabel = stringResource(Res.string.device_save), confirmColor = Tok.accent,
         onConfirm = { val t = text.trim(); if (t.isNotEmpty()) onSave(t) }, onDismiss = onDismiss,
     ) {
-        Text(d.accountCaption(), color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp)
         OutlinedTextField(
             field, { field = it }, singleLine = true,
             label = { Text(stringResource(Res.string.rename_device_hint)) },

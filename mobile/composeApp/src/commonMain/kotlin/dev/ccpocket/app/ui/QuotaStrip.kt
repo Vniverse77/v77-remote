@@ -1,6 +1,7 @@
 package dev.ccpocket.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -63,7 +64,11 @@ import dev.ccpocket.protocol.ClaudeQuota
 import dev.ccpocket.protocol.ClaudeQuotaLimit
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.quota_title
+import dev.ccpocket.app.resources.quota_label_5h
+import dev.ccpocket.app.resources.quota_label_7d
+import dev.ccpocket.app.resources.usage_title
 import dev.ccpocket.app.resources.quota_title_generic
+import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import kotlinx.coroutines.delay
@@ -108,42 +113,45 @@ import org.jetbrains.compose.resources.stringResource
 fun QuotaStrip(repo: PocketRepository, onOpen: () -> Unit) {
     val sections = quotaSections(repo)
     if (sections.isEmpty()) return
-    val now by rememberQuotaClock()
 
-    // ONE tap target for the whole strip, whichever backend the finger lands on: the sheet behind it
-    // lists every backend in order (Claude, then Codex) with every reset moment.
-    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
-        QuotaStripRow(sections)
+    // ONE tap target for the whole card, whichever backend the finger lands on: the sheet behind it lists
+    // every backend in order (Claude, then Codex) with every reset moment.
+    val shape = RoundedCornerShape(Space.card)
+    Box(
+        Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 8.dp)))
+            .padding(horizontal = Space.gutter).padding(top = 4.dp, bottom = 8.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(Tok.surface).border(1.dp, Tok.hair, shape)
+                .clickable(onClick = onOpen).padding(Space.cardPad),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                stringResource(Res.string.usage_title), color = Tok.tx, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                style = tightCenter(14.sp),
+            )
+            QuotaStripRow(sections)
+        }
     }
 }
 
 /**
- * One clean row in the app's own typeface: each backend is a name followed by its windows as `label ▬▬ 10%`
- * (a thin track filled with what is USED, the percentage in the quiet text colour, amber only when it warns).
- * The first backend sits at the left edge and the last at the right, so the columns stay aligned from one
- * session list to the next. The reset moments live in the sheet behind the tap, not in the strip.
+ * One row per backend inside the usage card: its name, then its windows as `label ▬▬ 10%` (a thin track filled
+ * with what is USED, the percentage in the quiet text colour, amber only when it warns). Window labels are
+ * full words ("5 hours", "Weekly") now that the card owns the width. The reset moments live in the sheet
+ * behind the tap.
  */
 @Composable
 private fun QuotaStripRow(sections: List<QuotaSection>) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val barWidth = if (sections.sumOf { it.segments.size } <= 2 || maxWidth >= 420.dp) 36.dp else 24.dp
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 8.dp)))
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (sections.size > 1) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp),
-        ) {
-            sections.forEach { sec ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        agentName(sec.agent), color = Tok.tx2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        style = tightCenter(12.sp), maxLines = 1,
-                    )
-                    sec.segments.forEach { QuotaStripSegment(it, barWidth) }
-                }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        sections.forEach { sec ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    agentName(sec.agent), color = Tok.tx2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    style = tightCenter(13.sp), maxLines = 1, modifier = Modifier.width(64.dp),
+                )
+                sec.segments.forEach { QuotaStripSegment(it, Modifier.weight(1f)) }
             }
         }
     }
@@ -187,18 +195,23 @@ fun quotaSections(repo: PocketRepository): List<QuotaSection> = QUOTA_AGENT_ORDE
     if (segments.isEmpty()) null else QuotaSection(agent, q, rows, segments)
 }
 
-/** One `5h ▬▬ 64%` segment. Only the fill and the percentage take the warning colour; the label stays quiet. */
+/** One `5 hours ▬▬ 64%` segment. Only the fill and the percentage take the warning colour; the label stays quiet. */
 @Composable
-private fun QuotaStripSegment(limit: ClaudeQuotaLimit, barWidth: androidx.compose.ui.unit.Dp) {
+private fun QuotaStripSegment(limit: ClaudeQuotaLimit, modifier: Modifier = Modifier) {
     val warn = isWarn(limit)
     // USED percent + used-fill, mirroring the official claude.ai panel so its numbers compare 1:1
     val used = limit.percent.coerceIn(0, 100)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    val label = when {
+        limit.modelDisplayName == null && isSessionWindow(limit) -> stringResource(Res.string.quota_label_5h)
+        limit.modelDisplayName == null && isWeeklyWindow(limit) -> stringResource(Res.string.quota_label_7d)
+        else -> quotaShortLabel(limit)
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            quotaShortLabel(limit), color = Tok.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            style = tightCenter(12.sp), maxLines = 1,
+            label, color = Tok.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            style = tightCenter(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
-        Box(Modifier.width(barWidth).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Tok.hair)) {
+        Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Tok.hair)) {
             // fraction of the TRACK; an untouched window draws nothing rather than a stray dot at the left edge
             if (used > 0) Box(Modifier.fillMaxWidth(used / 100f).fillMaxHeight().background(if (warn) Tok.warn else Tok.tx2))
         }

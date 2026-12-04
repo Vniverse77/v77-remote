@@ -519,3 +519,96 @@ fun claudeSheetModels(reported: List<String>, current: String?): List<String> {
     }
     return byFamily.values.toList()
 }
+
+// ── Dialog card cleaning ─────────────────────────────────────────────────────────────────────────────────────
+// The daemon hands the phone a TUI dialog nearly verbatim (footer hints, a status line, "4. Chat about this"
+// as a title, "(Persist to settings.json)"). The card shows none of that jargon: a real title, short option
+// labels and the command in its own box. The full original option text stays reachable (long-press).
+
+enum class DialogOptionKind { YES, NO, ALWAYS_CHAT, ALWAYS, OTHER }
+
+data class CleanDialogOption(
+    val index: Int,
+    val kind: DialogOptionKind,
+    /** Short text for [DialogOptionKind.OTHER]; unused (localized in the UI) for the recognised kinds. */
+    val text: String,
+    /** The terminal's full wording, shown on long-press. */
+    val full: String,
+    val description: String?,
+    val selected: Boolean,
+    val current: Boolean,
+)
+
+data class CleanDialog(
+    /** The question, or null when the pane offered nothing usable (the UI then says "Choose an option"). */
+    val title: String?,
+    /** A category chip such as "Color" (the CLI's `☐ Color` header). */
+    val tag: String?,
+    /** The command/file the agent asks permission for, shown in a mono box. */
+    val command: String?,
+    /** Plain context text (not a command). */
+    val body: String?,
+    val options: List<CleanDialogOption>,
+)
+
+private val DIALOG_HINT = Regex(
+    """(?i)(enter to (select|confirm|submit)|esc(ape)? to (cancel|go back|exit)|to navigate|↑/↓|↑↓|tab to (amend|cycle)|press (enter|esc)|ctrl\+\w to)""",
+)
+private val DIALOG_STATUS_LINE = Regex("""(?i).*\s·\s(low|medium|high|extra high|xhigh|max)\s*$""")
+private val DIALOG_NUMBERED = Regex("""^\s*[❯>›]?\s*\d+[.)]\s+""")
+private val DIALOG_TAG_GLYPH = Regex("""^[☐☒□■✔✓]\s*""")
+private val DIALOG_PERSIST = Regex("""\s*\((persist|saved?|stored)[^)]*\)\s*$""", RegexOption.IGNORE_CASE)
+private val DIALOG_YES = Regex("""^yes(,? (run|proceed|allow|continue|approve|go ahead)( \w+){0,3})?$""", RegexOption.IGNORE_CASE)
+private val DIALOG_NO = Regex("""^no(,? (cancel|deny|stop|reject|don't run)( \w+){0,3})?$""", RegexOption.IGNORE_CASE)
+private val DIALOG_THIS_CHAT = Regex("""(this|current) (conversation|chat|session)|during this session""", RegexOption.IGNORE_CASE)
+
+private fun isDialogJunk(line: String): Boolean {
+    val t = line.trim()
+    return t.isEmpty() || DIALOG_HINT.containsMatchIn(t) || DIALOG_STATUS_LINE.matches(t) || t.all { !it.isLetterOrDigit() }
+}
+
+private fun sentence(s: String): String = s.trim().trimEnd('.', ':').trim().let { if (it.isEmpty()) it else it[0].uppercaseChar() + it.substring(1) }
+
+fun cleanDialogOption(o: dev.ccpocket.protocol.TmuxDialogOption): CleanDialogOption {
+    val full = o.label.trim()
+    val stripped = full.replace(DIALOG_PERSIST, "").trimEnd('.').trim()
+    val l = stripped.lowercase()
+    val kind = when {
+        l.startsWith("yes") && (l.contains("always") || l.contains("don't ask again")) ->
+            if (DIALOG_THIS_CHAT.containsMatchIn(l)) DialogOptionKind.ALWAYS_CHAT else DialogOptionKind.ALWAYS
+        DIALOG_YES.matches(stripped) -> DialogOptionKind.YES
+        DIALOG_NO.matches(stripped) -> DialogOptionKind.NO
+        else -> DialogOptionKind.OTHER
+    }
+    return CleanDialogOption(o.index, kind, sentence(stripped), full, o.description?.trim()?.takeIf { it.isNotEmpty() }, o.selected, o.current)
+}
+
+fun cleanDialog(d: dev.ccpocket.protocol.TmuxDialog): CleanDialog {
+    val options = d.options.map(::cleanDialogOption)
+    fun usable(raw: String?): String? {
+        val t = raw?.trim()?.replace(DIALOG_NUMBERED, "")?.trim().orEmpty()
+        return t.takeIf { it.isNotEmpty() && !isDialogJunk(it) && !DIALOG_NUMBERED.containsMatchIn(raw.orEmpty()) }
+    }
+    val title = (if (options.size >= 2) usable(d.question) ?: usable(d.title) else usable(d.title))
+    val src = (d.detail?.takeIf { it.isNotBlank() }?.lines()
+        ?: d.lines.filterIndexed { i, line -> !(i == 0 && line.equals(d.title, ignoreCase = true)) })
+    var tag: String? = null
+    var command: String? = null
+    var inCommand = false
+    val body = mutableListOf<String>()
+    for (raw in src) {
+        val line = raw.trim()
+        if (isDialogJunk(line) || DIALOG_NUMBERED.containsMatchIn(line)) continue
+        if (title != null && line.equals(title, ignoreCase = true)) continue
+        when {
+            DIALOG_TAG_GLYPH.containsMatchIn(line) -> tag = line.replace(DIALOG_TAG_GLYPH, "").trim().trimEnd('.')
+            line.startsWith("Requesting permission for", ignoreCase = true) -> {
+                inCommand = true
+                line.substringAfter(':', "").trim().takeIf { it.isNotEmpty() }?.let { command = it }
+            }
+            inCommand -> command = command?.let { it + "\n" + line } ?: line
+            else -> body += line
+        }
+    }
+    return CleanDialog(title, tag, command, body.joinToString("\n").takeIf { it.isNotBlank() }, options)
+}

@@ -119,8 +119,8 @@
     <string name="chat_running">çalışıyor</string>
     <string name="message_queued_hint">Çalışıyor… — gönderilenler sıraya alınır</string>
     <string name="thought_for">%1$d sn düşündü</string>
-    <string name="code_copy">kopyala</string>
-    <string name="code_copied">kopyalandı</string>
+    <string name="code_copy">Kopyala</string>
+    <string name="code_copied">Kopyalandı</string>
     <string name="quote_copy">alıntıyı kopyala</string>
     <!-- Chat Rhythm v1: the whole-turn copy on the source row (an icon, so these are its spoken names) -->
     <string name="chat_copy_message">Mesajı kopyala</string>
@@ -1729,7 +1729,7 @@
         <item quantity="one">%1$d sonuç dönmedi</item>
         <item quantity="other">%1$d sonuç dönmedi</item>
     </plurals>
-    <string name="tool_process_unknown_one">Sonuç dönmedi</string>
+    <string name="tool_process_unknown_one">Çalışıyor</string>
     <plurals name="tool_process_autoruns">
         <item quantity="one">%1$d otomatik çalıştı</item>
         <item quantity="other">%1$d otomatik çalıştı</item>
@@ -2294,4 +2294,15 @@
     <string name="plan_status_approved">Onaylandı</string>
     <string name="plan_status_rejected">Reddedildi</string>
     <string name="tmux_effort_default">Varsayılan</string>
+    <string name="tmux_dialog_choose">Bir seçenek seç</string>
+    <string name="tmux_dialog_command">Komut</string>
+    <string name="tmux_opt_yes">Evet</string>
+    <string name="tmux_opt_no">Hayır</string>
+    <string name="tmux_opt_always_chat">Bu sohbette her zaman izin ver</string>
+    <string name="tmux_opt_always">Her zaman izin ver</string>
+    <string name="tmux_tool_waiting">Bekliyor</string>
+    <string name="tmux_tool_running">Çalışıyor</string>
+    <string name="tmux_context_pct">%1$d%% bağlam</string>
+    <string name="quota_label_5h">5 saat</string>
+    <string name="quota_label_7d">Haftalık</string>
 </resources>

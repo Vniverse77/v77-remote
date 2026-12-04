@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -453,13 +454,23 @@ fun rememberCopyOutcome(): Pair<CopyOutcome, (String) -> Unit> {
 @Composable
 fun CopyChip(text: String, modifier: Modifier = Modifier) {
     val (copied, copy) = rememberCopied()
-    Text(
-        stringResource(if (copied) Res.string.code_copied else Res.string.code_copy),
-        color = if (copied) Tok.ok else Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp * LocalFontScale.current,
-        modifier = modifier.clip(RoundedCornerShape(5.dp))
+    Row(
+        modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
             .clickable { copy(text) }
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-    )
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            if (copied) androidx.compose.material.icons.Icons.Rounded.Check else androidx.compose.material.icons.Icons.Rounded.ContentCopy,
+            null, tint = if (copied) Tok.ok else Tok.tx2, modifier = Modifier.size(14.dp),
+        )
+        Text(
+            stringResource(if (copied) Res.string.code_copied else Res.string.code_copy),
+            color = if (copied) Tok.ok else Tok.tx2, fontSize = 12.sp * LocalFontScale.current, fontWeight = FontWeight.Medium,
+            style = tightCenter(12.sp),
+        )
+    }
 }
 
 /** Fenced block per the design: hairline container, surface header (language + copy), mono body. */
@@ -469,10 +480,10 @@ private fun CodeBlock(code: String, lang: String?, closed: Boolean = true) {
     val scale = LocalFontScale.current
     Column(Modifier.fillMaxWidth().clip(shape).background(Tok.base).border(1.dp, Tok.hair, shape)) {
         Row(
-            Modifier.fillMaxWidth().background(Tok.surface).padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().background(Tok.surface).padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(lang ?: "code", color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp * scale, modifier = Modifier.weight(1f))
+            Text(lang ?: "code", color = Tok.tx2, fontSize = 12.sp * scale, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             CopyChip(code)
         }
         // Syntax-highlighted body when the fence names a language we know (issue #51). A still-OPEN
@@ -533,7 +544,7 @@ private fun MdLine(raw: String, color: Color) {
             val heading = remember(line, level) { inline(line.drop(level).trim()) }
             LinkifiedText(
                 heading,
-                color = color,
+                color = Tok.tx, // headings always read at the primary text colour, even in a dimmer (plan) body
                 fontWeight = FontWeight.Bold,
                 fontSize = (when (level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp }) * scale,
             )
@@ -603,7 +614,7 @@ internal fun inline(s: String): AnnotatedString = buildAnnotatedString {
             }
             s[i] == '`' -> {
                 val e = s.indexOf('`', i + 1)
-                if (e >= 0) { withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Tok.accent)) { append(s.substring(i + 1, e)) }; i = e + 1 }
+                if (e >= 0) { withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Tok.tx, letterSpacing = 0.sp)) { append(s.substring(i + 1, e)) }; i = e + 1 }
                 else { append('`'); i++ }
             }
             else -> { append(s[i]); i++ }

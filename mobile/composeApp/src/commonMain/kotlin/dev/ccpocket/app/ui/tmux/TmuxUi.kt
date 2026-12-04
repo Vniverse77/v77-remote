@@ -70,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -89,6 +90,9 @@ import dev.ccpocket.app.data.VoiceState
 import dev.ccpocket.app.media.imagePasteReceiver
 import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.theme.Metric
+import dev.ccpocket.app.theme.Space
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Sell
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.AttachTray
@@ -347,10 +351,10 @@ fun TmuxComposer(
             return
         }
 
-        val pillShape = RoundedCornerShape(26.dp)
+        val pillShape = RoundedCornerShape(Space.card)
         Column(
             Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = Space.gutter, vertical = 8.dp)
                 .clip(pillShape)
                 .background(Tok.surface)
                 .border(1.dp, Tok.hair, pillShape)
@@ -401,7 +405,7 @@ fun TmuxComposer(
 
                 val voiceDesc = stringResource(Res.string.tmux_voice_input)
                 Box(
-                    Modifier.size(38.dp).clip(CircleShape)
+                    Modifier.size(40.dp).clip(CircleShape).background(Tok.raised)
                         .clickable(role = Role.Button) { repo.startVoice() }
                         .semantics { contentDescription = voiceDesc },
                     contentAlignment = Alignment.Center,
@@ -425,7 +429,7 @@ fun TmuxComposer(
                 when {
                     state.busy -> {
                         Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(Tok.tx)
+                            Modifier.size(40.dp).clip(CircleShape).background(Tok.tx)
                                 .clickable(role = Role.Button) { repo.sendTmux(session.id, key = "Escape") }
                                 .semantics { contentDescription = stopDesc },
                             contentAlignment = Alignment.Center,
@@ -435,7 +439,7 @@ fun TmuxComposer(
                     }
                     uploadsBusy || compressing -> {
                         Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(Tok.raised),
+                            Modifier.size(40.dp).clip(CircleShape).background(Tok.raised),
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
@@ -443,7 +447,7 @@ fun TmuxComposer(
                     }
                     else -> {
                         Box(
-                            Modifier.size(38.dp).clip(CircleShape)
+                            Modifier.size(40.dp).clip(CircleShape)
                                 .background(sendBg)
                                 .clickable(enabled = canSend, role = Role.Button) {
                                     val t = composer.text.trim()
@@ -810,7 +814,7 @@ private fun TmuxModelSheet(
             if (!isAgy) {
                 val activeAlias = claudeModelAlias(state.modelId ?: state.model ?: repo.tmuxModelRaw(session.id))
                 val rows = remember(state.models, state.model) { claudeSheetModels(state.models, state.model) }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     rows.forEach { name ->
                         val alias = claudeModelAlias(name) ?: return@forEach
                         SelectListRow(
@@ -822,6 +826,7 @@ private fun TmuxModelSheet(
                                     else -> Res.string.tmux_model_haiku_desc
                                 },
                             ),
+                            icon = Icons.Rounded.AutoAwesome,
                             selected = activeAlias == alias,
                             loading = tracker.pendingKey == alias,
                             enabled = !tracker.switching,
@@ -864,18 +869,19 @@ private fun TmuxModelSheet(
                             Text(stringResource(Res.string.tmux_models_retry), color = Tok.tx, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    else -> Column(
-                        Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    else -> Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { Column(
+                        Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         groups.forEach { group ->
                             val selected = agyGroupMatches(group, state.model)
                             val desc = group.efforts.takeIf { it.isNotEmpty() }
-                                ?.mapNotNull { formatTmuxEffortDisplay(it) }
+                                ?.mapNotNull { tmuxEffortLabel(it) }
                                 ?.joinToString(" · ")
                             SelectListRow(
                                 title = group.baseName,
                                 subtitle = desc,
+                                icon = Icons.Rounded.AutoAwesome,
                                 selected = selected,
                                 loading = tracker.pendingKey == group.wireModel,
                                 enabled = !tracker.switching,
@@ -883,12 +889,18 @@ private fun TmuxModelSheet(
                             )
                         }
                     }
+                        // a 24dp fade where the list runs under the Effort row, so a cut-off row reads as "more below"
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Tok.raised))),
+                        )
+                    }
                 }
             }
 
             // ── Hairline + Effort row (opens small Effort sheet, exactly like Claude mobile) ──
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(1.dp).background(Tok.hair))
-            val effortRowShape = RoundedCornerShape(14.dp)
+            val effortRowShape = RoundedCornerShape(Space.row)
             Row(
                 Modifier.fillMaxWidth()
                     .clip(effortRowShape)
@@ -952,7 +964,7 @@ private fun TmuxEffortSheet(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
             SheetInlineError(tracker.inlineError)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 levels.forEach { level ->
                     val label = tmuxEffortLabel(level) ?: formatTmuxEffortDisplay(level) ?: level
                     val desc = stringResource(tmuxEffortDescRes(level))
@@ -960,6 +972,7 @@ private fun TmuxEffortSheet(
                     SelectListRow(
                         title = label,
                         subtitle = desc,
+                        icon = Icons.Rounded.Tune,
                         selected = selected,
                         loading = tracker.pendingKey == level,
                         enabled = !tracker.switching,
@@ -996,7 +1009,7 @@ private fun TmuxModeSheet(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
             SheetInlineError(tracker.inlineError)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 modes.forEach { modeId ->
                     val (titleRes, descRes) = tmuxModeWireCopy(modeId)
                     val isBypass = modeId == TMUX_MODE_BYPASS
@@ -1040,6 +1053,7 @@ private fun TmuxCommandsSheet(
                         title = cmd,
                         subtitle = stringResource(descRes),
                         titleMono = true,
+                        icon = Icons.Rounded.Terminal,
                         selected = false,
                         onClick = { onRun(cmd) },
                     )
@@ -1061,7 +1075,7 @@ private fun SelectListRow(
     titleMono: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(Space.row)
     val accentColor = if (warning) Tok.warn else Tok.accent
     val bg = when {
         selected -> accentColor.copy(alpha = 0.14f)
@@ -1088,7 +1102,8 @@ private fun SelectListRow(
                 else Modifier,
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Space.cardPad, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1139,58 +1154,78 @@ fun TmuxDialogCard(
     dialog: ProtocolTmuxDialog,
     refusedSend: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val borderColor = if (refusedSend) Tok.warn else Tok.hair
+    val shape = RoundedCornerShape(Space.card)
+    val clean = remember(dialog) { cleanDialog(dialog) }
     val parsed = dialog.options.size >= 2
-    val title = (if (parsed) dialog.question else dialog.title)?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.tmux_asking)
+    val title = clean.title ?: stringResource(if (parsed) Res.string.tmux_dialog_choose else Res.string.tmux_asking)
     val tracker = rememberTmuxSwitchTracker(repo, id, onSuccess = {})
-    val bodyText = remember(dialog.title, dialog.lines) {
-        dialog.lines
-            .filterIndexed { idx, line -> !(idx == 0 && line.equals(dialog.title, ignoreCase = true)) }
-            .joinToString("\n")
-            .trim()
-    }
 
     Column(
         Modifier.fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = Space.gutter, vertical = 6.dp)
             .clip(shape)
             .background(Tok.surface)
-            .border(1.dp, borderColor, shape)
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 10.dp)
+            .border(1.dp, Tok.hair, shape)
+            .padding(Space.cardPad)
             .testTag("tmux-dialog-card"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (refusedSend) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Space.row)).background(Tok.warn.copy(alpha = 0.14f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.Warning, null, tint = Tok.warn, modifier = Modifier.size(16.dp))
+                    Text(
+                        stringResource(Res.string.tmux_dialog_refused_hint),
+                        color = Tok.tx, fontSize = 13.sp, lineHeight = 18.sp,
+                    )
+                }
+            }
             Text(
                 title,
                 color = Tok.tx,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(end = 4.dp),
             )
-            if (refusedSend) {
+            clean.tag?.let { tag ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(Space.row)).background(Tok.raised).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Sell, null, tint = Tok.tx2, modifier = Modifier.size(14.dp))
+                    Text(tag, color = Tok.tx2, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp))
+                }
+            }
+            clean.command?.let { cmd ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Space.row)).background(Tok.raised).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(Res.string.tmux_dialog_command), color = Tok.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        cmd, color = Tok.tx, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = FontFamily.Monospace,
+                        maxLines = 8, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            clean.body?.let { b ->
                 Text(
-                    stringResource(Res.string.tmux_dialog_refused_hint),
-                    color = Tok.warn,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
+                    b, color = Tok.tx2, fontSize = 13.sp, lineHeight = 18.sp,
+                    maxLines = if (parsed) 6 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (parsed) {
-                dialog.detail?.takeIf { it.isNotBlank() }?.let { d ->
-                    Text(
-                        d, color = Tok.tx2, fontSize = 12.5.sp, lineHeight = 17.sp,
-                        maxLines = 6, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tok.raised).padding(10.dp),
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    dialog.options.forEach { opt ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    clean.options.forEach { opt ->
                         DialogOptionRow(
                             option = opt,
                             loading = tracker.pendingKey == opt.index.toString(),
@@ -1200,50 +1235,62 @@ fun TmuxDialogCard(
                     }
                 }
                 SheetInlineError(tracker.inlineError)
-            } else if (bodyText.isNotBlank()) {
-                Text(bodyText, color = Tok.tx2, fontSize = 12.5.sp, lineHeight = 17.sp)
             }
         }
         if (parsed) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Box(
-                    Modifier.height(32.dp).clip(RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Button) { repo.sendTmux(id, key = "Escape") }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Esc", color = Tok.tx2, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp))
-                }
-            }
+            DialogCancelButton { repo.sendTmux(id, key = "Escape") }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DialogKeyButton("\u2191", Modifier.weight(1f)) { repo.sendTmux(id, key = "Up") }
                 DialogKeyButton("\u2193", Modifier.weight(1f)) { repo.sendTmux(id, key = "Down") }
-                DialogKeyButton("Enter", Modifier.weight(1.2f), primary = true) { repo.sendTmux(id, key = "Enter") }
-                DialogKeyButton("Esc", Modifier.weight(1f)) { repo.sendTmux(id, key = "Escape") }
+                DialogKeyButton(stringResource(Res.string.tmux_opt_yes), Modifier.weight(1.2f), primary = true) { repo.sendTmux(id, key = "Enter") }
+                DialogKeyButton(stringResource(Res.string.cancel), Modifier.weight(1f)) { repo.sendTmux(id, key = "Escape") }
             }
         }
     }
 }
 
-/** One numbered option of a dialog card: full width, 48dp+ tall, the terminal's cursor row tinted. */
+/** The one dismiss control of a dialog: an outlined button as tall as an option row (never raw "Esc" text). */
+@Composable
+private fun DialogCancelButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Space.row)
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Tok.hair, shape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(stringResource(Res.string.cancel), color = Tok.tx, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, style = tightCenter(14.5.sp))
+    }
+}
+
+/** One option of a dialog card: full width, 48dp+ tall, short localized label; long-press reveals the CLI's full wording. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DialogOptionRow(
-    option: dev.ccpocket.protocol.TmuxDialogOption,
+    option: CleanDialogOption,
     loading: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Space.row)
     val hot = option.selected
+    var showFull by remember(option.full) { mutableStateOf(false) }
+    val label = when (option.kind) {
+        DialogOptionKind.YES -> stringResource(Res.string.tmux_opt_yes)
+        DialogOptionKind.NO -> stringResource(Res.string.tmux_opt_no)
+        DialogOptionKind.ALWAYS_CHAT -> stringResource(Res.string.tmux_opt_always_chat)
+        DialogOptionKind.ALWAYS -> stringResource(Res.string.tmux_opt_always)
+        DialogOptionKind.OTHER -> option.text
+    }
+    val secondary = if (showFull) option.full else option.description
     Row(
         Modifier.fillMaxWidth()
             .alpha(if (enabled || loading) 1f else 0.55f)
             .clip(shape)
             .background(if (hot) Tok.accent.copy(alpha = 0.12f) else Tok.raised)
             .border(1.dp, if (hot) Tok.accent.copy(alpha = 0.5f) else Color.Transparent, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = { showFull = !showFull })
+            .heightIn(min = 52.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1257,9 +1304,9 @@ private fun DialogOptionRow(
             modifier = Modifier.width(14.dp),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(option.label, color = Tok.tx, fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-            option.description?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Tok.tx2, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Text(label, color = Tok.tx, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            secondary?.takeIf { it.isNotBlank() }?.let {
+                Text(it, color = Tok.tx2, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
         when {

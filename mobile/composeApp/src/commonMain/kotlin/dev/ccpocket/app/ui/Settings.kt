@@ -189,7 +189,7 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
             )
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 28.dp),
+                    .padding(horizontal = dev.ccpocket.app.theme.Space.gutter).padding(top = 8.dp, bottom = 28.dp),
             ) {
                 when (page) {
                     null -> SettingsLanding(

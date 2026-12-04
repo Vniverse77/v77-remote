@@ -33,6 +33,7 @@ import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.action_back
 import dev.ccpocket.app.resources.settings_connected_to
 import dev.ccpocket.app.theme.Metric
+import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.TypeRole
 import org.jetbrains.compose.resources.stringResource
@@ -113,14 +114,19 @@ fun FirstHopHeader(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        BackTarget(onBack, Modifier.padding(start = 4.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = Metric.gutter).padding(top = Metric.gapXs)) {
-            Text(title, color = Tok.tx, style = TypeRole.screenTitle)
-            if (!summary.isNullOrBlank()) Text(
-                summary, color = Tok.tx2, style = TypeRole.preview,
-                modifier = Modifier.padding(top = Metric.gapS),
+        // back and the screen title share ONE row (same 28sp title as Sessions): no dead band above the title
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = Space.gutter), verticalAlignment = Alignment.CenterVertically) {
+            BackTarget(onBack)
+            Text(
+                title, color = Tok.tx, style = TypeRole.screenTitle, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 2.dp),
             )
         }
+        if (!summary.isNullOrBlank()) Text(
+            summary, color = Tok.tx2, style = TypeRole.preview,
+            modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Metric.gapXs),
+        )
     }
 }
 

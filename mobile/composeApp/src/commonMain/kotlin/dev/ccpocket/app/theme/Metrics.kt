@@ -31,13 +31,26 @@ object Metric {
 }
 
 /**
+ * Polish token set shared by the phone's home, chat and settings surfaces: one 16dp gutter, one card radius
+ * (20dp, cards/dialogs/composer/bubbles) and one row radius (12dp, option rows/chips inside a card).
+ */
+object Space {
+    val gutter = 16.dp
+    val card = 20.dp
+    val row = 12.dp
+    val cardPad = 16.dp
+    /** Touch target of a header icon; the icon itself is 22-24dp, so its ink sits ~16dp from the edge. */
+    val iconTarget = 48.dp
+}
+
+/**
  * The type roles the new core surfaces read. Size/weight/leading only — color stays a [Tok] decision at the
  * call site, so a role works unchanged in both palettes. Monospace is reserved for code, command, path,
  * branch, IDs and counts (design brief).
  */
 object TypeRole {
     /** The screen's own name ("Sessions"). One per screen; nothing else competes with it. */
-    val screenTitle = TextStyle(fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+    val screenTitle = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
     val title = TextStyle(fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
     /** A list row's / chat header's subject line. Wraps to three lines before it may ellipsize. */
     val rowTitle = TextStyle(fontSize = 17.5.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)

@@ -119,8 +119,8 @@
     <string name="chat_running">işleýär</string>
     <string name="message_queued_hint">Işleýär… — iberilenler nobata goýular</string>
     <string name="thought_for">%1$d sek pikirlendi</string>
-    <string name="code_copy">göçür</string>
-    <string name="code_copied">göçürildi</string>
+    <string name="code_copy">Göçür</string>
+    <string name="code_copied">Göçürildi</string>
     <string name="quote_copy">sitatany göçür</string>
     <!-- Chat Rhythm v1: the whole-turn copy on the source row (an icon, so these are its spoken names) -->
     <string name="chat_copy_message">Habary göçür</string>
@@ -1729,7 +1729,7 @@
         <item quantity="one">%1$d netije gelmedi</item>
         <item quantity="other">%1$d netije gelmedi</item>
     </plurals>
-    <string name="tool_process_unknown_one">Netije gelmedi</string>
+    <string name="tool_process_unknown_one">Işleýär</string>
     <plurals name="tool_process_autoruns">
         <item quantity="one">%1$d awto işledi</item>
         <item quantity="other">%1$d awto işledi</item>
@@ -2294,4 +2294,15 @@
     <string name="plan_status_approved">Tassyklandy</string>
     <string name="plan_status_rejected">Ret edildi</string>
     <string name="tmux_effort_default">Adaty</string>
+    <string name="tmux_dialog_choose">Bir saýlaw saýla</string>
+    <string name="tmux_dialog_command">Buýruk</string>
+    <string name="tmux_opt_yes">Hawa</string>
+    <string name="tmux_opt_no">Ýok</string>
+    <string name="tmux_opt_always_chat">Bu söhbetde hemişe rugsat ber</string>
+    <string name="tmux_opt_always">Hemişe rugsat ber</string>
+    <string name="tmux_tool_waiting">Garaşýar</string>
+    <string name="tmux_tool_running">Işleýär</string>
+    <string name="tmux_context_pct">%1$d%% kontekst</string>
+    <string name="quota_label_5h">5 sagat</string>
+    <string name="quota_label_7d">Hepdelik</string>
 </resources>

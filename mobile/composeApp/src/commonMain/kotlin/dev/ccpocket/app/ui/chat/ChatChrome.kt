@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.plan_status_approved
 import dev.ccpocket.app.resources.plan_status_awaiting
+import dev.ccpocket.app.resources.tmux_tool_running
 import dev.ccpocket.app.resources.plan_status_rejected
 import dev.ccpocket.app.resources.tool_process_unknown_one
 import dev.ccpocket.app.resources.chat_copy_message
@@ -273,7 +274,7 @@ val TURN_SOURCE_BODY_GAP = 2.dp
 
 /** The copy glyph's visual disc and the touch square around it. */
 private val TurnCopySlot = 28.dp
-private val TurnCopyTarget = 44.dp
+private val TurnCopyTarget = 48.dp
 
 /**
  * Chat Rhythm v1 source row: the turn's source label and — at its trailing end, for a USER turn — the one-tap copy
@@ -325,14 +326,14 @@ fun TurnSourceRow(
  * can be copied the moment it is on screen (the button reads [text] at tap time).
  */
 @Composable
-fun TurnCopyFooter(text: String, modifier: Modifier = Modifier) {
+fun TurnCopyFooter(text: String, modifier: Modifier = Modifier, alignStart: Boolean = false) {
     Row(
         modifier.fillMaxWidth().padding(top = TURN_SOURCE_BODY_GAP).heightIn(min = TURN_SOURCE_ROW_HEIGHT)
             .testTag(TURN_COPY_FOOTER_TAG),
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = if (alignStart) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.Top,
     ) {
-        TurnCopyButton(text, growDown = true)
+        TurnCopyButton(text, growDown = true, alignStart = alignStart)
     }
 }
 
@@ -351,7 +352,7 @@ fun TurnCopyFooter(text: String, modifier: Modifier = Modifier) {
  * is shown only when the clipboard write returned; a write that throws says it failed instead.
  */
 @Composable
-fun TurnCopyButton(text: String, modifier: Modifier = Modifier, growDown: Boolean = false) {
+fun TurnCopyButton(text: String, modifier: Modifier = Modifier, growDown: Boolean = false, alignStart: Boolean = false) {
     // the click reads the text at TAP time: a streaming turn copies everything received so far
     val latest by rememberUpdatedState(text)
     val (outcome, copy) = rememberCopyOutcome()
@@ -366,14 +367,14 @@ fun TurnCopyButton(text: String, modifier: Modifier = Modifier, growDown: Boolea
         },
     )
     Box(
-        modifier.turnCopyTarget(growDown)
+        modifier.turnCopyTarget(growDown, alignStart)
             .testTag(TURN_COPY_TAG)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) { copy(latest) }
             .semantics {
                 contentDescription = description
                 if (outcome != CopyOutcome.IDLE) liveRegion = LiveRegionMode.Polite
             },
-        contentAlignment = if (growDown) Alignment.TopEnd else Alignment.BottomEnd,
+        contentAlignment = if (growDown) (if (alignStart) Alignment.TopStart else Alignment.TopEnd) else Alignment.BottomEnd,
     ) {
         Box(
             Modifier.size(TurnCopySlot).clip(CircleShape).background(if (pressed || hovered) Tok.raised else Color.Transparent),
@@ -399,11 +400,11 @@ fun TurnCopyButton(text: String, modifier: Modifier = Modifier, growDown: Boolea
 
 /** Reports the 28dp slot to the row but lays out (and hit-tests) a 44dp square sharing the slot's bottom-end corner
  *  — or, [growDown], its top-end corner. */
-private fun Modifier.turnCopyTarget(growDown: Boolean) = layout { measurable, _ ->
+private fun Modifier.turnCopyTarget(growDown: Boolean, alignStart: Boolean = false) = layout { measurable, _ ->
     val slot = TurnCopySlot.roundToPx()
     val hit = TurnCopyTarget.roundToPx()
     val placeable = measurable.measure(Constraints.fixed(hit, hit))
-    layout(slot, slot) { placeable.placeRelative(slot - hit, if (growDown) 0 else slot - hit) }
+    layout(slot, slot) { placeable.placeRelative(if (alignStart) 0 else slot - hit, if (growDown) 0 else slot - hit) }
 }
 
 /**
@@ -445,7 +446,7 @@ fun ToolTurnBand(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    tool, color = Tok.tx, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)), fontWeight = FontWeight.Medium,
+                    tool, color = Tok.tx, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)).copy(letterSpacing = 0.sp), fontWeight = FontWeight.Medium,
                     modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Tok.raised)
                         .padding(horizontal = 7.dp, vertical = 5.dp),
                 )
@@ -481,23 +482,23 @@ fun PlanStatus(ok: Boolean?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when (ok) {
             null -> StateRing(tint)
-            else -> StateMarkGlyph(if (ok) dev.ccpocket.app.ui.session.StateMark.DOT else dev.ccpocket.app.ui.session.StateMark.SQUARE, tint, 7.dp)
+            else -> StateMarkGlyph(dev.ccpocket.app.ui.session.StateMark.DOT, tint, 7.dp)
         }
         Text(
             label,
-            color = Tok.tx2, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)), fontWeight = FontWeight.Medium,
+            color = Tok.tx2, fontSize = 13.sp, style = tightCenter(13.sp), fontWeight = FontWeight.Medium,
         )
     }
 }
 
-/** ○ No result — a call whose outcome never arrived (Tool Process Live v1), in the fold header's words. */
+/** A call whose outcome has not arrived: a small spinner and "Running" (never the developer wording "Not returned"). */
 @Composable
 private fun UnknownOutcome() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StateRing(Tok.muted)
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = Tok.muted)
         Text(
-            stringResource(Res.string.tool_process_unknown_one),
-            color = Tok.tx2, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)), fontWeight = FontWeight.Medium,
+            stringResource(Res.string.tmux_tool_running),
+            color = Tok.tx2, fontSize = 13.sp, style = tightCenter(13.sp), fontWeight = FontWeight.Medium,
         )
     }
 }
@@ -507,10 +508,10 @@ private fun UnknownOutcome() {
 private fun ToolStatus(ok: Boolean) {
     val tint = if (ok) Tok.ok else Tok.danger
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StateMarkGlyph(if (ok) dev.ccpocket.app.ui.session.StateMark.DOT else dev.ccpocket.app.ui.session.StateMark.SQUARE, tint, 7.dp)
+        StateMarkGlyph(dev.ccpocket.app.ui.session.StateMark.DOT, tint, 7.dp)
         Text(
             stringResource(if (ok) Res.string.done else Res.string.chat_tool_failed),
-            color = Tok.tx2, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)), fontWeight = FontWeight.Medium,
+            color = Tok.tx2, fontSize = 13.sp, style = tightCenter(13.sp), fontWeight = FontWeight.Medium,
         )
     }
 }

@@ -61,7 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.home_add_computer
+import dev.ccpocket.app.resources.tmux_context_pct
+import dev.ccpocket.app.resources.value_model_default
+import dev.ccpocket.app.theme.Space
+import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.resources.home_machine_offline
 import dev.ccpocket.app.resources.home_no_sessions
 import dev.ccpocket.app.resources.home_sessions_title
@@ -74,6 +77,7 @@ import dev.ccpocket.app.resources.tmux_unresolved
 import dev.ccpocket.app.theme.Metric
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
+import dev.ccpocket.app.ui.AddComputerButton
 import dev.ccpocket.app.ui.AgentGlyph
 import dev.ccpocket.app.ui.QuotaSheet
 import dev.ccpocket.app.ui.QuotaStrip
@@ -154,17 +158,15 @@ fun SessionsHomeScreen(
             // ── Top header: "Sessions" + optional approval pill + Settings ──
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(start = Space.gutter, end = 4.dp)
                     .padding(top = 12.dp, bottom = 8.dp)
-                    .heightIn(min = 44.dp),
+                    .heightIn(min = Space.iconTarget),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     stringResource(Res.string.home_sessions_title),
                     color = Tok.tx,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
+                    style = TypeRole.screenTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -194,7 +196,7 @@ fun SessionsHomeScreen(
                 }
                 val settingsDesc = stringResource(Res.string.proj_settings)
                 Box(
-                    Modifier.size(42.dp).clip(CircleShape)
+                    Modifier.size(Space.iconTarget).clip(CircleShape)
                         .clickable(role = Role.Button) { showSettings = true }
                         .semantics { contentDescription = settingsDesc },
                     contentAlignment = Alignment.Center,
@@ -202,7 +204,7 @@ fun SessionsHomeScreen(
                     Icon(Icons.Outlined.Settings, null, tint = Tok.tx2, modifier = Modifier.size(22.dp))
                     if (repo.versionStatus.value.anyBehind) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp)
+                            Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 11.dp)
                                 .size(7.dp).clip(CircleShape).background(Tok.accent),
                         )
                     }
@@ -223,8 +225,8 @@ fun SessionsHomeScreen(
                 LazyColumn(
                     Modifier.fillMaxSize().testTag("sessions-home-list"),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = Space.gutter,
+                        end = Space.gutter,
                         top = 6.dp,
                         bottom = 20.dp + if (hasQuotaStrip) 0.dp else navBottom,
                     ),
@@ -249,22 +251,13 @@ fun SessionsHomeScreen(
                                 contentType = { "session_card" },
                             ) { card ->
                                 val unresolved = repo.tmuxUnresolved.value == card.id
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SessionCard(
-                                        card = card,
-                                        onClick = {
-                                            if (card.online) repo.openFleetTmux(card.accountId, card.session)
-                                        },
-                                    )
-                                    if (unresolved) {
-                                        Text(
-                                            stringResource(Res.string.tmux_unresolved),
-                                            color = Tok.tx2,
-                                            fontSize = 12.sp,
-                                            modifier = Modifier.padding(horizontal = 6.dp),
-                                        )
-                                    }
-                                }
+                                SessionCard(
+                                    card = card,
+                                    note = if (unresolved) stringResource(Res.string.tmux_unresolved) else null,
+                                    onClick = {
+                                        if (card.online) repo.openFleetTmux(card.accountId, card.session)
+                                    },
+                                )
                             }
                         }
                     }
@@ -367,118 +360,123 @@ private fun MachineSectionHeader(
 @Composable
 private fun SessionCard(
     card: HomeSessionCardUi,
+    note: String? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val effortLabel = formatTmuxEffortDisplay(card.effort)
+    val shape = RoundedCornerShape(Space.card)
+    val effortLabel = tmuxEffortLabel(card.effort)
     val modeLabel = tmuxModeWireLabel(card.modeId)
-    val summary = formatTmuxSessionSummary(card.modelName, effortLabel, modeLabel)
+    // model · effort · mode is always the whole line: a part the agent has not reported yet reads "Default"
+    val summary = listOfNotNull(
+        card.modelName ?: stringResource(Res.string.value_model_default),
+        effortLabel,
+        modeLabel,
+    ).joinToString(" · ")
 
-    Row(
+    Column(
         Modifier.fillMaxWidth()
             .alpha(if (card.online) 1f else 0.45f)
             .clip(shape)
             .background(Tok.surface)
             .border(1.dp, Tok.hair, shape)
             .clickable(enabled = card.online, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = Space.cardPad, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Agent icon badge
-        Box(
-            Modifier.size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Tok.raised),
-            contentAlignment = Alignment.Center,
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            AgentGlyph(card.agentKind, color = Tok.tx, size = 22)
-        }
+            // Agent icon badge
+            Box(
+                Modifier.size(40.dp)
+                    .clip(RoundedCornerShape(Space.row))
+                    .background(Tok.raised),
+                contentAlignment = Alignment.Center,
+            ) {
+                AgentGlyph(card.agentKind, color = Tok.tx, size = 22)
+            }
 
-        // Name + "Opus 5.5 · High · Plan" + optional slim context bar
-        Column(
-            Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                card.label,
-                color = Tok.tx,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (summary != null) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    card.label,
+                    color = Tok.tx,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     summary,
                     color = Tok.tx2,
                     fontSize = 13.sp,
+                    lineHeight = 17.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            card.contextPercent?.let { rawPct ->
-                val pct = rawPct.coerceIn(0, 100)
-                val animatedFill by animateFloatAsState(
-                    targetValue = pct / 100f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                    label = "ctxBar_${card.id}",
+
+            // Busy spinner or quiet chevron
+            if (card.busy && card.online) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = Tok.accent,
                 )
-                val warn = pct >= 80
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            } else {
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = Tok.muted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        // the context row is always reserved (an unknown fill is an empty track), so a card never changes height
+        val pct = (card.contextPercent ?: 0).coerceIn(0, 100)
+        val animatedFill by animateFloatAsState(
+            targetValue = pct / 100f,
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            label = "ctxBar_${card.id}",
+        )
+        val warn = pct >= 80
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.weight(1f)
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(Tok.hair),
+            ) {
+                if (animatedFill > 0f) {
                     Box(
-                        Modifier.weight(1f)
-                            .height(3.dp)
+                        Modifier.fillMaxWidth(animatedFill.coerceIn(0f, 1f))
+                            .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(Tok.hair),
-                    ) {
-                        if (animatedFill > 0f) {
-                            Box(
-                                Modifier.fillMaxWidth(animatedFill.coerceIn(0f, 1f))
-                                    .fillMaxHeight()
-                                    .clip(CircleShape)
-                                    .background(if (warn) Tok.warn else Tok.accent.copy(alpha = 0.85f)),
-                            )
-                        }
-                    }
-                    Text(
-                        "$pct%",
-                        color = if (warn) Tok.warn else Tok.tx2,
-                        fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                        style = tightCenter(11.5.sp),
-                        maxLines = 1,
+                            .background(if (warn) Tok.warn else Tok.accent.copy(alpha = 0.85f)),
                     )
                 }
             }
-        }
-
-        // Busy spinner or quiet chevron
-        if (card.busy && card.online) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = Tok.accent,
-            )
-        } else {
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = Tok.muted,
-                modifier = Modifier.size(20.dp),
+            Text(
+                if (card.contextPercent != null) stringResource(Res.string.tmux_context_pct, pct) else "",
+                color = if (warn) Tok.warn else Tok.tx2,
+                fontSize = 12.sp,
+                style = tightCenter(12.sp),
+                maxLines = 1,
             )
         }
+        if (note != null) Text(note, color = Tok.tx2, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
 @Composable
 private fun EmptyMachineCard(status: MachineStatus) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(Space.card)
     val text = stringResource(
         when (status) {
             MachineStatus.ONLINE -> Res.string.home_no_sessions
@@ -492,39 +490,13 @@ private fun EmptyMachineCard(status: MachineStatus) {
             .clip(shape)
             .background(Tok.surface)
             .border(1.dp, Tok.hair, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = Space.cardPad, vertical = 14.dp),
     ) {
         Text(
             text,
             color = Tok.muted,
             fontSize = 13.5.sp,
             style = tightCenter(13.5.sp),
-        )
-    }
-}
-
-@Composable
-private fun AddComputerButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier.fillMaxWidth()
-            .heightIn(min = Metric.touch + 4.dp)
-            .clip(shape)
-            .background(Tok.surface)
-            .border(1.dp, Tok.hair, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(Icons.Rounded.Add, contentDescription = null, tint = Tok.accent, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(Res.string.home_add_computer),
-            color = Tok.tx,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Medium,
-            style = tightCenter(14.5.sp),
         )
     }
 }

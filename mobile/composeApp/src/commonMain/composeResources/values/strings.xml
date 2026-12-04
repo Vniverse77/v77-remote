@@ -119,8 +119,8 @@
     <string name="chat_running">running</string>
     <string name="message_queued_hint">Working… — sends will queue</string>
     <string name="thought_for">Thought for %1$ds</string>
-    <string name="code_copy">copy</string>
-    <string name="code_copied">copied</string>
+    <string name="code_copy">Copy</string>
+    <string name="code_copied">Copied</string>
     <string name="quote_copy">copy quote</string>
     <!-- Chat Rhythm v1: the whole-turn copy on the source row (an icon, so these are its spoken names) -->
     <string name="chat_copy_message">Copy message</string>
@@ -1726,7 +1726,7 @@
         <item quantity="one">%1$d not returned</item>
         <item quantity="other">%1$d not returned</item>
     </plurals>
-    <string name="tool_process_unknown_one">Not returned</string>
+    <string name="tool_process_unknown_one">Running</string>
     <plurals name="tool_process_autoruns">
         <item quantity="one">%1$d auto-ran</item>
         <item quantity="other">%1$d auto-ran</item>
@@ -2253,7 +2253,7 @@
     <string name="tmux_effort_low">Low</string>
     <string name="tmux_effort_medium">Medium</string>
     <string name="tmux_effort_high">High</string>
-    <string name="tmux_effort_xhigh">XHigh</string>
+    <string name="tmux_effort_xhigh">Extra high</string>
     <string name="tmux_effort_max">Max</string>
     <string name="tmux_effort_low_desc">Fastest responses with light reasoning</string>
     <string name="tmux_effort_medium_desc">Balanced speed and reasoning quality</string>
@@ -2291,4 +2291,15 @@
     <string name="plan_status_approved">Approved</string>
     <string name="plan_status_rejected">Rejected</string>
     <string name="tmux_effort_default">Default</string>
+    <string name="tmux_dialog_choose">Choose an option</string>
+    <string name="tmux_dialog_command">Command</string>
+    <string name="tmux_opt_yes">Yes</string>
+    <string name="tmux_opt_no">No</string>
+    <string name="tmux_opt_always_chat">Always allow in this chat</string>
+    <string name="tmux_opt_always">Always allow</string>
+    <string name="tmux_tool_waiting">Waiting</string>
+    <string name="tmux_tool_running">Running</string>
+    <string name="tmux_context_pct">%1$d%% context</string>
+    <string name="quota_label_5h">5 hours</string>
+    <string name="quota_label_7d">Weekly</string>
 </resources>
