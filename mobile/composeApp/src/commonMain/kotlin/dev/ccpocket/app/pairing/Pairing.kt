@@ -140,13 +140,33 @@ object Pairing {
         val code = parts.firstOrNull { it.length == 6 && it.all(Char::isDigit) }
         val hostPart = parts.firstOrNull { it != code }
         if (code == null || hostPart == null) error("enter the computer's Tailscale address and the 6-digit code, e.g. 100.64.1.2 123456 (or scan the QR)")
+        for (relay in codeRelayCandidates(hostPart)) dev.ccpocket.app.net.requireTailnetUrl(relay)
+        var answered: Throwable? = null
+        var lastNetwork: Throwable? = null
+        for (relay in codeRelayCandidates(hostPart)) {
+            val httpBase = RelayEndpoint.httpBase(relay)
+            val resp = try {
+                client.post("$httpBase/v1/pair/code") { setBody("""{"code":"$code"}""") }.bodyAsText()
+            } catch (e: Exception) { lastNetwork = e; continue }
+            val payload = runCatching { json.decodeFromString<PairCodePayload>(resp) }.getOrNull()
+            if (payload != null) return PairingInfo(relay, payload.accountId, payload.daemonPub, payload.ticket)
+            answered = IllegalStateException("invalid or expired code") // a service replied: keep that, it beats a network guess
+            break // a daemon answered on this port: do not try another one
+        }
+        throw answered ?: IllegalStateException(PORT_HINT_ERROR, lastNetwork)
+    }
+
+    /** Message of the failure raised when no candidate port answered; the UI shows the `host:port` hint. */
+    const val PORT_HINT_ERROR = "could not connect: use host:port, e.g. 100.x.y.z:18766"
+
+    /** The relay port our daemons run on; a typed host without a port tries it first, then [DEFAULT_BROKER_PORT]. */
+    const val DAEMON_RELAY_PORT = 18766
+
+    /** The `ws://` relay URLs to try, in order, for a typed host: an explicit port is used as given. */
+    fun codeRelayCandidates(hostPart: String): List<String> {
         val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(hostPart)
-        val relay = "ws://" + (if (hp != null && hp.port == null) "$hostPart:$DEFAULT_BROKER_PORT" else hostPart)
-        dev.ccpocket.app.net.requireTailnetUrl(relay)
-        val httpBase = RelayEndpoint.httpBase(relay)
-        val resp = client.post("$httpBase/v1/pair/code") { setBody("""{"code":"$code"}""") }.bodyAsText()
-        val payload = runCatching { json.decodeFromString<PairCodePayload>(resp) }.getOrElse { error("invalid or expired code") }
-        return PairingInfo(relay, payload.accountId, payload.daemonPub, payload.ticket)
+        return if (hp != null && hp.port == null) listOf(DAEMON_RELAY_PORT, DEFAULT_BROKER_PORT).map { "ws://$hostPart:$it" }
+        else listOf("ws://$hostPart")
     }
 
     // ── paired-daemon store: a list of bindings + which one is active ───────────────────────────────

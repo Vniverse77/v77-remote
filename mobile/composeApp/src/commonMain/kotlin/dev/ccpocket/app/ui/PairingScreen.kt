@@ -176,7 +176,7 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
 
         // ── the hierarchy: the computer's address, six digits, then the one canonical action ──
         EntryLabel(stringResource(Res.string.pair_host_label), Modifier.padding(top = 26.dp, bottom = Metric.gap))
-        HostInput(host, knownHosts, valid = hostOk, locked = verifying) { v ->
+        HostInput(host, knownHosts, valid = hostOk, locked = verifying, portHint = failure == dev.ccpocket.app.pairing.PairFailure.NETWORK && !host.contains(':')) { v ->
             // the pair command prints "100.x.y.z 123456" on one line: pasting that whole line fills both fields
             val parts = v.trim().split(Regex("\\s+"))
             val digits = parts.drop(1).firstOrNull { it.length == 6 && it.all(Char::isDigit) }
@@ -375,6 +375,7 @@ private fun HostInput(
     known: List<Pair<String, String>>,
     valid: Boolean,
     locked: Boolean,
+    portHint: Boolean = false,
     onHost: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -389,6 +390,10 @@ private fun HostInput(
     )
     if (host.isNotEmpty() && !valid) Text(
         stringResource(Res.string.pair_host_invalid), color = Tok.danger, style = TypeRole.preview,
+        modifier = Modifier.padding(top = Metric.gapXs),
+    )
+    if (portHint) Text(
+        stringResource(Res.string.pair_host_port_hint), color = Tok.danger, style = TypeRole.preview,
         modifier = Modifier.padding(top = Metric.gapXs),
     )
     if (known.isNotEmpty()) Row(
