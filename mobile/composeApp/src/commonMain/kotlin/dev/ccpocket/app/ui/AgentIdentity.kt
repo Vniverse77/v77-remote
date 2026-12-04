@@ -67,7 +67,10 @@ fun agentAbbrev(agent: AgentKind): String = when (agent) {
 internal fun Color.agentTintFill(): Color = copy(alpha = 0.12f)
 internal fun Color.agentTintBorder(): Color = copy(alpha = 0.42f)
 
-/** A 1.5pt line glyph per agent: Claude = shell-prompt chevron; Codex = orbit/concentric mark. Drawn in a 20×20 grid. */
+/**
+ * A simple monochrome mark per agent, drawn in a 20×20 grid with one stroke colour: Claude = the radiating
+ * asterisk burst, Antigravity = a double arch, Codex = a cloud holding a shell prompt.
+ */
 @Composable
 fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 18) {
     Canvas(Modifier.size(size.dp)) {
@@ -76,29 +79,46 @@ fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 1
         // exhaustive on purpose: an `else` here used to draw any backend it did not know as Claude's chevron
         when (agent) {
             AgentKind.CODEX -> {
-                val w = 1.6f * s
-                // central node
-                drawCircle(color, radius = 2.3f * s, center = p(10f, 10f), style = Stroke(width = w))
-                // two orbit arcs (top-right + bottom-left), radius 6.8 around center
-                val box = Offset((10f - 6.8f) * s, (10f - 6.8f) * s)
-                val d = Size(13.6f * s, 13.6f * s)
-                drawArc(color, startAngle = -90f, sweepAngle = 90f, useCenter = false, topLeft = box, size = d, style = Stroke(width = w, cap = StrokeCap.Round))
-                drawArc(color, startAngle = 90f, sweepAngle = 90f, useCenter = false, topLeft = box, size = d, style = Stroke(width = w, cap = StrokeCap.Round))
+                val w = 1.5f * s
+                val cloud = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(5.6f * s, 15.6f * s)
+                    cubicTo(3.2f * s, 15.6f * s, 1.9f * s, 13.7f * s, 2.4f * s, 11.9f * s)
+                    cubicTo(2.8f * s, 10.5f * s, 4f * s, 9.7f * s, 5.3f * s, 9.7f * s)
+                    cubicTo(5.5f * s, 6.8f * s, 7.8f * s, 4.4f * s, 10.6f * s, 4.4f * s)
+                    cubicTo(13f * s, 4.4f * s, 14.9f * s, 5.9f * s, 15.4f * s, 8.1f * s)
+                    cubicTo(17.5f * s, 8.5f * s, 18.6f * s, 10.2f * s, 18.2f * s, 12.4f * s)
+                    cubicTo(17.9f * s, 14.5f * s, 16.4f * s, 15.6f * s, 14.5f * s, 15.6f * s)
+                    close()
+                }
+                drawPath(cloud, color, style = Stroke(width = w, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawLine(color, p(7.4f, 8.6f), p(9.4f, 10.6f), strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(color, p(9.4f, 10.6f), p(7.4f, 12.6f), strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(color, p(11f, 12.8f), p(13.6f, 12.8f), strokeWidth = w, cap = StrokeCap.Round)
             }
             AgentKind.AGY -> {
-                val w = 1.6f * s
-                // Placeholder mark: an upward "A" (open triangle with a crossbar), single stroke colour.
-                drawLine(color, p(10f, 3.5f), p(4.5f, 16f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(10f, 3.5f), p(15.5f, 16f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(7f, 11.5f), p(13f, 11.5f), strokeWidth = w, cap = StrokeCap.Round)
+                val w = 1.7f * s
+                val outer = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(3.2f * s, 16.4f * s)
+                    cubicTo(3.2f * s, 8.6f * s, 6.6f * s, 3.6f * s, 10f * s, 3.6f * s)
+                    cubicTo(13.4f * s, 3.6f * s, 16.8f * s, 8.6f * s, 16.8f * s, 16.4f * s)
+                }
+                drawPath(outer, color, style = Stroke(width = w, cap = StrokeCap.Round))
+                val inner = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(7.2f * s, 16.4f * s)
+                    cubicTo(7.2f * s, 12.4f * s, 8.4f * s, 10.2f * s, 10f * s, 10.2f * s)
+                    cubicTo(11.6f * s, 10.2f * s, 12.8f * s, 12.4f * s, 12.8f * s, 16.4f * s)
+                }
+                drawPath(inner, color, style = Stroke(width = w, cap = StrokeCap.Round))
             }
             AgentKind.CLAUDE -> {
                 val w = 1.8f * s
-                // chevron ">"
-                drawLine(color, p(5f, 5f), p(9.2f, 9.2f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(9.2f, 9.2f), p(5f, 13.4f), strokeWidth = w, cap = StrokeCap.Round)
-                // prompt underline
-                drawLine(color, p(11f, 14f), p(15f, 14f), strokeWidth = w, cap = StrokeCap.Round)
+                // eight rays of alternating length around a common centre: the radiating burst
+                val lengths = floatArrayOf(7.8f, 6.0f, 7.4f, 6.2f, 7.8f, 6.0f, 7.4f, 6.2f)
+                for (i in 0 until 8) {
+                    val a = (i * 45f - 90f) * (kotlin.math.PI.toFloat() / 180f)
+                    val dx = kotlin.math.cos(a); val dy = kotlin.math.sin(a)
+                    drawLine(color, p(10f + dx * 1.6f, 10f + dy * 1.6f), p(10f + dx * lengths[i], 10f + dy * lengths[i]), strokeWidth = w, cap = StrokeCap.Round)
+                }
             }
         }
     }

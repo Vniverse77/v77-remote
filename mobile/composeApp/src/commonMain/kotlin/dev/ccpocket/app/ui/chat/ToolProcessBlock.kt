@@ -1,6 +1,9 @@
 package dev.ccpocket.app.ui.chat
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -337,9 +340,6 @@ fun ProcessBlockHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
-                Text("▸", color = Tok.muted, fontSize = 10.sp, style = tightCenter(10.sp), modifier = Modifier.rotate(caret))
-            }
             val hasMarkers = summary.failed > 0 || summary.unknown > 0 || summary.autoRuns > 0
             FoldHeadline(
                 leadShrinks = single != null,
@@ -390,6 +390,10 @@ fun ProcessBlockHeader(
                         }
                     }
                 }),
+            )
+            Icon(
+                Icons.Rounded.ChevronRight, null, tint = Tok.muted,
+                modifier = Modifier.size(18.dp).rotate(caret),
             )
         }
         if (liveLine != null) {
@@ -459,7 +463,7 @@ fun ProcessMemberSegment(
     content: @Composable () -> Unit,
 ) {
     Column(modifier.fillMaxWidth().processSegment(top = false, bottom = last, fill = Tok.surface, line = Tok.hair, radius = PHONE_PROCESS_RADIUS)) {
-        Box(Modifier.fillMaxWidth().padding(start = 32.dp, end = 12.dp, top = 9.dp, bottom = 10.dp)) { content() }
+        Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 10.dp)) { content() }
         if (liveLine != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
             ProcessLiveLine(liveLine)

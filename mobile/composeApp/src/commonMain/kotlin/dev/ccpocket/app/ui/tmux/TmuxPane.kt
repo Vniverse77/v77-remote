@@ -28,7 +28,29 @@ data class TmuxLiveState(
     val contextWindow: Long? = null,
     val dialog: ProtocolTmuxDialog? = null,
     val dialogRefusedSend: Boolean = false,
+    /** Model display names (`Opus 5.5`, ...) the CLI offers; empty on an older daemon. */
+    val models: List<String> = emptyList(),
 )
+
+/**
+ * The last model / effort / mode seen per session. A dialog hides the footer, a restarted daemon may not know the
+ * effort yet, a poll may race a redraw: whatever is blank in the newest reading is filled from here, so the chips
+ * and the cards never flash back to a placeholder.
+ */
+object TmuxKnown {
+    private class Memo(var model: String? = null, var effort: String? = null, var mode: String? = null)
+    private val memo = HashMap<String, Memo>()
+
+    fun merge(id: String, s: TmuxLiveState): TmuxLiveState {
+        val m = memo.getOrPut(id) { Memo() }
+        s.model?.let { m.model = it }
+        s.effort?.let { m.effort = it }
+        s.mode?.let { m.mode = it }
+        return s.copy(model = s.model ?: m.model, effort = s.effort ?: m.effort, mode = s.mode ?: m.mode)
+    }
+
+    fun forget(id: String) { memo.remove(id) }
+}
 
 /** Convert a legacy client-parsed [TmuxMode] into a canonical `TMUX_MODE_*` wire id. */
 fun TmuxMode.toWireId(): String = when (this) {
@@ -60,6 +82,7 @@ fun buildTmuxLiveState(
             contextWindow = agentState.contextWindow,
             dialog = dlg,
             dialogRefusedSend = refusedDialog != null,
+            models = agentState.models,
         )
     }
     val mode = parsed?.normalizedMode?.toWireId()
@@ -481,4 +504,18 @@ fun agyModelMatches(modelId: String, displayName: String, paneModel: String?, pa
         return false
     }
     return dn == pm || id == pm
+}
+
+/**
+ * The three Claude rows of the model sheet with their versions, as the CLI reports them (`Opus 5.5`): the daemon's
+ * [reported] list, else the bare family names with the running model's version on its own row.
+ */
+fun claudeSheetModels(reported: List<String>, current: String?): List<String> {
+    val byFamily = LinkedHashMap<String, String>()
+    listOf("opus", "sonnet", "haiku").forEach { fam ->
+        val named = reported.firstOrNull { claudeModelAlias(it) == fam }
+            ?: current?.takeIf { claudeModelAlias(it) == fam }?.let { formatTmuxModelOnly("claude", it, null) }
+        byFamily[fam] = named ?: fam.replaceFirstChar { it.uppercase() }
+    }
+    return byFamily.values.toList()
 }

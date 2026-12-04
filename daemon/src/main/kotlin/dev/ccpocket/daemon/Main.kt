@@ -77,11 +77,13 @@ fun lanIp(): String? {
         .firstOrNull()
 }
 
-/** The host's OS computer name, advertised in [dev.ccpocket.protocol.DaemonInfo] so a paired client can
+/** The host's display name — `V77_REMOTE_NAME` when set, else the OS computer name — advertised in [dev.ccpocket.protocol.DaemonInfo] so a paired client can
  *  show it as the binding's default name (issue #62). COMPUTERNAME on Windows; the resolved local host
  *  name elsewhere; HOSTNAME as a last resort. The domain suffix (.local / FQDN) is stripped for a clean
  *  short name, and "localhost" is treated as no-name (fall through to the account-id fallback). */
 fun daemonHostName(): String? {
+    // V77_REMOTE_NAME: an owner-chosen display name (e.g. "Thanos") advertised instead of the OS host name
+    System.getenv("V77_REMOTE_NAME")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it.take(48) }
     val raw = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
         ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf { it.isNotBlank() }
         ?: System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }

@@ -2289,4 +2289,9 @@
     <string name="tmux_cmd_help_desc">Elýeterli buýruklary we gysga ýollary görkez</string>
     <string name="tmux_voice_input">Sesli giriş</string>
     <string name="mic_permission_denied_snackbar">Mikrofon rugsady ret edildi</string>
+    <string name="tool_process_ran">%1$s ýerine ýetirildi</string>
+    <string name="plan_status_awaiting">Tassyklama garaşylýar</string>
+    <string name="plan_status_approved">Tassyklandy</string>
+    <string name="plan_status_rejected">Ret edildi</string>
+    <string name="tmux_effort_default">Adaty</string>
 </resources>

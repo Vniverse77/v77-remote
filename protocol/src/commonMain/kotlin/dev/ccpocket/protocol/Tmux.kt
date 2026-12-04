@@ -71,6 +71,22 @@ data class TmuxAgentState(
     val contextWindow: Long? = null,
     /** A modal dialog/picker is open: typed text would land in it, so the daemon refuses [SendTmux.text]. */
     val dialog: TmuxDialog? = null,
+    /** Display names (`Opus 5.5`, `Sonnet 5.5`, `Haiku 5.5`) of the models the CLI offers (claude only): read from
+     *  the CLI's own picker when the daemon last saw it, else from the model ids the CLI wrote to its transcripts. */
+    val models: List<String> = emptyList(),
+)
+
+/** One numbered row of a TUI selection dialog. [index] is the 0-based position in [TmuxDialog.options]. */
+@Serializable
+data class TmuxDialogOption(
+    val index: Int,
+    val label: String,
+    /** Second column of the row (`Fastest for quick answers`), or null. */
+    val description: String? = null,
+    /** The CLI's cursor is on this row right now. */
+    val selected: Boolean = false,
+    /** The CLI marks this row as the current value (`✔`). */
+    val current: Boolean = false,
 )
 
 /** A modal selection dialog the agent is showing. The phone renders it as a card with [keys]. */
@@ -83,6 +99,12 @@ data class TmuxDialog(
     val lines: List<String> = emptyList(),
     /** Keys from [TMUX_KEYS] that make sense for it (navigate / confirm / cancel). */
     val keys: List<String> = listOf("Up", "Down", "Left", "Right", "Enter", "Escape"),
+    /** The question, parsed off the pane (`Would you like to proceed?`), when the dialog is a numbered list. */
+    val question: String? = null,
+    /** Context the question is about (a command, a file) with keyboard-hint lines removed, or null. */
+    val detail: String? = null,
+    /** The numbered rows, in screen order. Empty when the dialog could not be parsed (use [keys] then). */
+    val options: List<TmuxDialogOption> = emptyList(),
 )
 
 /** daemon -> phone: reply to [ListTmuxSessions]. */
@@ -142,6 +164,15 @@ data class SetTmuxModel(val id: String, val model: String? = null, val effort: S
 @Serializable
 @SerialName("pocket/tmux.set_mode")
 data class SetTmuxMode(val id: String, val mode: String) : ToDaemon
+
+/**
+ * phone -> daemon, owner only: answer the open numbered dialog by choosing row [index] (0-based, as in
+ * [TmuxDialog.options]). The DAEMON moves the cursor with Up/Down, checks on a fresh capture that the cursor
+ * is on that row, presses Enter and re-reads the pane. Reply: [TmuxStateReply].
+ */
+@Serializable
+@SerialName("pocket/tmux.choose")
+data class ChooseTmuxOption(val id: String, val index: Int) : ToDaemon
 
 /** daemon -> phone: result of [SetTmuxModel] / [SetTmuxMode] with the re-read state. [ok]=false carries [error]. */
 @Serializable

@@ -1860,7 +1860,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 }
                 }
                 if (!pinned) {
-                    JumpToLatestPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
+                    JumpToLatestPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) {
                         pinned = true
                         jumpScope.launch {
                             if (repo.messages.isNotEmpty()) listState.animateScrollToItem(toolProcess.presentation.rows.lastIndex + (if (historyLoaderVisible) 1 else 0), Int.MAX_VALUE)
@@ -2680,7 +2680,7 @@ private fun MessageItem(
             val opener = LocalPathOpener.current
             val openablePath = m.tool in TOOL_FILE_PATH_TOOLS && opener != null && looksLikePath(m.preview)
             Column {
-                if (toolSourceLabeled && !inProcessBlock) TurnSourceLabel(stringResource(Res.string.chat_src_tool), Modifier.padding(bottom = 7.dp))
+                if (toolSourceLabeled && !inProcessBlock && !isPlan) TurnSourceLabel(stringResource(Res.string.chat_src_tool), Modifier.padding(bottom = 7.dp))
                 ToolTurnBand(
                     framed = !inProcessBlock,
                     unknownOutcome = processStep == dev.ccpocket.app.data.StepState.UNKNOWN,
@@ -2691,6 +2691,7 @@ private fun MessageItem(
                     // ONLY a real outcome. `ok == null` means running or unknown, and neither is a result
                     // worth claiming — the row simply carries no status rather than inventing one.
                     status = m.ok,
+                    statusSlot = if (isPlan) ({ dev.ccpocket.app.ui.chat.PlanStatus(m.ok) }) else null,
                     expanded = expanded,
                     onToggle = { expanded = !expanded },
                     previewSlot = when {
@@ -3007,18 +3008,20 @@ internal fun PulseDot(color: Color, size: Dp = 6.dp) {
     )
 }
 
-/** Floating pill over the message list when the user has scrolled away from the bottom. */
+/** Floating pill over the message list when the user has scrolled away from the bottom (Claude app style: a solid
+ *  surface with a soft shadow, centered just above the composer). */
 @Composable
 private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     Row(
-        modifier.shadow(6.dp, shape).clip(shape).background(Tok.raised).border(1.dp, Tok.hair, shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        modifier.shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
+            .background(Tok.surface).border(1.dp, Tok.hair, shape)
+            .clickable(onClick = onClick).padding(start = 12.dp, end = 16.dp).heightIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx2, modifier = Modifier.size(14.dp))
-        Text(stringResource(Res.string.jump_to_latest), color = Tok.tx2, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, style = tightCenter(12.5.sp))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx, modifier = Modifier.size(16.dp))
+        Text(stringResource(Res.string.jump_to_latest), color = Tok.tx, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp))
     }
 }
 

@@ -2289,4 +2289,9 @@
     <string name="tmux_cmd_help_desc">Kullanılabilir komutları ve kısayolları göster</string>
     <string name="tmux_voice_input">Sesli giriş</string>
     <string name="mic_permission_denied_snackbar">Mikrofon izni reddedildi</string>
+    <string name="tool_process_ran">%1$s çalıştırıldı</string>
+    <string name="plan_status_awaiting">Onay bekliyor</string>
+    <string name="plan_status_approved">Onaylandı</string>
+    <string name="plan_status_rejected">Reddedildi</string>
+    <string name="tmux_effort_default">Varsayılan</string>
 </resources>

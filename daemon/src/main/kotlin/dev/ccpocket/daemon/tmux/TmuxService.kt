@@ -1,5 +1,6 @@
 package dev.ccpocket.daemon.tmux
 
+import dev.ccpocket.protocol.ChooseTmuxOption
 import dev.ccpocket.protocol.ReadTmux
 import dev.ccpocket.protocol.SendTmux
 import dev.ccpocket.protocol.SetTmuxMode
@@ -30,6 +31,8 @@ class TmuxService(
     private val socketDir: () -> Path? = ::defaultSocketDir,
     /** Where claude transcripts live (tests point it at a temp dir). */
     private val claudeProjects: () -> Path = dev.ccpocket.daemon.disk.ProjectPaths::projectsRoot,
+    /** Claude's user settings file (only its `effortLevel` is read; tests point it at a temp file). */
+    private val claudeSettings: () -> Path = { Path.of(System.getenv("CLAUDE_CONFIG_DIR") ?: (System.getProperty("user.home") + "/.claude"), "settings.json") },
 ) {
     /** One switch/typing operation per session at a time, so a model switch never interleaves with typed text. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -72,27 +75,76 @@ class TmuxService(
     /** The agent process hosted by a pane. */
     internal data class Hosted(val agent: String, val sessionId: String?, val workdir: String?)
 
-    private val lastMode = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val lastEffort = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lastMode = ConcurrentHashMap<String, String>()
+    private val lastEffort = ConcurrentHashMap<String, String>()
+    private val lastModel = ConcurrentHashMap<String, String>()
+    private val effortScan = ConcurrentHashMap<Path, Pair<Long, String?>>()
 
-    /** Pane text + transcript -> [TmuxAgentState]. Claude's model and context usage come from its transcript. */
+    /** Claude model display names last read from the CLI's own `/model` picker (survives until the daemon restarts). */
+    @Volatile private var pickerModels: List<String> = emptyList()
+    @Volatile private var knownModelsCache: Pair<Long, Map<String, String>>? = null
+
+    /** Pane text + transcript -> [TmuxAgentState]. Claude's model, effort and context usage are not (reliably) on
+     *  the pane, so they come from the transcript, the CLI's settings and what this daemon saw last: never from typing. */
     internal fun stateOf(agent: String?, screen: String, workdir: String?, sessionId: String?): TmuxAgentState? {
         val parsed = PaneParser.parse(agent, screen) ?: return null
         // The mode footer / effort badge are hidden while a dialog covers the pane: keep showing the last seen values.
         val key = "$agent:${sessionId ?: workdir}"
-        if (agent != "claude") return parsed
-        val base = parsed.copy(
-            mode = parsed.mode ?: lastMode[key],
-            effort = parsed.effort ?: lastEffort[key],
+        if (agent != "claude") {
+            val base = parsed.copy(mode = parsed.mode ?: lastMode[key], effort = parsed.effort ?: lastEffort[key])
+            parsed.mode?.let { lastMode[key] = it }
+            parsed.effort?.let { lastEffort[key] = it }
+            return base
+        }
+        parsed.dialog?.takeIf { it.kind == "model_picker" }?.options?.let(::rememberPickerModels)
+        val transcript = ClaudeTranscriptState.transcriptFor(workdir, sessionId, claudeProjects())
+        val info = transcript?.let { ClaudeTranscriptState.read(it) }
+        val effort = parsed.effort
+            ?: transcript?.let { transcriptEffort(it) }
+            ?: lastEffort[key]
+            ?: settingsEffort()
+        val mode = parsed.mode ?: lastMode[key] ?: transcript?.let { ClaudeTranscriptState.readMode(it) }
+        val model = info?.displayName ?: PaneParser.claudeBannerModel(screen) ?: lastModel[key]
+        mode?.let { lastMode[key] = it }
+        effort?.let { lastEffort[key] = it }
+        model?.let { lastModel[key] = it }
+        return parsed.copy(
+            mode = mode, effort = effort, model = model, modelId = info?.modelId,
+            modes = if (mode == dev.ccpocket.protocol.TMUX_MODE_BYPASS && mode !in parsed.modes) parsed.modes + mode else parsed.modes,
+            contextTokens = info?.tokens, contextWindow = info?.window, contextPercent = info?.percent,
+            models = claudeModels(model),
         )
-        parsed.mode?.let { lastMode[key] = it }
-        parsed.effort?.let { lastEffort[key] = it }
-        val info = ClaudeTranscriptState.transcriptFor(workdir, sessionId, claudeProjects())?.let { ClaudeTranscriptState.read(it) }
-            ?: return base
-        return base.copy(
-            model = info.displayName, modelId = info.modelId,
-            contextTokens = info.tokens, contextWindow = info.window, contextPercent = info.percent,
-        )
+    }
+
+    private fun transcriptEffort(file: Path): String? {
+        val size = runCatching { Files.size(file) }.getOrDefault(-1L)
+        effortScan[file]?.let { if (it.first == size) return it.second }
+        return ClaudeTranscriptState.readEffort(file).also { effortScan[file] = size to it }
+    }
+
+    private fun settingsEffort(): String? = System.getenv("CLAUDE_CODE_EFFORT_LEVEL")?.let(PaneParser::normalizeEffort)
+        ?: runCatching {
+            val el = kotlinx.serialization.json.Json.parseToJsonElement(Files.readString(claudeSettings()))
+            (el as? kotlinx.serialization.json.JsonObject)?.get("effortLevel")
+                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.let(PaneParser::normalizeEffort)
+        }.getOrNull()
+
+    private fun rememberPickerModels(options: List<dev.ccpocket.protocol.TmuxDialogOption>) {
+        val names = options.map { it.label }.filter { Regex("""^(Opus|Sonnet|Haiku) \d""").containsMatchIn(it) }
+        if (names.isNotEmpty()) pickerModels = names
+    }
+
+    /** `Opus 5.5` / `Sonnet 5.5` / `Haiku 5.5` as the CLI reports them; a family never seen keeps its bare name. */
+    private fun claudeModels(current: String?): List<String> {
+        pickerModels.takeIf { it.isNotEmpty() }?.let { return it }
+        val now = System.currentTimeMillis()
+        val cached = knownModelsCache?.takeIf { now - it.first < 300_000 }?.second
+            ?: ClaudeTranscriptState.knownModels(claudeProjects()).also { knownModelsCache = now to it }
+        return listOf("opus", "sonnet", "haiku").map { fam ->
+            val seen = cached[fam]
+            val cur = current?.takeIf { it.startsWith(fam, ignoreCase = true) }
+            cur ?: seen ?: fam.replaceFirstChar { it.uppercase() }
+        }
     }
 
     /** claude/agy/codex process in the pane's process tree (conversation id from argv, cwd from /proc); null when none. */
@@ -201,6 +253,34 @@ class TmuxService(
             val err = runCatching { cycleMode(req.mode, target) }.getOrElse { "mode switch failed: ${it.message}" }
             TmuxStateReply(req.id, err == null, err, captureState(target))
         }
+    }
+
+    /**
+     * Answer the open numbered dialog: move the cursor to row [req].index with Up/Down, check on a fresh capture
+     * that it really is there, press Enter, and re-read the pane to see that the dialog reacted.
+     */
+    suspend fun choose(req: ChooseTmuxOption): TmuxStateReply = withContext(Dispatchers.IO) {
+        val target = resolve(req.id) ?: return@withContext TmuxStateReply(req.id, false, "tmux session not found")
+        locks.getOrPut(req.id) { Mutex() }.withLock {
+            val err = runCatching { chooseLocked(req.index, target) }.getOrElse { "choice failed: ${it.message}" }
+            TmuxStateReply(req.id, err == null, err, captureState(target))
+        }
+    }
+
+    private fun chooseLocked(index: Int, target: Target): String? {
+        val agent = target.live.agent
+        val before = capture(target)
+        val options = PaneParser.parse(agent, before)?.dialog?.options.orEmpty()
+        if (options.isEmpty()) return "no numbered dialog is open"
+        if (index !in options.indices) return "option ${index + 1} does not exist"
+        val cursor = options.indexOfFirst { it.selected }
+        if (cursor < 0) return "cannot see the dialog cursor"
+        moveBy(target, index - cursor)
+        val at = waitFor(target, 2500) { s -> PaneParser.parse(agent, s)?.dialog?.options?.getOrNull(index)?.selected == true }
+            ?: return "could not move the cursor to option ${index + 1}"
+        keys(target, "Enter")
+        waitFor(target, 3500) { it != at } ?: return "the dialog did not react to the choice"
+        return null
     }
 
     private fun keys(target: Target, vararg k: String) { run(listOf(tmux, "-S", target.socket, "send-keys", "-t", target.pane) + k) }
@@ -324,6 +404,7 @@ class TmuxService(
             val picker = waitFor(target) { "Select model" in it } ?: return "the /model picker did not open"
             val rows = PaneParser.claudePickerRows(picker)
             if (rows == null) { keys(target, "Escape"); return "could not read the model picker" }
+            rememberPickerModels(rows.labels.mapIndexed { n, l -> dev.ccpocket.protocol.TmuxDialogOption(n, l) })
             val row = PaneParser.claudeRowFor(rows.labels, req.model!!)
             if (row < 0) { keys(target, "Escape"); return "model \"${req.model}\" is not in the picker (${rows.labels.joinToString(", ")})" }
             moveBy(target, row - rows.cursor)

@@ -111,95 +111,41 @@ fun QuotaStrip(repo: PocketRepository, onOpen: () -> Unit) {
     val now by rememberQuotaClock()
 
     // ONE tap target for the whole strip, whichever backend the finger lands on: the sheet behind it
-    // lists every backend in order (Claude, then Codex), which the owner confirmed is the wanted shape.
+    // lists every backend in order (Claude, then Codex) with every reset moment.
     Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
-        if (sections.size == 1) QuotaStripRow(sections[0], now, single = true, last = true)
-        else QuotaStripMergedRow(sections)
+        QuotaStripRow(sections)
     }
 }
 
 /**
- * Two (or more) backends on ONE row (user decision, 09-07): `Claude 5h 87% 7d 40%        Codex 7d 54%`.
- * Numbers only — the bars and the reset caption do not fit next to a second brand on a phone width, and
- * the sheet behind the tap still has both. Claude keeps its natural width on the left; the other
- * backends sit at the right edge so Claude's second figure is never clipped behind them.
+ * One clean row in the app's own typeface: each backend is a name followed by its windows as `label ▬▬ 10%`
+ * (a thin track filled with what is USED, the percentage in the quiet text colour, amber only when it warns).
+ * The first backend sits at the left edge and the last at the right, so the columns stay aligned from one
+ * session list to the next. The reset moments live in the sheet behind the tap, not in the strip.
  */
 @Composable
-private fun QuotaStripMergedRow(sections: List<QuotaSection>) {
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 8.dp)))
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        sections.forEachIndexed { i, sec ->
-            // first group takes the remaining width (weighted = measured last), later groups are measured
-            // first at their natural width and sit at the right edge — so the right-hand figures are never
-            // the ones that get clipped when the row runs out of room
-            Row(
-                if (i == 0) Modifier.weight(1f) else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    agentName(sec.agent), color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                    style = tightCenter(12.sp), maxLines = 1,
-                )
-                sec.segments.forEach { QuotaStripSegment(it, bar = false) }
+private fun QuotaStripRow(sections: List<QuotaSection>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val barWidth = if (sections.sumOf { it.segments.size } <= 2 || maxWidth >= 420.dp) 36.dp else 24.dp
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 8.dp)))
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (sections.size > 1) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp),
+        ) {
+            sections.forEach { sec ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        agentName(sec.agent), color = Tok.tx2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        style = tightCenter(12.sp), maxLines = 1,
+                    )
+                    sec.segments.forEach { QuotaStripSegment(it, barWidth) }
+                }
             }
         }
-    }
-}
-
-/** One backend's row in the docked strip. */
-@Composable
-private fun QuotaStripRow(sec: QuotaSection, now: Long, single: Boolean, last: Boolean) {
-    // the reset caption follows the tightest of the DISPLAYED segments — captioning a hidden scoped
-    // row's reset next to numbers that don't include it read as a mismatch
-    val tightest = tightestLimit(sec.segments)
-    // The inset lives INSIDE the LAST row, under its minimum height: on an edge device that row grows to
-    // inset + reading (~58dp) and the text sits just above the home indicator, instead of a full band
-    // centring the text ABOVE an untouched 34dp of black — that stack was the "wasted bottom" complaint.
-    // Inset-less devices keep the handoff's 48dp box unchanged (min binds). Rows ABOVE the last one take
-    // no inset: only the row that actually touches the physical edge may reserve it.
-    // the reset caption is the first thing to go when the row is narrow (a 380dp iPad list column clipped
-    // it to "r…"): the sheet behind the tap still carries every reset moment
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val roomForCaption = maxWidth >= 400.dp
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = if (single) 48.dp else if (last) 40.dp else 30.dp)
-            .then(
-                if (last) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 8.dp)))
-                else Modifier,
-            )
-            .padding(
-                start = 20.dp, end = 20.dp,
-                top = if (single || !last) 8.dp else 2.dp,
-                bottom = if (last) 3.dp else 0.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        // brand marker: WHOSE subscription this row reports. It was never decoration — a percentage with
-        // no account attached to it is the one number a multi-backend user cannot act on.
-        Text(
-            agentName(sec.agent), color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-            style = tightCenter(12.sp), maxLines = 1,
-        )
-        sec.segments.forEach { QuotaStripSegment(it) }
-        Spacer(Modifier.weight(1f))
-        // the reset the user actually has to plan around is the one attached to the tightest window
-        if (roomForCaption) stripResetText(tightest?.resetsAt, now)?.let {
-            Text(
-                it, color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                style = tightCenter(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
     }
 }
 
@@ -241,25 +187,24 @@ fun quotaSections(repo: PocketRepository): List<QuotaSection> = QUOTA_AGENT_ORDE
     if (segments.isEmpty()) null else QuotaSection(agent, q, rows, segments)
 }
 
-/** One `5h ▬▬ 64%` segment. Only the fill and the percentage take the warning colour; the label stays
- *  quiet, exactly as the handoff draws it — two-thirds of the segment turning amber would shout. */
+/** One `5h ▬▬ 64%` segment. Only the fill and the percentage take the warning colour; the label stays quiet. */
 @Composable
-private fun QuotaStripSegment(limit: ClaudeQuotaLimit, bar: Boolean = true) {
+private fun QuotaStripSegment(limit: ClaudeQuotaLimit, barWidth: androidx.compose.ui.unit.Dp) {
     val warn = isWarn(limit)
     // USED percent + used-fill, mirroring the official claude.ai panel so its numbers compare 1:1
     val used = limit.percent.coerceIn(0, 100)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
-            quotaShortLabel(limit), color = Tok.tx2, fontFamily = FontFamily.Monospace,
-            fontSize = 12.5.sp, fontWeight = FontWeight.Medium, style = tightCenter(12.5.sp), maxLines = 1,
+            quotaShortLabel(limit), color = Tok.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            style = tightCenter(12.sp), maxLines = 1,
         )
-        if (bar) Box(Modifier.width(40.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(Tok.hair)) {
+        Box(Modifier.width(barWidth).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Tok.hair)) {
             // fraction of the TRACK; an untouched window draws nothing rather than a stray dot at the left edge
             if (used > 0) Box(Modifier.fillMaxWidth(used / 100f).fillMaxHeight().background(if (warn) Tok.warn else Tok.tx2))
         }
         Text(
-            "$used%", color = if (warn) Tok.warn else Tok.tx, fontFamily = FontFamily.Monospace,
-            fontSize = 12.5.sp, fontWeight = FontWeight.Medium, style = tightCenter(12.5.sp), maxLines = 1,
+            "$used%", color = if (warn) Tok.warn else Tok.tx, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            style = tightCenter(12.sp).copy(fontFeatureSettings = "tnum"), maxLines = 1,
         )
     }
 }

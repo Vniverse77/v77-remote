@@ -2286,4 +2286,9 @@
     <string name="tmux_cmd_help_desc">Show available commands and shortcuts</string>
     <string name="tmux_voice_input">Voice input</string>
     <string name="mic_permission_denied_snackbar">Microphone permission denied</string>
+    <string name="tool_process_ran">Ran %1$s</string>
+    <string name="plan_status_awaiting">Awaiting approval</string>
+    <string name="plan_status_approved">Approved</string>
+    <string name="plan_status_rejected">Rejected</string>
+    <string name="tmux_effort_default">Default</string>
 </resources>

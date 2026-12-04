@@ -114,8 +114,13 @@ private fun DeviceRow(d: PairedDaemon, active: Boolean, onTap: () -> Unit, onRen
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
             )
         }
-        IconButton(onRename, Modifier.size(36.dp)) {
-            Icon(Icons.Outlined.Edit, stringResource(Res.string.device_rename), tint = Tok.tx2, modifier = Modifier.size(17.dp))
+        // a visible, labelled action (the machine's code name is what the owner wants to see, not its hostname)
+        Box(
+            Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRename)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(Res.string.device_rename), color = Tok.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp))
         }
         IconButton(onRemove, Modifier.size(36.dp)) {
             Icon(Icons.Outlined.Delete, stringResource(Res.string.device_remove), tint = Tok.danger, modifier = Modifier.size(17.dp))

@@ -57,4 +57,35 @@ class TmuxServiceTest {
         assertNotNull(svc.send(SendTmux("claude:claude", key = "C-x C-c")))
         assertNotNull(svc.read(ReadTmux("nope:nope")).error)
     }
+
+    /** The effort badge leaves the claude pane after the first reply: it must still come from the transcript / settings. */
+    @Test fun claudeEffortSurvivesWithoutTheBadge() {
+        val root = Files.createTempDirectory("projects")
+        val workdir = "/work/effortproj"
+        val tdir = dev.ccpocket.daemon.disk.ProjectPaths.dirForUnder(root, workdir)
+        Files.createDirectories(tdir)
+        val settings = Files.createTempFile("settings", ".json").also { Files.writeString(it, """{"effortLevel":"low","other":"x"}""") }
+        val plain = "\u276f hi\n\u25cf ok\n" + "\u2500".repeat(60) + "\n\u276f \n" + "\u2500".repeat(60) + "\n  \u23f5\u23f5 bypass permissions on (shift+tab to cycle)"
+        val sid = "11111111-2222-3333-4444-555555555555"
+        val file = tdir.resolve("$sid.jsonl")
+        Files.writeString(file, """{"type":"assistant","message":{"model":"claude-sonnet-5-5","usage":{"input_tokens":5}}}""" + "\n")
+
+        val fresh = TmuxService(socketDir = { dir }, claudeProjects = { root }, claudeSettings = { settings })
+        // no badge, no transcript effort: the CLI's own settings answer
+        assertEquals("low", fresh.stateOf("claude", plain, workdir, sid)?.effort)
+        // the newest API request carries output_config.effort
+        Files.writeString(file, """{"type":"api-request-blob","message":{"role":"user"},"output_config":{"effort":"high"}}""" + "\n", java.nio.file.StandardOpenOption.APPEND)
+        val svc2 = TmuxService(socketDir = { dir }, claudeProjects = { root }, claudeSettings = { settings })
+        assertEquals("high", svc2.stateOf("claude", plain, workdir, sid)?.effort)
+        // a `/effort` change after it wins, and the badge (when visible) wins over both
+        Files.writeString(file, """{"type":"user","message":{"content":"<local-command-stdout>Set effort level to max (this session only)</local-command-stdout>"}}""" + "\n", java.nio.file.StandardOpenOption.APPEND)
+        assertEquals("max", svc2.stateOf("claude", plain, workdir, sid)?.effort)
+        assertEquals("medium", svc2.stateOf("claude", "\u25d0 medium \u00b7 /effort\n" + plain, workdir, sid)?.effort)
+        // the model sheet gets versioned names
+        assertTrue(svc2.stateOf("claude", plain, workdir, sid)!!.models.contains("Sonnet 5.5"))
+        // a dialog hides the footer: the last mode stays
+        val dlg = plain.substringBefore("\u276f \n") + "\u2500".repeat(60) + "\n Do you want to proceed?\n \u276f 1. Yes\n   2. No"
+        assertEquals("bypass", svc2.stateOf("claude", dlg, workdir, sid)?.mode)
+        root.toFile().deleteRecursively(); Files.deleteIfExists(settings)
+    }
 }

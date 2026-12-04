@@ -1278,7 +1278,7 @@ class PocketRepository(
     fun switchTmuxModel(id: String, commandArg: String, effort: String? = null) {
         val arg = commandArg.trim()
         if (arg.isEmpty()) return
-        if (arg == "opus" || arg == "sonnet" || arg == "haiku") tmuxModelPicked[id] = arg to model.value
+        if (arg.lowercase().let { it.startsWith("opus") || it.startsWith("sonnet") || it.startsWith("haiku") }) tmuxModelPicked[id] = arg to model.value
         tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxModel(id, model = arg, effort = effort))
     }
     /** Switch reasoning effort only (claude: the /effort slider; agy: the effort slider of its current model). */
@@ -1286,6 +1286,10 @@ class PocketRepository(
         val lvl = level.trim().lowercase()
         if (lvl.isEmpty()) return
         tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxModel(id, model = null, effort = lvl))
+    }
+    /** Answer the agent's open numbered dialog with row [index]; the DAEMON moves the cursor, presses Enter and verifies. */
+    fun chooseTmuxOption(id: String, index: Int) {
+        tmuxSwitch(id, dev.ccpocket.protocol.ChooseTmuxOption(id, index))
     }
     /** Switch mode of a tmux-hosted CLI by canonical wire id (`TMUX_MODE_*`). */
     fun switchTmuxModeId(id: String, modeId: String) {

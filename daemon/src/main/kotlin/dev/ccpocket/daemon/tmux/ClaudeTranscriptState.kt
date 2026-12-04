@@ -72,6 +72,78 @@ object ClaudeTranscriptState {
         Info(modelId, display ?: displayName(modelId), tokens, modelId?.let(::contextWindow))
     }.getOrNull()
 
+    private val EFFORT_SET = Regex("""Set effort level to (low|medium|high|xhigh|max)\b""")
+    private val EFFORT_REQUEST = Regex(""""output_config":\{"effort":"(low|medium|high|xhigh|max)"""")
+    private const val EFFORT_CHUNK = 1024 * 1024
+    private const val EFFORT_MAX_SCAN = 32L * 1024 * 1024
+
+    /**
+     * The effort the CLI is using, from what it wrote to the transcript (no pane typing): the newest of a
+     * `Set effort level to X` local-command line and the `output_config.effort` of the newest API request.
+     * Scans backwards in 1 MiB chunks (the request blobs are large), at most 32 MiB.
+     */
+    fun readEffort(file: Path): String? = runCatching {
+        RandomAccessFile(file.toFile(), "r").use { f ->
+            val len = f.length()
+            var end = len
+            val floor = (len - EFFORT_MAX_SCAN).coerceAtLeast(0)
+            while (end > floor) {
+                val start = (end - EFFORT_CHUNK).coerceAtLeast(floor)
+                val buf = ByteArray((end - start).toInt())
+                f.seek(start); f.readFully(buf)
+                val text = String(buf, Charsets.ISO_8859_1)
+                val a = EFFORT_SET.findAll(text).lastOrNull()
+                val b = EFFORT_REQUEST.findAll(text).lastOrNull()
+                val best = listOfNotNull(a, b).maxByOrNull { it.range.first }
+                if (best != null) return@use best.groupValues[1]
+                if (start == floor) break
+                end = start + 128 // overlap so a match cut by the chunk edge is seen whole
+            }
+            null
+        }
+    }.getOrNull()
+
+    private val PERMISSION_MODE = Regex(""""type":"permission-mode","permissionMode":"([A-Za-z]+)"""")
+
+    /** The canonical `TMUX_MODE_*` id of the newest `permission-mode` line in the transcript, or null. */
+    fun readMode(file: Path): String? = runCatching {
+        val text = String(tailBytes(file, 1024 * 1024L), Charsets.ISO_8859_1)
+        when (PERMISSION_MODE.findAll(text).lastOrNull()?.groupValues?.get(1)) {
+            "default" -> dev.ccpocket.protocol.TMUX_MODE_ASK
+            "acceptEdits" -> dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+            "plan" -> dev.ccpocket.protocol.TMUX_MODE_PLAN
+            "auto" -> dev.ccpocket.protocol.TMUX_MODE_AUTO
+            "bypassPermissions" -> dev.ccpocket.protocol.TMUX_MODE_BYPASS
+            else -> null
+        }
+    }.getOrNull()
+
+    private val MODEL_ID = Regex(""""model":"claude-(opus|sonnet|haiku)-(\d+)-(\d{1,2})"""")
+
+    /** Newest `Opus 5.5` / `Sonnet 5.5` / `Haiku 5.5` the CLI has used in any transcript under [root], by family. */
+    fun knownModels(root: Path): Map<String, String> = runCatching {
+        val files = Files.walk(root, 2).use { s ->
+            s.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".jsonl") }
+                .sorted(compareByDescending { Files.getLastModifiedTime(it).toMillis() }).limit(24).toList()
+        }
+        val best = HashMap<String, Pair<Int, Int>>()
+        for (f in files) {
+            val text = runCatching { String(tailBytes(f, 256 * 1024L), Charsets.ISO_8859_1) }.getOrNull() ?: continue
+            for (m in MODEL_ID.findAll(text)) {
+                val v = m.groupValues[2].toInt() to m.groupValues[3].toInt()
+                val cur = best[m.groupValues[1]]
+                if (cur == null || v.first > cur.first || (v.first == cur.first && v.second > cur.second)) best[m.groupValues[1]] = v
+            }
+        }
+        best.mapValues { (fam, v) -> "${fam.replaceFirstChar { it.uppercase() }} ${v.first}.${v.second}" }
+    }.getOrDefault(emptyMap())
+
+    private fun tailBytes(file: Path, n: Long): ByteArray = RandomAccessFile(file.toFile(), "r").use { f ->
+        val start = (f.length() - n).coerceAtLeast(0)
+        f.seek(start)
+        ByteArray((f.length() - start).toInt()).also { f.readFully(it) }
+    }
+
     private fun tailLines(file: Path): List<String> {
         RandomAccessFile(file.toFile(), "r").use { f ->
             val len = f.length()

@@ -15,6 +15,7 @@ import dev.ccpocket.app.data.ChatRowIdentity
 import dev.ccpocket.app.data.ProcessSummary
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.tool_process_group
+import dev.ccpocket.app.resources.tool_process_ran
 import dev.ccpocket.app.resources.tool_process_images
 import dev.ccpocket.app.resources.tool_process_images_truncated
 import dev.ccpocket.app.resources.tool_process_thoughts
@@ -147,10 +148,15 @@ private class LastLaidOut {
 
 /** "Process · 8 tools · 1 thought · 3 images" — counts only (plural-correct per locale), never a summary. */
 @Composable
-fun processSummaryLabel(summary: ProcessSummary): String = buildList {
-    add(stringResource(Res.string.tool_process_group))
-    if (summary.tools > 0) add(pluralStringResource(Res.plurals.tool_process_tools, summary.tools, summary.tools))
-    if (summary.thoughts > 0) add(pluralStringResource(Res.plurals.tool_process_thoughts, summary.thoughts, summary.thoughts))
-    if (summary.images > 0) add(pluralStringResource(Res.plurals.tool_process_images, summary.images, summary.images))
-    if (summary.imagesTruncated) add(stringResource(Res.string.tool_process_images_truncated))
-}.joinToString(" · ")
+fun processSummaryLabel(summary: ProcessSummary): String {
+    val parts = buildList {
+        if (summary.tools > 0) add(pluralStringResource(Res.plurals.tool_process_tools, summary.tools, summary.tools))
+        if (summary.thoughts > 0) add(pluralStringResource(Res.plurals.tool_process_thoughts, summary.thoughts, summary.thoughts))
+        if (summary.images > 0) add(pluralStringResource(Res.plurals.tool_process_images, summary.images, summary.images))
+        if (summary.imagesTruncated) add(stringResource(Res.string.tool_process_images_truncated))
+    }
+    if (parts.isEmpty()) return stringResource(Res.string.tool_process_group)
+    // the Claude app's collapsed summary reads "Ran 2 tools": the tool count leads the sentence
+    val head = if (summary.tools > 0) stringResource(Res.string.tool_process_ran, parts.first()) else parts.first()
+    return (listOf(head) + parts.drop(1)).joinToString(" · ")
+}

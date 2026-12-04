@@ -137,4 +137,34 @@ class PaneParserTest {
         assertEquals("selection", d.kind)
         assertTrue(d.lines.any { it.contains("Would you like to proceed?") })
     }
+
+    @Test fun claudePlanDialogParsesIntoQuestionAndRowsWithoutHints() {
+        val d = assertNotNull(PaneParser.parse("claude", fixture("claude_plan_dialog"))?.dialog)
+        assertEquals("Claude has written up a plan and is ready to execute. Would you like to proceed?", d.question)
+        assertEquals(3, d.options.size)
+        assertEquals("Yes, and switch to BYPASS PERMISSIONS (no further prompts) for this session", d.options[0].label)
+        assertEquals("Yes, manually approve edits", d.options[1].label)
+        assertEquals("Tell Claude what to change", d.options[2].label)
+        assertEquals(listOf(true, false, false), d.options.map { it.selected })
+        assertTrue(d.options.none { it.description?.contains("shift+tab") == true }, "keyboard hints are dropped")
+        assertNull(d.detail, "a long plan above the question is not context")
+    }
+
+    @Test fun claudeModelPickerRowsKeepVersionsAndTheCurrentMark() {
+        val d = assertNotNull(PaneParser.parse("claude", fixture("claude_model_picker"))?.dialog)
+        assertEquals(listOf("Default (recommended)", "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 5.5"), d.options.map { it.label })
+        assertEquals(listOf(false, false, false, false, true), d.options.map { it.selected })
+        assertEquals("Select model", d.question)
+    }
+
+    @Test fun agyTrustDialogParsesUnnumberedRows() {
+        val d = assertNotNull(PaneParser.parse("agy", fixture("agy_trust_dialog"))?.dialog)
+        assertEquals("Do you trust the contents of this project?", d.question)
+        assertEquals(listOf("Yes, I trust this folder", "No, exit"), d.options.map { it.label })
+        assertEquals(listOf(true, false), d.options.map { it.selected })
+    }
+
+    @Test fun claudeBannerGivesTheModelWhenNoTranscriptExists() {
+        assertEquals("Sonnet 5.5", PaneParser.claudeBannerModel(" \u2590\u259b\u2588\u2588\u2588\u259c\u258c   Claude Code v2.1.336\n\u259d\u259c\u2588\u2588\u2588\u2588\u2588\u2588\u259b\u2598  Sonnet 5.5 \u00b7 Claude Pro\n"))
+    }
 }

@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.plan_status_approved
+import dev.ccpocket.app.resources.plan_status_awaiting
+import dev.ccpocket.app.resources.plan_status_rejected
 import dev.ccpocket.app.resources.tool_process_unknown_one
 import dev.ccpocket.app.resources.chat_copy_message
 import dev.ccpocket.app.resources.chat_copy_message_done
@@ -429,6 +432,8 @@ fun ToolTurnBand(
     /** With no [status]: the fold's verdict that this call's outcome will never arrive — said as "No result",
      *  the same words the fold's header counts it under. Never set for a call that may still be running. */
     unknownOutcome: Boolean = false,
+    /** Replaces the Done/Failed marker (a plan's own approval states). */
+    statusSlot: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         if (framed) Hairline()
@@ -445,7 +450,7 @@ fun ToolTurnBand(
                         .padding(horizontal = 7.dp, vertical = 5.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                if (status != null) ToolStatus(status) else if (unknownOutcome) UnknownOutcome()
+                if (statusSlot != null) statusSlot() else if (status != null) ToolStatus(status) else if (unknownOutcome) UnknownOutcome()
             }
             if (previewSlot != null) previewSlot()
             else if (preview.isNotBlank()) {
@@ -462,6 +467,26 @@ fun ToolTurnBand(
             footerSlot?.invoke()
         }
         if (framed) Hairline()
+    }
+}
+
+/** A plan is not "Failed" when it was merely not approved: Awaiting approval / Approved / Rejected from the real outcome. */
+@Composable
+fun PlanStatus(ok: Boolean?) {
+    val (label, tint) = when (ok) {
+        true -> stringResource(Res.string.plan_status_approved) to Tok.ok
+        false -> stringResource(Res.string.plan_status_rejected) to Tok.warn
+        null -> stringResource(Res.string.plan_status_awaiting) to Tok.muted
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (ok) {
+            null -> StateRing(tint)
+            else -> StateMarkGlyph(if (ok) dev.ccpocket.app.ui.session.StateMark.DOT else dev.ccpocket.app.ui.session.StateMark.SQUARE, tint, 7.dp)
+        }
+        Text(
+            label,
+            color = Tok.tx2, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)), fontWeight = FontWeight.Medium,
+        )
     }
 }
 

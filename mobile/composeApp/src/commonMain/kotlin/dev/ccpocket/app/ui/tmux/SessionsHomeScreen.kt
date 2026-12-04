@@ -298,15 +298,16 @@ private fun buildHomeSections(repo: PocketRepository): List<HomeMachineSectionUi
                 "codex" -> AgentKind.CODEX
                 else -> AgentKind.CLAUDE
             }
-            val modelName = formatTmuxModelOnly(s.agent, live?.model, live?.modelId)
+            val known = TmuxKnown.merge(s.id, TmuxLiveState(model = live?.model, modelId = live?.modelId, effort = live?.effort, mode = live?.mode))
+            val modelName = formatTmuxModelOnly(s.agent, known.model, known.modelId)
             HomeSessionCardUi(
                 id = s.id,
                 accountId = m.accountId,
                 label = s.label,
                 agentKind = agentKind,
                 modelName = modelName,
-                effort = live?.effort,
-                modeId = live?.mode,
+                effort = known.effort,
+                modeId = known.mode,
                 busy = live?.busy == true,
                 contextPercent = live?.contextPercent,
                 online = online,
@@ -369,7 +370,6 @@ private fun SessionCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
-    val accent = agentColor(card.agentKind)
     val effortLabel = formatTmuxEffortDisplay(card.effort)
     val modeLabel = tmuxModeWireLabel(card.modeId)
     val summary = formatTmuxSessionSummary(card.modelName, effortLabel, modeLabel)
@@ -389,10 +389,10 @@ private fun SessionCard(
         Box(
             Modifier.size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.14f)),
+                .background(Tok.raised),
             contentAlignment = Alignment.Center,
         ) {
-            AgentGlyph(card.agentKind, color = accent, size = 20)
+            AgentGlyph(card.agentKind, color = Tok.tx, size = 22)
         }
 
         // Name + "Opus 5.5 · High · Plan" + optional slim context bar

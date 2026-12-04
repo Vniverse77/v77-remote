@@ -7,6 +7,7 @@ import dev.ccpocket.protocol.TMUX_MODE_BYPASS
 import dev.ccpocket.protocol.TMUX_MODE_PLAN
 import dev.ccpocket.protocol.TmuxAgentState
 import dev.ccpocket.protocol.TmuxDialog
+import dev.ccpocket.protocol.TmuxDialogOption
 
 /**
  * Pure text parsing of an agent pane (`tmux capture-pane -p`). Everything here is derived from the strings the
@@ -134,10 +135,112 @@ object PaneParser {
         // block = from the last full-width rule / "Switch Model" / "Select model" / "Effort" header to the footer line
         var start = idx
         while (start > 0 && !isBlockStart(tail[start - 1], tail[start])) start--
-        val block = tail.subList(start, idx + 1).map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
+        val raw = tail.subList(start, idx + 1)
+        val block = raw.map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
         val title = block.firstOrNull { it == "Switch Model" || it == "Select model" || it == "Effort" } ?: block.firstOrNull()
-        return TmuxDialog(kind = kind, title = title, lines = block.take(24))
+        val parsed = parseOptions(raw, firstLineOnly = kind != "selection")
+        return TmuxDialog(
+            kind = kind, title = title, lines = block.take(24),
+            question = parsed?.question, detail = parsed?.detail, options = parsed?.options.orEmpty(),
+        )
     }
+
+    class ParsedOptions(val question: String?, val detail: String?, val options: List<TmuxDialogOption>)
+
+    private val OPTION_ROW = Regex("""^\s*(❯|>|›)?\s*(\d{1,2})[.)]\s+(\S.*)$""")
+    private val HINT_LINE = Regex(
+        """(shift\+tab|ctrl\+[a-z]\b|\besc\b.*(cancel|dismiss|back)|enter to |tab to |↑/↓|to navigate|for shortcuts|\bto adjust\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val RULE = Regex("""^[\s─▔━╌┄-]{6,}$""")
+
+    /**
+     * The numbered rows of a TUI selection dialog (`❯ 1. Yes` / `  2. No`), the question above them and the
+     * context lines above the question, with every keyboard-hint line dropped. Null when there are fewer than two
+     * numbered rows (the phone then falls back to arrow keys).
+     */
+    fun parseOptions(raw: List<String>, firstLineOnly: Boolean = false): ParsedOptions? {
+        val first = raw.indexOfFirst { OPTION_ROW.matches(it) }
+        if (first < 0) return if (firstLineOnly) null else parseCursorList(raw)
+        class Acc(var label: String, var desc: String?, val selected: Boolean)
+        val acc = ArrayList<Acc>()
+        var i = first
+        var rowIndent = 0
+        while (i < raw.size) {
+            val line = raw[i]
+            val m = OPTION_ROW.matchEntire(line)
+            if (m != null) {
+                rowIndent = line.indexOfFirst { it.isDigit() }
+                val body = m.groupValues[3].trim()
+                val cols = body.split(Regex("""\s{2,}"""), limit = 2)
+                acc.add(Acc(cols[0].trim(), cols.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }, m.groupValues[1].isNotEmpty()))
+            } else if (line.isBlank() || RULE.matches(line)) {
+                if (acc.size >= 2 || RULE.matches(line)) break
+            } else if (acc.isNotEmpty() && !HINT_LINE.containsMatchIn(line) && line.length - line.trimStart().length > rowIndent) {
+                val t = line.trim()
+                if (t.startsWith("▸")) { i++; continue }
+                val last = acc.last()
+                // a label the pane wrapped continues in lower case; anything else is the row's own description
+                if (last.desc == null && t.firstOrNull()?.isLowerCase() == true && !last.label.endsWith(".")) last.label = last.label + " " + t
+                else last.desc = listOfNotNull(last.desc, t).joinToString(" ")
+            }
+            i++
+        }
+        if (acc.size < 2) return null
+        val options = acc.mapIndexed { n, a ->
+            val cur = "✔" in a.label
+            TmuxDialogOption(n, a.label.replace("✔", "").trim(), a.desc, selected = a.selected, current = cur)
+        }
+        return withQuestion(raw, first, options, firstLineOnly)
+    }
+
+    private val CURSOR_ROW = Regex("""^(\s{0,2})(❯|>|›)\s+(\S.*)$""")
+
+    /** agy-style lists without numbers: `> Yes, I trust this folder` / `  No, exit`, all rows at one text column. */
+    private fun parseCursorList(raw: List<String>): ParsedOptions? {
+        val c = raw.indexOfLast { CURSOR_ROW.matches(it) }
+        if (c < 0) return null
+        val m = CURSOR_ROW.matchEntire(raw[c])!!
+        val col = m.groupValues[1].length + m.groupValues[2].length + 1
+        fun textOf(l: String) = if (l.length > col && l.take(col).isBlank() && !l[col].isWhitespace()) l.substring(col).trim() else null
+        var a = c
+        while (a > 0 && textOf(raw[a - 1]) != null && !HINT_LINE.containsMatchIn(raw[a - 1])) a--
+        var z = c
+        while (z + 1 < raw.size && textOf(raw[z + 1]) != null && !HINT_LINE.containsMatchIn(raw[z + 1])) z++
+        if (z - a + 1 < 2) return null
+        val options = (a..z).mapIndexed { n, i ->
+            TmuxDialogOption(n, if (i == c) m.groupValues[3].trim() else textOf(raw[i])!!, null, selected = i == c)
+        }
+        return withQuestion(raw, a, options, false)
+    }
+
+    /** The question (the `?` line, else the paragraph) above the first option row and the context above it. */
+    private fun withQuestion(raw: List<String>, first: Int, options: List<TmuxDialogOption>, firstLineOnly: Boolean): ParsedOptions {
+        val above = raw.subList(0, first)
+        var e = above.size
+        while (e > 0 && (above[e - 1].isBlank() || RULE.matches(above[e - 1]))) e--
+        var b = e
+        while (b > 0 && above[b - 1].isNotBlank() && !RULE.matches(above[b - 1])) b--
+        val qLines = above.subList(b, e).map { it.trim() }.filter { !HINT_LINE.containsMatchIn(it) }
+        val ask = qLines.lastOrNull { it.endsWith("?") }
+        val question = when {
+            firstLineOnly -> qLines.firstOrNull()
+            ask != null -> ask
+            else -> qLines.joinToString(" ")
+        }?.takeIf { it.isNotBlank() }
+        var d = b
+        while (d > 0 && !RULE.matches(above[d - 1])) d--
+        val ctx = above.subList(d, b).map { it.trim() } + qLines.filter { it != ask && ask != null }
+        // a long block above the question is a document (a plan) the chat already shows, not context for the question
+        val detail = if (firstLineOnly) null else ctx
+            .filter { it.isNotEmpty() && !HINT_LINE.containsMatchIn(it) }
+            .takeIf { it.size <= 6 }?.joinToString("\n")?.takeIf { it.isNotBlank() }?.take(600)
+        return ParsedOptions(question?.take(400), detail, options)
+    }
+
+    /** Header banner of a claude pane (`Sonnet 5.5 · Claude Pro`): the model name before the plan, or null. */
+    fun claudeBannerModel(screen: String): String? =
+        Regex("""^[\s▐▛█▜▌▝▘]*((?:Opus|Sonnet|Haiku|Fable) \d+(?:\.\d+)?)\s+·\s""", RegexOption.MULTILINE).find(screen)?.groupValues?.get(1)
 
     private fun isBlockStart(prev: String, cur: String): Boolean {
         val p = prev.trim()
