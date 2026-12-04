@@ -157,7 +157,7 @@ internal fun ContentRouter(
                 // the phone's list derivation in both shapes, so a sessions list opened in the wide left pane is the
                 // sessions list, with its own Back to Projects
                 if (repo.sessionsDir.value != null) SessionsScreen(repo, onOpenInbox = onOpenInbox)
-                else DirectoryScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox)
+                else dev.ccpocket.app.ui.tmux.SessionsHomeScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox)
             }
         }
         if (wide) Box(Modifier.width(Metric.hairline).fillMaxHeight().background(Tok.hair))

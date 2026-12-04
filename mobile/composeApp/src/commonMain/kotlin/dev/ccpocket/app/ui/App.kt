@@ -196,7 +196,6 @@ import dev.ccpocket.app.ui.chat.ChatHeader
 import dev.ccpocket.app.ui.chat.NewSessionHeaderButton
 import dev.ccpocket.app.ui.chat.ChatStateBlock
 import dev.ccpocket.app.ui.chat.CONTEXT_SEP
-import dev.ccpocket.app.ui.chat.ContextLine
 import dev.ccpocket.app.ui.chat.LineageBanner
 import dev.ccpocket.app.ui.chat.RewindConfirmBody
 import dev.ccpocket.app.ui.chat.RewindErrorBar
@@ -208,7 +207,6 @@ import dev.ccpocket.app.ui.session.rewoundSuccessorTitle
 import dev.ccpocket.app.ui.session.splitRewound
 import dev.ccpocket.app.ui.chat.TurnSourceLabel
 import dev.ccpocket.app.ui.chat.UserTurnContainer
-import dev.ccpocket.app.ui.chat.ChatContextPanel
 import dev.ccpocket.app.ui.chat.TURN_SOURCE_BODY_GAP
 import dev.ccpocket.app.ui.chat.TurnSourceRow
 import dev.ccpocket.app.ui.chat.chatStateUi
@@ -319,17 +317,14 @@ fun App(scope: CoroutineScope) {
             delay(3_000)
         }
     }
-    // #239: completion visibility is needed while the user is in Chat or Sessions too, not only while
-    // the Projects screen happens to be mounted. The daemon's directory snapshot is the authoritative
-    // cross-session executing/busy source; a quiet foreground poll lets the repository observe the edge.
+    // Refresh fleet tmux sessions and directory state quietly while foregrounded.
     LaunchedEffect(appForeground, repo.sessionActive.value, repo.phase.value) {
-        if (!appForeground || !repo.sessionActive.value || repo.phase.value != ConnPhase.Ready) return@LaunchedEffect
+        if (!appForeground || !repo.sessionActive.value) return@LaunchedEffect
         while (true) {
-            // #267: each refresh is a full-machine scan on the daemon (allProcesses + lsof fork + per-backend
-            // transcript walks), so keep the cadence well clear of a hot loop, and skip it entirely while the
-            // open chat is streaming — the live turn's own SessionLive is the authoritative state then, and a
-            // machine scan per turn is exactly the self-inflicted amplification this repo has been bitten by.
-            if (!repo.streaming.value) repo.refreshDirectoriesSilently()
+            if (!repo.streaming.value) {
+                fleet.refreshAllTmux()
+                if (repo.phase.value == ConnPhase.Ready) repo.refreshDirectoriesSilently()
+            }
             delay(12_000)
         }
     }
@@ -621,40 +616,22 @@ private fun DemoConnectScreen(onDone: () -> Unit) {
 @Composable
 private fun ConnectionGate(
     repo: PocketRepository,
-    // the skeleton wears the real Projects header, so it needs the same route the list has. Passed
-    // through rather than invented here: this is the app root's existing overlay, not a new destination.
     onOpenComputers: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val recovery = connRecovery(repo.phase.value)
     when (repo.phase.value) {
         ConnPhase.PairingInvalid -> RecoverySurface(repo, recovery)
-        ConnPhase.RelayUnreachable -> RecoverySurface(repo, recovery)
-        ConnPhase.ComputerOffline ->
-            // mid-chat: keep the history readable under a slim banner instead of a takeover
-            if (repo.convoId.value != null) { StatusBanner(Tok.warn, stringResource(Res.string.conn_computer_offline_banner)); content() }
-            else RecoverySurface(repo, recovery)
-        // Connecting/Reconnecting/Ready share ONE call site (issue #261): the moment the list arrives, the
-        // phase flips to Ready in the same event, so a skeleton composed inside the Connecting branch alone
-        // would be torn out before it could fade. Here the same node survives the flip and the skeleton
-        // fades out over the list that has already landed underneath it — a change of clothes, in place.
-        ConnPhase.Connecting, ConnPhase.Reconnecting, ConnPhase.Ready -> {
-            val waiting = repo.phase.value == ConnPhase.Connecting &&
-                !repo.directoriesLoaded.value && repo.convoId.value == null
-            val landing = remember { ProjectsLandingGate() }
-            // what the list replaces is a skeleton only if one was actually shown
-            LaunchedEffect(waiting) { if (waiting) landing.arm() }
-            CompositionLocalProvider(LocalProjectsLanding provides landing) {
-                Box(Modifier.fillMaxSize()) {
-                    if (!waiting) content()
-                    AnimatedVisibility(
-                        visible = waiting,
-                        enter = EnterTransition.None, // it is the FIRST thing on screen; it does not arrive
-                        exit = fadeOut(tween(LoadingMotion.SKELETON_FADE_MS)),
-                    ) { DirectorySkeleton(repo, onOpenComputers) }
-                }
+        ConnPhase.ComputerOffline -> {
+            if (repo.convoId.value != null) {
+                StatusBanner(Tok.warn, stringResource(Res.string.conn_computer_offline_banner))
             }
+            content()
         }
+        ConnPhase.RelayUnreachable,
+        ConnPhase.Connecting,
+        ConnPhase.Reconnecting,
+        ConnPhase.Ready -> content()
     }
 }
 
@@ -668,647 +645,6 @@ private fun RecoverySurface(repo: PocketRepository, recovery: dev.ccpocket.app.u
             onSwitch = { repo.switchDaemon(it) },
             onAdd = { repo.beginAddDevice() },
         )
-    }
-}
-
-/**
- * The Projects header (Entry Flow UI 2.0 · Master **v2** — the confirmed header amendment).
- *
- * Two rows, so the top-right of the 402 pt release frame carries page-level actions instead of the empty
- * band the first pass left there:
- *
- * ```
- *   Projects                                          [🖵] [⋯]
- *   ● alex-macbook · online
- * ```
- *
- * Row 1 is the screen's name plus exactly two 48 dp controls: the computer doorway (an outlined display,
- * not a plus — it SWITCHES machines rather than creating anything) carrying the fleet's real waiting count,
- * and the overflow carrying the version-update dot. Row 2 keeps the state MARK beside the state WORD, so
- * the connection is legible in greyscale. (The review queue used to ride row 2's trailing edge; it left
- * with the P2P review surface, demoted 08-16 and retired 2026-10.)
- *
- * Help and Settings moved into the overflow: they are doorways to specialist surfaces, and as a leading
- * text band they competed with the machine state and the work below it.
- *
- * ONE implementation, shared by [DirectoryScreen] and its connecting skeleton, so the skeleton → list swap
- * can never shift the geometry. [body] is the rest of the screen — the header owns the column so the
- * overflow can be an ordinary in-tree overlay above it, the same grammar [PocketSheet] already uses.
- */
-@Composable
-private fun ProjectsHeader(
-    title: String,
-    phase: ConnPhase,
-    machine: String?,
-    fleetWaiting: Int,
-    updateAvailable: Boolean,
-    onOpenComputers: () -> Unit,
-    onHelp: () -> Unit,
-    onSettings: () -> Unit,
-    onMemos: (() -> Unit)? = null,
-    // ── inline search (issue #260) ──
-    // The always-on filter field is gone from under the header: it cost a permanent row for a control most
-    // sessions never touch, and the list is what the screen is for. It lives here now as a 48dp icon that
-    // EXPANDS IN PLACE over the title row — search is a mode of this screen, not a second surface.
-    searchOpen: Boolean = false,
-    searchEnabled: Boolean = true,
-    query: String = "",
-    onQueryChange: (String) -> Unit = {},
-    onOpenSearch: () -> Unit = {},
-    onCloseSearch: () -> Unit = {},
-    // ── the wait, told once (issue #261) ──
-    // While the directory list is still on its way, this line IS the whole wait narrative: it names the
-    // computer being read rather than reporting the transport ("connecting…"), and nothing under the rows
-    // repeats it. It also withholds Review — a queue whose count this machine has not reported yet.
-    waitingForProjects: Boolean = false,
-    body: @Composable ColumnScope.() -> Unit,
-) {
-    val recovery = connRecovery(phase)
-    val state = stringResource(
-        when (phase) {
-            ConnPhase.Ready -> Res.string.ses_conn_online
-            ConnPhase.Connecting -> Res.string.ses_conn_connecting
-            ConnPhase.Reconnecting -> Res.string.proj_state_reconnecting
-            else -> Res.string.ses_conn_offline
-        },
-    )
-    val machineName = machine?.takeIf { it.isNotBlank() }
-    val stateLine = when {
-        !waitingForProjects -> machineName?.let { stringResource(Res.string.proj_machine_line, it, state) } ?: state
-        machineName != null -> stringResource(Res.string.proj_loading_on_machine, machineName)
-        else -> stringResource(Res.string.proj_loading_projects)
-    }
-    var menuOpen by remember { mutableStateOf(false) }
-    var titleRowPx by remember { mutableStateOf(0) }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Metric.gutter).padding(top = Metric.gapS)) {
-                // ── row 1: the screen's name, and the page-level controls it leaves room for ──
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = Metric.touch).onSizeChanged { titleRowPx = it.height },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (searchOpen) {
-                        // the field takes the whole row: while searching, the list below IS the answer, so
-                        // nothing else on this row can compete for the space
-                        HeaderSearchField(query, onQueryChange, Modifier.weight(1f))
-                        Spacer(Modifier.width(Metric.gapS))
-                        Text(
-                            stringResource(Res.string.proj_search_cancel), color = Tok.accent, style = TypeRole.action,
-                            maxLines = 1,
-                            modifier = Modifier.heightIn(min = Metric.touch).clip(RoundedCornerShape(Metric.radiusS))
-                                .clickable(role = Role.Button, onClick = onCloseSearch)
-                                .padding(horizontal = Metric.gapS)
-                                .wrapContentHeight(Alignment.CenterVertically),
-                        )
-                        return@Row
-                    }
-                    Text(
-                        title, color = Tok.tx, style = TypeRole.screenTitle,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
-                    HeaderIconAction(
-                        Icons.Rounded.Search, stringResource(Res.string.proj_search),
-                        enabled = searchEnabled, onClick = onOpenSearch,
-                    )
-                    HeaderIconAction(
-                        Icons.Outlined.Computer, stringResource(Res.string.proj_open_computers),
-                        onClick = onOpenComputers,
-                    ) {
-                        // the fleet's real waiting count rides its own doorway: one number, one target
-                        if (fleetWaiting > 0) dev.ccpocket.app.ui.fleet.AttentionBadge(
-                            fleetWaiting, Modifier.align(Alignment.TopEnd).padding(top = 4.dp),
-                        )
-                    }
-                    HeaderIconAction(
-                        Icons.Rounded.MoreHoriz, stringResource(Res.string.proj_more),
-                        expanded = menuOpen, onClick = { menuOpen = !menuOpen },
-                    ) {
-                        // issue #200: the version nudge rides the entry to Settings, where the update
-                        // instructions live. A DOT, not the review diamond — "there is an update" and
-                        // "somebody is waiting" are different facts; the menu row below spells this one out.
-                        if (updateAvailable) Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
-                                .size(8.dp).clip(CircleShape).background(Tok.accent),
-                        )
-                    }
-                }
-                // ── row 2: the written machine state ──
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = Metric.gapXs),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    // the mark rides the FIRST line of the sentence: centred against a wrapped
-                    // block it drifts into the gutter between lines and stops reading as its mark
-                    // …and while the list is still coming it breathes on the skeleton's own cycle
-                    // (issue #261), so the one thing the header says about waiting is visibly alive
-                    val markAlpha = if (waitingForProjects) breathingAlpha(0) else 1f
-                    Box(
-                        Modifier.height(with(LocalDensity.current) { TypeRole.preview.lineHeight.toDp() })
-                            .graphicsLayer { alpha = markAlpha },
-                        contentAlignment = Alignment.Center,
-                    ) { StateMarkGlyph(recovery.mark, stateColor(recovery.tone)) }
-                    Spacer(Modifier.width(Metric.gapS))
-                    Text(
-                        stateLine,
-                        color = Tok.tx2, style = TypeRole.preview,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            body()
-        }
-        if (menuOpen) ProjectsOverflowMenu(
-            below = Metric.gapS + with(LocalDensity.current) { titleRowPx.toDp() },
-            updateAvailable = updateAvailable,
-            onHelp = { menuOpen = false; onHelp() },
-            onSettings = { menuOpen = false; onSettings() },
-            onDismiss = { menuOpen = false },
-            onMemos = onMemos?.let { open -> { menuOpen = false; open() } },
-        )
-    }
-}
-
-/** A 48 dp page-level control in the header: an icon, its localized name, and room for one real mark.
- *  [enabled] = false keeps the control's BOX (the connecting skeleton must place the same geometry the
- *  loaded list does — EntryFlowUiTest pins exactly that) while making it inert and dimmed. */
-@Composable
-private fun HeaderIconAction(
-    icon: ImageVector,
-    label: String,
-    expanded: Boolean? = null,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    badge: @Composable BoxScope.() -> Unit = {},
-) {
-    Box(
-        Modifier.size(Metric.touch).clip(RoundedCornerShape(Metric.radiusS))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            // a disclosure announces whether it is already open, so a screen reader is never told to
-            // "activate" a menu that is on screen in front of it
-            .semantics { if (expanded == true) collapse { onClick(); true } else if (expanded == false) expand { onClick(); true } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, tint = if (enabled) Tok.tx2 else Tok.muted, modifier = Modifier.size(21.dp))
-        badge()
-    }
-}
-
-/**
- * The expanded search field (issue #260) — the title row, in its other mode.
- *
- * It lands focused, because expanding it IS the request to type; the caller clears the query when it
- * collapses, so leaving search can never strand the list under a filter nobody can see.
- */
-@Composable
-private fun HeaderSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val shape = RoundedCornerShape(11.dp)
-    Row(
-        modifier.heightIn(min = 44.dp).clip(shape).background(Tok.surface)
-            .border(Metric.hairline, Tok.accent, shape)
-            .padding(horizontal = Metric.gap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.Search, null, tint = Tok.tx2, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(9.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(stringResource(Res.string.filter_hint), color = Tok.muted, style = TypeRole.preview)
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TypeRole.preview.copy(color = Tok.tx),
-                cursorBrush = SolidColor(Tok.accent),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("projects-search"),
-            )
-        }
-    }
-}
-
-/**
- * The overflow: Help and Settings, one tap under the title row.
- *
- * A low container — hairline and raised fill, no glass and no card stack — with 48 dp rows that grow with
- * their labels. Opening it decides nothing: an outside tap anywhere, a second tap on the trigger, system
- * back, or choosing a row all close it.
- */
-@Composable
-private fun ProjectsOverflowMenu(
-    below: Dp,
-    updateAvailable: Boolean,
-    onHelp: () -> Unit,
-    onSettings: () -> Unit,
-    onDismiss: () -> Unit,
-    // voice memo → tasks: present only while the experimental switch is on (null = no row at all)
-    onMemos: (() -> Unit)? = null,
-) {
-    dev.ccpocket.app.SystemBackHandler(enabled = true) { onDismiss() }
-    val shape = RoundedCornerShape(Metric.radius)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
-        Column(
-            Modifier.align(Alignment.TopEnd).padding(top = below, end = Metric.gap)
-                .widthIn(min = 196.dp, max = 280.dp)
-                .clip(shape).background(Tok.raised).border(Metric.hairline, Tok.hair, shape),
-        ) {
-            if (onMemos != null) {
-                OverflowMenuRow(
-                    stringResource(Res.string.memo_host_menu_entry),
-                    note = stringResource(Res.string.memo_host_menu_experimental),
-                    onClick = onMemos,
-                )
-                Hairline()
-            }
-            OverflowMenuRow(stringResource(Res.string.proj_help), onClick = onHelp)
-            Hairline()
-            // the version nudge is repeated here in WORDS — the dot on the trigger only points at it
-            OverflowMenuRow(
-                stringResource(Res.string.proj_settings),
-                note = stringResource(Res.string.update_available).takeIf { updateAvailable },
-                onClick = onSettings,
-            )
-        }
-    }
-}
-
-@Composable
-private fun OverflowMenuRow(label: String, note: String? = null, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Metric.touch)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Metric.gapL, vertical = Metric.gapS),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = Tok.tx, style = TypeRole.body.merge(tightCenter(TypeRole.body.fontSize)), modifier = Modifier.weight(1f))
-        if (note != null) {
-            Spacer(Modifier.width(Metric.gapS))
-            Box(Modifier.size(7.dp).clip(CircleShape).background(Tok.accent))
-            Spacer(Modifier.width(6.dp))
-            Text(note, color = Tok.tx2, style = TypeRole.caption.merge(tightCenter(TypeRole.caption.fontSize)))
-        }
-    }
-}
-
-/**
- * The new-task FAB (issue #260) — the Projects screen's one and only way to start work.
- *
- * A filled 56 dp accent circle: deliberately the loudest thing on the screen, because everything else here
- * is a way back INTO existing work and this is the way to make new work. It is the only control on Projects
- * that is accent-filled, so "create" is never confused with "resume".
- *
- * The scrim it sits on is drawn by the caller (it has to span the whole frame, not just this circle).
- */
-@Composable
-private fun NewTaskFab(onClick: () -> Unit) {
-    val label = stringResource(Res.string.new_task)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        Modifier.size(56.dp)
-            // lifts the circle off the rows it overlaps — the shadow, not a border, is what separates it
-            .shadow(10.dp, CircleShape, ambientColor = Tok.accent, spotColor = Tok.accent)
-            .clip(CircleShape)
-            .background(if (pressed) Tok.accentPressed else Tok.accent)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
-            .testTag("new-task-fab"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Add, null, tint = Tok.base, modifier = Modifier.size(26.dp))
-    }
-}
-
-// The standalone "open any folder" ROW is gone from Projects (issue #260). Its capability did not go with
-// it: the new-task sheet's project picker pins "Browse other folders…" to its bottom and triggers the very
-// same [openFolderEntry] flow, and the empty-list state (#250) keeps its own anchor — with no projects, that
-// is still the action that ends the state. What the row cost was a permanent band of chrome above the list
-// for a doorway that belongs INSIDE the moment you are choosing a project.
-
-/**
- * The wait, and the landing (issue #261) — transcribed from the design's board H
- * (`docs/design/claude-design-handoff/fast-start-260/README.md`).
- *
- * Two decisions are worth keeping stated, because both are easy to "improve" back into what they replaced:
- *  · the skeleton BREATHES (alpha), it does not sweep. A shimmer sweep on a mono/rectangle skeleton reads
- *    as a second material laid over the surface; a breath is the SAME fill the loaded list already uses.
- *  · rows are staggered by [STAGGER_MS]. In phase they read as a broken screen; out of phase they read as
- *    a list arriving.
- */
-private object LoadingMotion {
-    /** Five, matching the design board — and the count the landing reveal staggers before it stops. */
-    const val ROWS = 5
-    const val STAGGER_MS = 90
-    /** `fsbreathe 1.4s ease-in-out infinite`, i.e. half a cycle per leg with [RepeatMode.Reverse]. */
-    const val BREATHE_HALF_MS = 700
-    const val BREATHE_MIN = 0.34f
-    const val BREATHE_MAX = 0.72f
-    /** `fsland 220ms cubic-bezier(.2,0,0,1)` — opacity 0→1 with a 3 dp lift. */
-    const val LAND_MS = 220
-    /** The skeleton's own exit, over the list that has already landed underneath it. */
-    const val SKELETON_FADE_MS = 180
-    val LIFT = 3.dp
-    /** CSS `ease-in-out`. */
-    val breathe = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
-    val land = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-}
-
-/**
- * "The system is set to reduce motion."
- *
- * Compose Multiplatform exposes no common accessibility signal for this (there is no `LocalAccessibility`
- * carrying it, and the platform APIs behind it — `UIAccessibility.isReduceMotionEnabled`,
- * `Settings.Global.ANIMATOR_DURATION_SCALE` — are not surfaced to common code by the framework). Rather than
- * guess per platform inside this screen, the switch is a composition local with a conservative default:
- * provide `true` at the app root once a platform probe exists (an `expect fun systemReducesMotion()`), and
- * everything below degrades in one place. `true` ⇒ no breathing, no stagger, no lift: an instant swap.
- */
-internal val LocalReduceMotion = staticCompositionLocalOf { false }
-
-/**
- * The one-shot gate for the landing reveal: the project list animates in the FIRST time it reaches the
- * screen and never again, so a pull-to-refresh — or coming back to Projects from a session — does not
- * replay an entrance for a list that was already there.
- *
- * Held by [ConnectionGate] (which outlives the skeleton→list swap) and read through [LocalProjectsLanding].
- */
-internal class ProjectsLandingGate {
-    private var armed = false
-    private var spent = false
-
-    /** A skeleton is on screen: what replaces it is a LANDING. Until this is said, the list is simply
-     *  there (a cached list on open, a screenshot, the desktop shell) and an entrance would be a flicker
-     *  on a screen nobody was waiting on. */
-    fun arm() { armed = true }
-
-    /** True at most once per gate — and never when motion is reduced (the claim is still spent, so the
-     *  answer does not flip to `true` later just because the setting changed mid-flight). */
-    fun claimFirstLanding(reduceMotion: Boolean = false): Boolean {
-        val play = armed && !spent && !reduceMotion
-        spent = true
-        return play
-    }
-
-    private val rowPlayed = BooleanArray(LoadingMotion.ROWS)
-
-    /** One-shot PER ROW, held here rather than in the item composition: LazyColumn disposes items that
-     *  scroll away, so state remembered inside them restarts from zero on the way back — which replayed
-     *  the reveal (alpha 0 + stagger delay) every time the top rows re-entered the viewport. A claim that
-     *  outlives the item makes the reveal literally once (owner-reported flicker, issue #261 follow-up). */
-    fun claimRow(index: Int): Boolean {
-        if (index !in rowPlayed.indices || rowPlayed[index]) return false
-        rowPlayed[index] = true
-        return true
-    }
-}
-
-internal val LocalProjectsLanding = staticCompositionLocalOf { ProjectsLandingGate() }
-
-/** Connect/switch placeholder: the REAL Projects header over breathing rows shaped like project rows — so
- *  landing on a machine only swaps skeleton→list, instead of flashing a differently-shaped screen first.
- *  It claims nothing, and it says so ONCE: the header's own state line ("Reading projects on <computer>…")
- *  is the whole wait narrative, which is why nothing is written under the rows and why Review — a count
- *  this machine has not reported yet — is not offered until the list lands. The header's other controls are
- *  REAL here: waiting for a directory list is no reason to lose the way back to the computers or to Help. */
-@Composable
-internal fun DirectorySkeleton( // internal: EntryFlowUiTest pins its header against the Ready list's
-    repo: PocketRepository,
-    onOpenComputers: () -> Unit = {},
-) {
-    var showHelp by remember { mutableStateOf(false) }
-    if (showHelp) { NavBarPadded { HelpCenterScreen(HelpEntryPoint.PROJECTS, onBack = { showHelp = false }) }; return }
-    var showSettings by remember { mutableStateOf(false) }
-    if (showSettings) { NavBarPadded { SettingsScreen(repo, onBack = { showSettings = false }) }; return }
-    var showQuota by remember { mutableStateOf(false) }
-    ProjectsHeader(
-        title = stringResource(Res.string.dir_projects),
-        phase = repo.phase.value,
-        machine = repo.paired.value?.displayName(),
-        // this machine has told us NOTHING yet: the label without a count, rather than a stale number
-        fleetWaiting = 0,
-        updateAvailable = repo.versionStatus.value.anyBehind, // a local fact — true with or without a link
-        onOpenComputers = onOpenComputers,
-        onHelp = { showHelp = true },
-        onSettings = { showSettings = true },
-        // the search control keeps its BOX here so skeleton → list never shifts the header (EntryFlowUiTest
-        // pins exactly that), but it is inert: there is no list yet for a filter to act on
-        searchEnabled = false,
-        waitingForProjects = true,
-    ) {
-        // the list's own geometry: same gutter, same 6 dp between rows — the swap moves nothing.
-        // weight, not fillMaxSize, for the same reason as the real list below: the docked strip needs
-        // its height back. Identical measurement while the strip is absent.
-        Column(
-            Modifier.testTag("dir-skeleton").fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SkeletonSectionLabel()
-            repeat(LoadingMotion.ROWS) { i -> SkeletonProjectRow(i) }
-        }
-        // the skeleton carries the strip too: on a RECONNECT the previous link's snapshot is already in
-        // hand, and a strip that only appeared once the list landed would be exactly the skeleton→list
-        // shift this header is built to avoid (EntryFlowUiTest pins it)
-        QuotaStrip(repo) { showQuota = true }
-    }
-    // AFTER the header content, so the sheet paints over everything the skeleton drew (z-order bug
-    // otherwise: composed first = painted under). AnimatedVisibility's scope stacks these two like a Box.
-    if (showQuota) QuotaSheet(repo) { showQuota = false }
-}
-
-/** The breath, phase-shifted by [LoadingMotion.STAGGER_MS] per row. Flat (no animation at all, at the
- *  midpoint of the range) when motion is reduced — a still skeleton is a skeleton, not a broken one. */
-@Composable
-private fun breathingAlpha(index: Int): Float {
-    if (LocalReduceMotion.current) return (LoadingMotion.BREATHE_MIN + LoadingMotion.BREATHE_MAX) / 2f
-    val alpha by rememberInfiniteTransition(label = "skeletonBreathe").animateFloat(
-        initialValue = LoadingMotion.BREATHE_MIN,
-        targetValue = LoadingMotion.BREATHE_MAX,
-        animationSpec = infiniteRepeatable(
-            animation = tween(LoadingMotion.BREATHE_HALF_MS, easing = LoadingMotion.breathe),
-            repeatMode = RepeatMode.Reverse,
-            initialStartOffset = StartOffset(index * LoadingMotion.STAGGER_MS),
-        ),
-        label = "skeletonBreatheRow$index",
-    )
-    return alpha
-}
-
-/** The placeholder for the first section label the list will print (it always prints one — the view
- *  toggle rides it), so the rows below start where the real rows start. */
-@Composable
-private fun SkeletonSectionLabel() {
-    val alpha = breathingAlpha(0)
-    Box(
-        Modifier.testTag("skeleton-label").heightIn(min = 44.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(Modifier.height(9.dp).width(62.dp).clip(RoundedCornerShape(3.dp)).graphicsLayer { this.alpha = alpha }.background(Tok.hair))
-    }
-}
-
-/**
- * One skeleton row: the anatomy of a real project row ([DirCell]) with its content withheld — the name
- * line, the mono path line under it, and the trailing affordance box the ＋ occupies. Same fill, same
- * radius, same paddings, so the row that replaces it needs no space it did not already have.
- *
- * Each bar rides an INVISIBLE line of the type it stands in for, rather than a hand-picked dp height: the
- * row then measures exactly what [DirCell] measures, by construction, at any font scale.
- */
-@Composable
-private fun SkeletonProjectRow(index: Int) {
-    val alpha = breathingAlpha(index)
-    Row(
-        Modifier.testTag("skeleton-row").fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .graphicsLayer { this.alpha = alpha }
-            .background(Tok.surface)
-            // DirCell's paddings, with its ＋-bearing end inset — every project row carries one
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            // widths vary per row: five identical bars read as a table, not as projects
-            SkeletonBar(
-                barHeight = 15.dp, radius = 4.dp, fraction = SKELETON_TITLE_W[index % SKELETON_TITLE_W.size],
-                color = Tok.hair, lineSize = 14.sp, mono = false, // DirCell's name line
-            )
-            SkeletonBar(
-                barHeight = 11.dp, radius = 3.dp, fraction = SKELETON_PATH_W[index % SKELETON_PATH_W.size],
-                color = Tok.raised, lineSize = 11.sp, mono = true, // …and its mono path line
-            )
-        }
-        // where the ＋ lands: the same 32 dp box the real glyph holds open
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.height(11.dp).width(6.dp).clip(RoundedCornerShape(2.dp)).background(Tok.raised))
-        }
-    }
-}
-
-/** A bar on the baseline of the (blank) line of type it replaces. */
-@Composable
-private fun SkeletonBar(barHeight: Dp, radius: Dp, fraction: Float, color: Color, lineSize: TextUnit, mono: Boolean) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-        Text(
-            " ", color = Color.Transparent, fontSize = lineSize, maxLines = 1,
-            fontFamily = if (mono) FontFamily.Monospace else null,
-            fontWeight = if (mono) null else FontWeight.Medium,
-        )
-        Box(Modifier.height(barHeight).fillMaxWidth(fraction).clip(RoundedCornerShape(radius)).background(color))
-    }
-}
-
-private val SKELETON_TITLE_W = listOf(0.54f, 0.43f, 0.61f, 0.38f, 0.50f)
-private val SKELETON_PATH_W = listOf(0.76f, 0.64f, 0.82f, 0.58f, 0.71f)
-
-/**
- * The landing (issue #261): the real row fades in over 220 ms with a 3 dp lift, on the SAME 90 ms stagger
- * the skeleton was breathing on, while the skeleton fades out above it — an in-place change of clothes, not
- * a screen transition. Rows past the skeleton's five, and every later composition (scrolling, refresh), get
- * the row unwrapped: an entrance animation on a row that scrolls into view months later is a glitch.
- */
-@Composable
-private fun LandingReveal(index: Int, play: Boolean, content: @Composable () -> Unit) {
-    if (!play || index >= LoadingMotion.ROWS) { content(); return }
-    // Claimed from the GATE, not remembered here: this composable lives inside a LazyColumn item, and an
-    // item scrolled away is disposed — local state would restart the animation on every return trip.
-    val gate = LocalProjectsLanding.current
-    val playThis = remember { gate.claimRow(index) }
-    if (!playThis) { content(); return }
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(
-            1f,
-            tween(LoadingMotion.LAND_MS, delayMillis = index * LoadingMotion.STAGGER_MS, easing = LoadingMotion.land),
-        )
-    }
-    val lift = with(LocalDensity.current) { LoadingMotion.LIFT.toPx() }
-    // a draw-time transform only: the row occupies its final space from the first frame, so nothing reflows
-    Box(
-        Modifier.graphicsLayer {
-            alpha = progress.value
-            translationY = lift * (1f - progress.value)
-        },
-    ) { content() }
-}
-
-/**
- * Real empty-list state — connected, but the computer has no projects to report yet (not a blank screen).
- *
- * It carries the open-folder doorway, not just Refresh (#250): with nothing in the list, "open a folder" is
- * the action that ends this state, and refreshing an empty computer forever is the dead end it replaced.
- */
-@Composable
-private fun EmptyDirectories(onRefresh: () -> Unit, onOpenFolder: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(Res.string.dir_empty_title), color = Tok.tx, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(Res.string.dir_empty_body), color = Tok.tx2, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
-        Spacer(Modifier.height(20.dp))
-        OutlinedButton(onOpenFolder) { Text(stringResource(Res.string.proj_open_any)) }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onRefresh) { Text(stringResource(Res.string.dir_refresh)) }
-    }
-}
-
-/**
- * The agent filter — not a search term — emptied the list (issue #250).
- *
- * The old screen sent this case to [NoMatches], which read «No projects match ""» and offered a Clear
- * filter button wired to the (empty) query: a button that did nothing, blaming a search nobody ran. Here
- * the cause is named and the button clears the thing that is actually hiding the rows.
- */
-@Composable
-private fun NoAgentMatches(filter: Set<AgentKind>, onClear: () -> Unit, onOpenFolder: () -> Unit) {
-    val shown = remember(filter) { AgentKind.entries.filter { it in filter } }
-    val names = remember(shown) { shown.joinToString(" · ") { agentName(it) } }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = Metric.gutter).padding(top = 32.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metric.gapS)) {
-            StateMarkGlyph(StateMark.RING, Tok.muted)
-            Text(
-                stringResource(Res.string.proj_agent_filtered_title), color = Tok.tx, style = TypeRole.rowTitle,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text(
-            stringResource(Res.string.proj_agent_filtered_body, names), color = Tok.tx2, style = TypeRole.preview,
-            modifier = Modifier.padding(top = Metric.gapS),
-        )
-        EntrySecondaryButton(stringResource(Res.string.proj_clear_agent_filter), Modifier.padding(top = Metric.gapL), onClick = onClear)
-        EntrySecondaryButton(stringResource(Res.string.proj_open_any), Modifier.padding(top = Metric.gap), onClick = onOpenFolder)
-    }
-}
-
-/**
- * No project matched the filter. Not an illustration: it names the query, says what was actually searched,
- * and offers the only two things that can help — clear the filter, or take the one open-folder doorway.
- */
-@Composable
-private fun NoMatches(query: String, onClear: () -> Unit, onOpenFolder: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = Metric.gutter).padding(top = 32.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metric.gapS)) {
-            StateMarkGlyph(StateMark.RING, Tok.muted)
-            Text(
-                stringResource(Res.string.proj_no_match_title, query), color = Tok.tx, style = TypeRole.rowTitle,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text(
-            stringResource(Res.string.proj_no_match_body), color = Tok.tx2, style = TypeRole.preview,
-            modifier = Modifier.padding(top = Metric.gapS),
-        )
-        EntrySecondaryButton(stringResource(Res.string.proj_clear_filter), Modifier.padding(top = Metric.gapL), onClick = onClear)
-        EntrySecondaryButton(stringResource(Res.string.proj_open_any), Modifier.padding(top = Metric.gap), onClick = onOpenFolder)
     }
 }
 
@@ -1342,426 +678,6 @@ internal data class BottomLifts(val scrim: Dp, val controls: Dp)
  */
 internal fun bottomLifts(stripHeight: Dp, navInset: Dp) =
     BottomLifts(scrim = stripHeight, controls = maxOf(stripHeight, navInset))
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun DirectoryScreen( // internal: the Entry Flow hierarchy is asserted by EntryFlowUiTest (demo mode)
-    repo: PocketRepository,
-    onOpenFleet: () -> Unit = {},
-    onOpenInbox: () -> Unit = {},
-) {
-    // Search is a MODE of this screen now (issue #260): the field lives in the title row while it is open,
-    // and collapsing it clears the query — so the filtered-empty state can only ever be reached from a
-    // search that is visibly on screen, never inherited from a field nobody can see. The transitions live
-    // in [ProjectSearch] so that invariant is pinned without a screen.
-    var search by remember { mutableStateOf(ProjectSearch()) }
-    val query = search.query
-    var showHelp by remember { mutableStateOf(false) }
-    if (showHelp) {
-        NavBarPadded { HelpCenterScreen(HelpEntryPoint.PROJECTS, onBack = { showHelp = false }) }
-        return
-    }
-    var showSettings by remember { mutableStateOf(false) }
-    if (showSettings) { NavBarPadded { SettingsScreen(repo, onBack = { showSettings = false }) }; return } // full-screen, replaces this screen
-    // The docked strip opens this sheet. Rendered at the overlay END of the screen's Box (with the other
-    // sheets), NOT here — composed this early it painted UNDER the FAB stack/scrim (same z-order bug as
-    // the strip itself).
-    var showQuota by remember { mutableStateOf(false) }
-    // Pull-to-refresh remains available here; the app-level foreground poll keeps the same directory
-    // truth fresh while Projects, Sessions, Chat, Settings, or an overlay is mounted (#239).
-
-    // The landing reveal, claimed ONCE (issue #261): the first list to reach the screen animates in behind
-    // the fading skeleton; every later visit — and every refresh of this one — gets the rows unwrapped.
-    val reduceMotion = LocalReduceMotion.current
-    val landingGate = LocalProjectsLanding.current
-    val landing = remember { landingGate.claimFirstLanding(reduceMotion) }
-
-    val tree = repo.treeView.value
-    val dirsSnapshot = repo.directories.toList()
-    val agentFilter = repo.agentFilter.value
-    val visibleDirs = remember(dirsSnapshot, agentFilter) { filterDirectoriesByAgent(dirsSnapshot, agentFilter) }
-    val root = remember(visibleDirs) { treeRoot(visibleDirs) }
-    val browse = repo.browsePath.value
-    // a browse path the daemon no longer has (dirs changed) falls back to root
-    val base = remember(visibleDirs, browse, root) {
-        browse?.takeIf { b -> visibleDirs.any { it.path == b || it.path.startsWith(b + sepOf(b)) } } ?: root // sep-aware: a Windows daemon's paths use '\' (issue #19/#22 — tree drill-in)
-    }
-    val treeMode = tree && query.isBlank() // filtering or flat mode both render the flat grouped list
-
-    val openSessionsLabel = stringResource(Res.string.dir_open_sessions)
-    val projectsLabel = stringResource(Res.string.dir_projects)
-    val activeLabel = stringResource(Res.string.dir_active)
-    val pinnedLabel = stringResource(Res.string.dir_pinned)
-    val currentProjectLabel = stringResource(Res.string.dir_current_project)
-    // drilled into a folder → the header names where you are (folder name); root keeps the section title.
-    // This stops the big title and the in-list "Projects" label from both reading "Projects" while drilled in.
-    // Reuse crumbs() (the breadcrumb's helper) so the title and breadcrumb tail stay identical by construction.
-    val headerTitle = if (treeMode && base != root) crumbs(base).lastOrNull() ?: projectsLabel else projectsLabel
-    val pinnedSnapshot = repo.pinnedPaths.toList()
-    val flatRows = remember(visibleDirs, query, pinnedSnapshot, openSessionsLabel, projectsLabel) {
-        buildDirRows(visibleDirs, query, pinnedSnapshot, pinnedLabel, openSessionsLabel, projectsLabel)
-    }
-    // stable row identities: a snapshot that adds/removes rows above the viewport must not move what is on screen
-    val flatKeys = remember(flatRows) { dirRowKeys(flatRows) }
-    // at the root, also surface projects OUTSIDE it (other drives / off-home) as plain leaves
-    val treeRows = remember(visibleDirs, base, root) { buildTree(visibleDirs, base, includeOrphans = base == root) }
-    // when drilled into a folder that is itself a project, buildTree leads with its own leaf — split it out
-    // as the "current project" row (the rest are its subfolders). Computed once here, not per recomposition.
-    val currentLeaf = remember(treeRows, base, root) {
-        (treeRows.firstOrNull() as? TreeRow.Leaf)?.takeIf { base != root && it.entry.path == base }
-    }
-    val childRows = remember(treeRows, currentLeaf) { if (currentLeaf != null) treeRows.drop(1) else treeRows }
-    val live = remember(visibleDirs) { visibleDirs.filter { it.open || it.busy }.flatMap(::expandLiveSessions) } // ACTIVE: one row per live session
-    // pinned projects shown at the tree root (in pin order, present-only) — mirrors the flat Pinned section
-    val pinned = remember(visibleDirs, pinnedSnapshot) { pinnedEntries(visibleDirs, pinnedSnapshot) }
-    // long-press a project → a small sheet to pin/unpin it
-    var actionTarget by remember { mutableStateOf<DirectoryEntry?>(null) }
-    // "+" → type an arbitrary path to start a session in a folder with no prior history (issue #7)
-    var showNewPath by remember { mutableStateOf(false) }
-    var newPathTarget by remember { mutableStateOf<String?>(null) }
-    // "open a project folder" browser (issue #152): the "+" entries land here
-    var showDirPicker by remember { mutableStateOf(false) }
-    val openFolderEntry = { showDirPicker = true }
-    // the FAB's sheet (issue #260) — the screen's one new-task entry
-    var showNewTask by remember { mutableStateOf(false) }
-    // The docked allowance strip's measured height. The bottom overlays (FAB scrim, FAB stack, archive
-    // toast) are aligned to the WHOLE screen's bottom edge, which is the strip's row once a snapshot is
-    // in hand — without this lift the opaque end of the scrim paints straight over the strip (the phone
-    // bug: skeleton showed it, the landed list "swallowed" it). 0 when the strip is absent, so the
-    // no-snapshot layout stays pixel-identical.
-    var quotaStripPx by remember { mutableStateOf(0) }
-    val lifts = bottomLifts(
-        stripHeight = with(LocalDensity.current) { quotaStripPx.toDp() },
-        navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-    )
-
-    // typing in the filter then scrolling the list dismisses the keyboard (fires once per scroll gesture)
-    val focus = LocalFocusManager.current
-    val listState = rememberLazyListState()
-    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) focus.clearFocus() }
-    val approvalCount = repo.fleetAttention().size
-    val approvalsRefreshing = repo.fleetMachines().any { it.pending > 0 && it.status != MachineStatus.ONLINE }
-    // Bottom clearance is now the sum of two stacked controls: the approval pill (when anything waits) and
-    // the new-task FAB. Without this the last project row sits UNDER the FAB and its gradient — reachable
-    // only by over-scrolling, which on a short list is not possible at all.
-    val fabClearance = 92.dp
-    val approvalClearance = (if (approvalCount > 0) 72.dp else 0.dp) + fabClearance
-
-    Box(Modifier.fillMaxSize()) {
-    // ── the header (Master v2): title + Computers/overflow, then the machine state ──
-    // The machine line is no longer its own tap target: the Computers control beside the title is THE
-    // fleet doorway now, and it carries the same real waiting count the old chevron did.
-    ProjectsHeader(
-        title = headerTitle,
-        phase = repo.phase.value,
-        machine = repo.paired.value?.displayName(),
-        fleetWaiting = approvalCount,
-        updateAvailable = repo.versionStatus.value.anyBehind,
-        onOpenComputers = onOpenFleet,
-        onHelp = { showHelp = true },
-        onSettings = { showSettings = true },
-        onMemos = if (repo.memoFeatureOn.value) ({ repo.openMemos() }) else null,
-        searchOpen = search.open,
-        query = query,
-        onQueryChange = { search = search.typed(it) },
-        onOpenSearch = { search = search.expanded() },
-        onCloseSearch = { search = search.collapsed() },
-    ) {
-        // NOTE: the "was ready and dropped → keep the list under a slim warning" banner is NOT repeated
-        // here. The root already renders exactly one Reconnecting strip above every content screen, and a
-        // second copy on Projects would be the same sentence twice. Computer offline never reaches this
-        // list outside Chat — ConnectionGate routes it to the recovery surface instead.
-        // ── breadcrumb (tree, drilled below root) ──
-        if (treeMode && base != root) {
-            // labels + real drill targets anchored at root — a reconstruction from display labels broke
-            // whenever root was deeper than one segment (common-prefix roots like /opt/x or C:\dev)
-            val segs = remember(base, root) { crumbTargets(base, root) }
-            Breadcrumb(
-                segs.map { it.first },
-                onUp = { repo.browsePath.value = segs.getOrNull(segs.size - 2)?.second?.takeIf { it != root } },
-                onSegment = { i -> repo.browsePath.value = segs.getOrNull(i)?.second?.takeIf { it != root } },
-            )
-        }
-        SessionsOpeningStrip(repo)
-        // weight instead of fillMaxSize so the docked allowance strip below can claim its 48dp. With the
-        // strip absent (no snapshot) this is the identical measurement: a lone weighted child in a Column
-        // gets exactly the remaining height fillMaxSize was taking.
-        PullToRefreshBox(isRefreshing = repo.refreshing.value, onRefresh = { repo.refreshDirectories() }, modifier = Modifier.fillMaxWidth().weight(1f)) {
-            // #250: one classifier decides WHICH empty state, so no branch can print «matched ""» or offer a
-            // button that clears a filter the user never set. `nothingToShow` keeps both old conditions.
-            val nothingToShow = visibleDirs.isEmpty() || (!treeMode && flatRows.isEmpty())
-            val emptyKind = dirEmptyKind(
-                loaded = repo.directoriesLoaded.value,
-                reportedCount = repo.directories.size,
-                nothingToShow = nothingToShow,
-                query = query,
-                agentFiltered = !agentFilterIsAll(agentFilter),
-            )
-            when {
-                emptyKind == DirEmptyKind.NO_PROJECTS ->
-                    EmptyDirectories({ repo.refreshDirectories() }, openFolderEntry)
-                emptyKind == DirEmptyKind.AGENT_FILTERED ->
-                    NoAgentMatches(agentFilter, onClear = { repo.clearAgentFilter() }, onOpenFolder = openFolderEntry)
-                emptyKind == DirEmptyKind.NO_QUERY_MATCH ->
-                    NoMatches(query, onClear = { search = search.collapsed() }, onOpenFolder = openFolderEntry)
-                treeMode -> LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = approvalClearance),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item(key = "tmux") { dev.ccpocket.app.ui.tmux.TmuxSection(repo) }
-                    // The view-mode toggle rides the FIRST section label (issue #260): it used to sit in the
-                    // search row, which no longer exists. `firstLabel` is claimed at list-BUILD time (this
-                    // lambda runs top-to-bottom on every rebuild), never from inside an item's composable —
-                    // item bodies compose lazily and out of order, so a flag flipped there would land on
-                    // whichever row scrolled into view first.
-                    var toggleFree = true
-                    fun claimToggle(): Boolean = toggleFree.also { toggleFree = false }
-                    // the landing reveal's running order (issue #261) — claimed at list-BUILD time for the
-                    // same reason the toggle is: an index taken inside an item body would follow scrolling,
-                    // not the list, and the cascade would replay from wherever the eye happens to be
-                    var revealSeq = 0
-                    fun reveal(n: Int = 1): Int = revealSeq.also { revealSeq += n }
-                    if (base == root) { // PINNED + ACTIVE pinned on top at root
-                        if (pinned.isNotEmpty()) {
-                            val withToggle = claimToggle()
-                            val at = reveal()
-                            item { LandingReveal(at, landing) { SectionLabel(pinnedLabel, withToggle, tree) { repo.setTreeView(!tree) } } }
-                            val base0 = reveal(pinned.size)
-                            itemsIndexed(pinned, key = { _, e -> "p:" + e.path }) { i, e -> LandingReveal(base0 + i, landing) { ProjectCell(repo, e, showPath = true, direct = true, onLongPress = { actionTarget = e }, onNewSession = { newPathTarget = e.path }) } }
-                        }
-                        if (live.isNotEmpty()) {
-                            val withToggle = claimToggle()
-                            val at = reveal()
-                            item { LandingReveal(at, landing) { SectionLabel(activeLabel, withToggle, tree) { repo.setTreeView(!tree) } } }
-                            // key carries the session too — expansion can put the same project here several times
-                            val base0 = reveal(live.size)
-                            itemsIndexed(live, key = { _, e -> "a:" + e.path + ":" + (e.activeSessionId ?: "") }) { i, e -> LandingReveal(base0 + i, landing) { ProjectCell(repo, e, showPath = true, direct = true, onLongPress = { actionTarget = e }, onNewSession = { newPathTarget = e.path }) } }
-                        }
-                        if (pinned.isNotEmpty() || live.isNotEmpty()) {
-                            val at = reveal()
-                            item { LandingReveal(at, landing) { Label(projectsLabel) } }
-                        }
-                    }
-                    // drilled into a folder that is itself a project → its own sessions lead as "current project"
-                    if (currentLeaf != null) {
-                        val withToggle = claimToggle()
-                        val atLabel = reveal()
-                        item { LandingReveal(atLabel, landing) { SectionLabel(currentProjectLabel, withToggle, tree) { repo.setTreeView(!tree) } } }
-                        val atLeaf = reveal()
-                        item(key = "cur:" + currentLeaf.entry.path) {
-                            val e = currentLeaf.entry
-                            LandingReveal(atLeaf, landing) {
-                                LeafRow(e, pinned = repo.isPinned(e.path), onLongPress = { actionTarget = e }, onNewSession = { newPathTarget = e.path }) { repo.openProject(e) }
-                            }
-                        }
-                        val atTail = reveal()
-                        item { LandingReveal(atTail, landing) { Label(projectsLabel) } }
-                    }
-                    // a root with neither pins nor live sessions prints no label at all — the toggle still
-                    // needs a home, or the only way back to the flat list would be to pin something first
-                    if (claimToggle()) {
-                        val at = reveal()
-                        item { LandingReveal(at, landing) { SectionLabel(null, true, tree) { repo.setTreeView(!tree) } } }
-                    }
-                    val childBase = reveal(childRows.size)
-                    itemsIndexed(childRows, key = { _, r -> when (r) { is TreeRow.Folder -> "f:" + r.path; is TreeRow.Leaf -> "l:" + r.entry.path } }) { i, r ->
-                        LandingReveal(childBase + i, landing) {
-                            when (r) {
-                                is TreeRow.Folder -> {
-                                    val proj = r.project
-                                    FolderRow(
-                                        name = r.name,
-                                        project = proj,
-                                        pinned = proj != null && repo.isPinned(proj.path),
-                                        onLongPress = proj?.let { e -> { actionTarget = e } },
-                                    ) { repo.browsePath.value = r.path }
-                                }
-                                is TreeRow.Leaf -> {
-                                    val e = r.entry
-                                    LeafRow(e, pinned = repo.isPinned(e.path), onLongPress = { actionTarget = e }, onNewSession = { newPathTarget = e.path }) { repo.openProject(e) }
-                                }
-                            }
-                        }
-                    }
-                }
-                else -> LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = approvalClearance),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item(key = "tmux") { dev.ccpocket.app.ui.tmux.TmuxSection(repo) }
-                    // same rule as the tree list: the toggle rides the first header, and gets a bare row of
-                    // its own when the flat list leads straight into project rows (no pins, no live sessions)
-                    val leadingHeader = flatRows.firstOrNull() is DirRow.Header
-                    // the bare toggle row, when it exists, is row 0 of the landing cascade
-                    val flatBase = if (leadingHeader) 0 else 1
-                    if (!leadingHeader) item(key = "toggle") { LandingReveal(0, landing) { SectionLabel(null, true, tree) { repo.setTreeView(!tree) } } }
-                    itemsIndexed(flatRows, key = { i, _ -> flatKeys[i] }) { i, row ->
-                        LandingReveal(flatBase + i, landing) {
-                            when (row) {
-                                is DirRow.Header -> SectionLabel(row.label, leadingHeader && i == 0, tree) { repo.setTreeView(!tree) }
-                                is DirRow.Dir -> ProjectCell(
-                                    repo, row.entry, showPath = row.showPath, direct = row.direct,
-                                    onLongPress = { actionTarget = row.entry },
-                                    onNewSession = { newPathTarget = row.entry.path },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // Direction B's docked strip: outside the scrolling list, permanent, zero height when there is
-        // no snapshot. Last child of the header's Column, so it sits on the window's bottom edge.
-        // Measured so the bottom overlays (scrim / FABs / toast) lift off it instead of painting over it.
-        Box(Modifier.fillMaxWidth().onSizeChanged { quotaStripPx = it.height }) {
-            QuotaStrip(repo) { showQuota = true }
-        }
-    }
-        // ── the bottom-right stack: the approval pill above the new-task FAB ──
-        // Both want the same corner. The FAB anchors it (it is always there and always means the same
-        // thing); the pill stacks above, so a growing approval queue never displaces the primary action.
-        // Hidden while searching: the field owns the screen then, and the list under it is the answer.
-        if (!search.open) {
-            // The scrim under the stack. Not decoration: the list scrolls beneath the FAB, and without it
-            // the last row reads as struck through by the circle. Fading the rows out is also what says
-            // there is more list down there. Untouchable, so it never steals a row's tap.
-            // Shown ONLY while rows actually continue beneath (owner feedback on #260): at the end of the
-            // list — and on a short list, always — nothing would be struck through, and the scrim stacked
-            // on the 92dp clearance read as a dead band of wasted space.
-            val scrimAlpha by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, label = "fabScrim")
-            if (scrimAlpha > 0f) Box(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = lifts.scrim).fillMaxWidth().height(96.dp)
-                    .graphicsLayer { alpha = scrimAlpha }
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.62f to Tok.base, 1f to Tok.base)),
-            )
-            Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = Metric.gutter, bottom = Metric.gutter + lifts.controls),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(Metric.gap),
-            ) {
-                ApprovalQueueFab(count = approvalCount, refreshing = approvalsRefreshing, onClick = onOpenInbox)
-                NewTaskFab { showNewTask = true }
-            }
-        }
-        if (showNewTask) NewTaskSheet(
-            repo = repo,
-            dirs = visibleDirs,
-            // the picker's pinned bottom row is the SAME doorway the removed standalone row used — one
-            // implementation, reached from where the choice is actually being made
-            onBrowseOther = { showNewTask = false; openFolderEntry() },
-            onDismiss = { showNewTask = false },
-        )
-        if (showQuota) QuotaSheet(repo) { showQuota = false }
-        // Entering the new conversation needs no navigation call: the root router renders ChatScreen the
-        // moment convoId lands, and the sheet closed on send — so a delivered prompt IS the chat opening.
-        // The FAILURE direction is the one that needs wiring: nothing opened, so this screen is still here
-        // and the sheet has to come back carrying the draft and one inline line saying what happened.
-        LaunchedEffect(repo.newTaskError.value) { if (repo.newTaskError.value != null) showNewTask = true }
-        actionTarget?.let { t -> ProjectActionsSheet(repo, t) { actionTarget = null } }
-        if (showNewPath) NewPathSheet(
-            // drilled into a folder → seed it as the parent so the user types only the new project's name (issue #7)
-            parent = base.takeIf { it.length > 1 }, // seed the current location (root prefix or a drilled folder) so "type the rest of the path" is obvious (#32/#7)
-            agent = repo.sessionDefaultAgent,
-            mode = repo.defaultMode.value,
-            onDismiss = { showNewPath = false },
-            onOptions = { p -> showNewPath = false; newPathTarget = p },
-        ) { p -> showNewPath = false; repo.openSession(p) } // one tap: start with the defaults right away
-        // "open a project folder" (issue #152): browse the computer's home and start a session in ANY
-        // existing directory — same two bottom actions as NewPathSheet (defaults chip → picker; primary →
-        // open right away), and the manual sheet stays one tap away for off-home paths
-        if (showDirPicker) DirectoryPickerSheet(
-            repo,
-            onDismiss = { showDirPicker = false },
-            onTypePath = { showDirPicker = false; showNewPath = true },
-            onOptions = { p -> showDirPicker = false; newPathTarget = p },
-            onStart = { p -> showDirPicker = false; repo.openSession(p) },
-        )
-        // wants a different agent/mode for the new path → the standard picker, then open the session there
-        newPathTarget?.let { path ->
-            // the sheet's catalog is for the project being created in — never the still-open session's directory
-            LaunchedEffect(path) { repo.fetchModels(AgentKind.CLAUDE, targetWorkdir = path) }
-            StartSessionModeSheet(
-                workdir = path,
-                selected = repo.defaultMode.value,
-                selectedNativeMode = repo.defaultPermissionMode.value,
-                agent = repo.sessionDefaultAgent,
-                computer = repo.paired.value?.displayName(),
-                autoAvailable = repo.supportsPermissionMode(dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO),
-                availableAgents = repo.availableAgents,
-                modelsFor = { a -> repo.newSessionModelChoices(a) },
-                defaultModelFor = { a -> repo.defaultModelFor(a) },
-                modelsNoteFor = { a -> codexCatalogNote(a, repo.modelListFor(a)) },
-                modelsStatusFor = { a -> codexCatalogStatus(a, repo.modelListFor(a), repo.agentModelsRefreshing[a] == true, repo.isModelListPreview(a)) },
-                onRefreshModels = { a -> repo.refreshModels(a, targetWorkdir = path) },
-                modePresetsFor = { a -> repo.modePresetsFor(a) },
-                agentPresetsFor = { a -> repo.agentPresetsFor(a) },
-                fullAccessConfirmed = repo.fullAccessConfirmed.value,
-                onFullAccessConfirmed = repo::acknowledgeFullAccess,
-                onAgentPicked = { a -> repo.fetchModels(a, targetWorkdir = path) },
-                onPick = { m, a, native, model, preset ->
-                    newPathTarget = null
-                    repo.setDefaultAgent(a)
-                    repo.openSession(
-                        path, startMode = m, agent = a, startPermissionMode = native,
-                        startModel = model, startAgentPreset = preset,
-                    )
-                },
-                onDismiss = { newPathTarget = null },
-            )
-        }
-    }
-}
-
-/** Start a session in a folder that has no prior cc-pocket/claude history by typing its absolute path (issue #7).
- *  The daemon validates the path is a readable directory; a not-yet-created folder can be made first via the
- *  in-chat terminal. [onStart] opens the session immediately with the default agent/mode (shown on the chip);
- *  [onOptions] routes the path through the full new-session picker instead. */
-@Composable
-private fun NewPathSheet(
-    parent: String?, agent: AgentKind, mode: PermissionMode,
-    onDismiss: () -> Unit, onOptions: (String) -> Unit, onStart: (String) -> Unit,
-) {
-    // drilled into a folder → seed the field with "<folder>/" and park the cursor at the end, so the user types
-    // only the new project's leaf name. sepOf() keeps a Windows daemon's "\" paths native (issue #7).
-    var field by remember(parent) {
-        val seed = parent?.let { it.trimEnd('/', '\\') + sepOf(it) } ?: ""
-        mutableStateOf(TextFieldValue(seed, selection = TextRange(seed.length)))
-    }
-    val trimmed = field.text.trim()
-    // drop a trailing separator so we never open a session at "/foo/bar/", but keep a bare root ("/") intact
-    val target = trimTrailingSep(trimmed)
-    val looksAbsolute = looksAbsolutePath(trimmed)
-    PocketSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 16.dp, top = 4.dp)) {
-            Text(stringResource(Res.string.new_path_title), color = Tok.tx, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(Res.string.new_path_sub), color = Tok.muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
-            OutlinedTextField(
-                field, { field = it },
-                placeholder = { Text("/Users/me/new-project", fontFamily = FontFamily.Monospace, fontSize = 13.sp) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { if (looksAbsolute) onStart(target) }),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp).alpha(if (looksAbsolute) 1f else 0.4f),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // default agent+mode preview; tap → the full picker for this path (52dp to pair with the button)
-                SessionDefaultsChip(agent, mode, Modifier.height(52.dp), enabled = looksAbsolute) { onOptions(target) }
-                SheetButton(
-                    stringResource(Res.string.new_path_start),
-                    Modifier.weight(1f),
-                    bg = Tok.accent, fg = Tok.base,
-                ) { if (looksAbsolute) onStart(target) }
-            }
-        }
-    }
-}
 
 /** "/" autocomplete: the query while the user is still typing the command word (no space yet), else null. */
 internal fun slashQueryOf(input: String): String? =
@@ -1846,76 +762,6 @@ private fun ImeFollower(listState: LazyListState, repo: PocketRepository, pinned
     }
 }
 
-/** The Projects screen's answer to "I tapped a project and nothing happened": the tap only sends the
- *  request, so say it is in flight, and say so plainly when the computer has not answered in time. A reply
- *  that lands within [SESSIONS_OPENING_GRACE_MS] never shows the strip at all. */
-@Composable
-private fun SessionsOpeningStrip(repo: PocketRepository) {
-    val opening = repo.sessionsOpening.value ?: return
-    var shown by remember(opening.dir) { mutableStateOf(false) }
-    LaunchedEffect(opening.dir) { delay(SESSIONS_OPENING_GRACE_MS); shown = true }
-    if (!shown && !opening.timedOut) return
-    val name = opening.dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { opening.dir }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Tok.surface)
-            .then(if (opening.timedOut) Modifier.clickable { repo.listSessions(opening.dir) } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!opening.timedOut) {
-            CircularProgressIndicator(Modifier.size(14.dp), color = Tok.accent, strokeWidth = 2.dp)
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            stringResource(if (opening.timedOut) Res.string.dir_sessions_open_timeout else Res.string.dir_sessions_opening, name),
-            color = if (opening.timedOut) Tok.tx2 else Tok.muted, fontSize = 12.5.sp, lineHeight = 17.sp,
-            style = tightCenter(12.5.sp), modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private const val SESSIONS_OPENING_GRACE_MS = 400L
-
-/** Tap a project: jump straight into its live session when one is running, else open its session list.
- *  The resume pins the session's OWN backend (liveAgent) — the default-agent preference must not decide
- *  how someone else's live session is re-opened. */
-private fun PocketRepository.openProject(e: DirectoryEntry) {
-    val sid = e.activeSessionId
-    if (e.open && sid != null) openSession(e.path, sid, title = e.activeSessionTitle, agent = liveAgent(e)) else listSessions(e.path)
-}
-
-/** A project row: jumps into the live session (when [direct] and running) or opens its session list.
- *  [onNewSession] is the trailing ＋ (issue #199) — start a session in THIS project without first
- *  walking into its session list. Null hides it. */
-@Composable
-private fun ProjectCell(
-    repo: PocketRepository,
-    e: DirectoryEntry,
-    showPath: Boolean,
-    direct: Boolean,
-    onLongPress: (() -> Unit)? = null,
-    onNewSession: (() -> Unit)? = null,
-) {
-    val sid = e.activeSessionId
-    val pinned = repo.isPinned(e.path)
-    when {
-        direct && e.open && sid != null ->
-            // the 历史 badge lists this project's sessions (issue #49) — the row itself keeps auto-resuming
-            LiveProjectCell(e, pinned, onLongPress, onBrowse = { repo.listSessions(e.path) }, onNewSession = onNewSession) { repo.openProject(e) }
-        else -> DirCell(e.name.ifBlank { e.path }, if (showPath) tilde(e.path) else null, indent = false, pinned = pinned, worktreeOf = e.worktreeOf, onLongPress = onLongPress, onNewSession = onNewSession) { repo.listSessions(e.path) }
-    }
-}
-
-/** The ＋ that starts a session right where the project name is (issue #199): same terracotta as every
- *  other "new session" call to action, sized as a real 32dp touch target inside a dense list row. */
-@Composable
-private fun NewSessionGlyph(onClick: () -> Unit) {
-    Icon(
-        Icons.Rounded.Add, stringResource(Res.string.new_session_here), tint = Tok.accent,
-        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(7.dp),
-    )
-}
-
 /** Long-press a project → pin it to the top, or unpin it. Small sheet, mirrors the app's other actions. */
 internal fun projectActionAgents(e: DirectoryEntry): List<AgentKind> {
     val active = e.activeSessions.map { it.agent }.distinct()
@@ -1923,45 +769,6 @@ internal fun projectActionAgents(e: DirectoryEntry): List<AgentKind> {
         .distinct()
         .sortedBy { it.ordinal }
 }
-
-@Composable
-private fun ProjectActionsSheet(repo: PocketRepository, e: DirectoryEntry, onDismiss: () -> Unit) {
-    val pinned = repo.isPinned(e.path)
-    val agents = remember(e.activeSessions, e.sessionAgents) { projectActionAgents(e) }
-    PocketSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp, top = 4.dp)) {
-            Text(e.name.ifBlank { e.path }, color = Tok.tx, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            TailPathText(e.path, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-            if (agents.isNotEmpty()) {
-                Row(
-                    Modifier.padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // label sits next to the AgentTag pills — tightCenter or it rides off their center (CLAUDE.md)
-                    Text(stringResource(Res.string.label_agent), color = Tok.muted, fontSize = 12.sp, style = tightCenter(12.sp))
-                    agents.forEach { AgentTag(it) }
-                }
-            }
-            Row(
-                Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Tok.surface)
-                    .clickable { repo.togglePin(e.path); onDismiss() }.padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null, tint = Tok.accent, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(if (pinned) Res.string.unpin_project else Res.string.pin_project),
-                    color = Tok.tx, fontSize = 14.5.sp, fontWeight = FontWeight.Medium,
-                    style = tightCenter(14.5.sp),
-                )
-            }
-        }
-    }
-}
-
-/** A small filled pin marking a project that's pinned to the top. */
-@Composable
-private fun PinGlyph() = Icon(Icons.Filled.PushPin, null, tint = Tok.accent, modifier = Modifier.size(13.dp))
 
 /** The terracotta "history" pill shown on a dir/folder/leaf that has Claude history. (internal: the
  *  #152 DirectoryPicker stamps the same pill on browsed folders that are already projects.) */
@@ -1972,48 +779,6 @@ internal fun HistoryBadge(onClick: (() -> Unit)? = null) {
         stringResource(Res.string.history_badge), color = Tok.accent, fontSize = 10.5.sp, style = tightCenter(10.5.sp),
         modifier = (if (onClick != null) base.clickable(onClick = onClick) else base).padding(horizontal = 8.dp, vertical = 3.dp),
     )
-}
-
-/**
- * The gear, with an accent dot when this app or the connected daemon is behind (issue #200). Settings is
- * where the versions and the update instructions live, so the nudge rides the entry to them rather than
- * interrupting with a banner — the whole point of the issue is that people don't KNOW they're stale, not
- * that they need blocking. Nothing to show until a version-reporting daemon has said so.
- */
-@Composable
-private fun SettingsIconButton(repo: PocketRepository, size: Dp, onClick: () -> Unit) {
-    IconButton(onClick, modifier = Modifier.size(size)) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Settings, stringResource(Res.string.settings_open), tint = Tok.tx2, modifier = Modifier.size(20.dp))
-            if (repo.versionStatus.value.anyBehind) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp)
-                        .size(7.dp).clip(CircleShape).background(Tok.accent),
-                )
-            }
-        }
-    }
-}
-
-/** Flat ⇄ tree view-mode toggle (top-bar right). Tapping flips the persisted mode. */
-@Composable
-private fun ViewToggle(tree: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(Tok.surface).border(1.dp, Tok.hair, RoundedCornerShape(9.dp))
-            .clickable(onClick = onToggle).padding(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ViewSeg(on = !tree, icon = Icons.Rounded.Reorder)
-        ViewSeg(on = tree, icon = Icons.Rounded.AccountTree)
-    }
-}
-
-@Composable
-private fun ViewSeg(on: Boolean, icon: ImageVector) {
-    Box(
-        Modifier.size(width = 30.dp, height = 26.dp).clip(RoundedCornerShape(7.dp)).then(if (on) Modifier.background(Tok.accent) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = if (on) Tok.base else Tok.tx2, modifier = Modifier.size(16.dp)) }
 }
 
 /** Path breadcrumb shown when drilled into a subfolder: back ‹ + tappable mono segments (current bolded).
@@ -2035,172 +800,6 @@ internal fun Breadcrumb(segs: List<String>, onUp: () -> Unit, onSegment: (Int) -
             )
             if (!last) Text("›", color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, style = tightCenter(12.sp))
         }
-    }
-}
-
-/**
- * A folder row in the tree — tap drills in. [project] != null means the folder is ALSO a project
- * (history/running hint shown); drilling in surfaces its own sessions as the "current project" row at
- * the top of that level, so it's reachable without the row itself hijacking the drill gesture.
- */
-@Composable
-private fun FolderRow(
-    name: String,
-    project: DirectoryEntry?,
-    pinned: Boolean,
-    onLongPress: (() -> Unit)?,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(horizontal = 4.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Folder, null, tint = Tok.tx2, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(name, color = Tok.tx, fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tightCenter(13.5.sp), modifier = Modifier.weight(1f))
-        if (pinned) { PinGlyph(); Spacer(Modifier.width(8.dp)) }
-        if (project != null) {
-            if (project.open || project.busy) {
-                PulseDot(Tok.accent, size = 6.dp)
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(Res.string.running), color = Tok.accent, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, style = tightCenter(10.5.sp))
-                Spacer(Modifier.width(8.dp))
-            } else {
-                HistoryBadge()
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Tok.muted, modifier = Modifier.size(18.dp))
-    }
-}
-
-/** A project-leaf row in the tree — opens its session list (or jumps into the live session). */
-@Composable
-private fun LeafRow(e: DirectoryEntry, pinned: Boolean, onLongPress: (() -> Unit)?, onNewSession: (() -> Unit)? = null, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(start = 4.dp, end = if (onNewSession != null) 0.dp else 4.dp, top = 13.dp, bottom = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("⑂", color = Tok.accent, fontSize = 14.sp, style = tightCenter(14.sp), modifier = Modifier.padding(end = 9.dp)) // project marker
-        Text(e.name.ifBlank { e.path }, color = Tok.tx, fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tightCenter(13.5.sp), modifier = Modifier.weight(1f))
-        if (pinned) { PinGlyph(); Spacer(Modifier.width(8.dp)) }
-        if (e.open || e.busy) {
-            PulseDot(Tok.accent, size = 6.dp)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(Res.string.running), color = Tok.accent, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, style = tightCenter(10.5.sp))
-            Spacer(Modifier.width(8.dp))
-        }
-        e.gitBranch?.let {
-            Text(it, color = Tok.tx2, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, maxLines = 1, style = tightCenter(11.5.sp))
-            Spacer(Modifier.width(8.dp))
-        }
-        if (e.hasSessions) HistoryBadge()
-        onNewSession?.let { NewSessionGlyph(it) }
-    }
-}
-
-@Composable
-private fun DirCell(
-    name: String,
-    path: String?,
-    indent: Boolean,
-    pinned: Boolean = false,
-    /** #281 Screen D: the main worktree this directory is a linked checkout OF; null for an ordinary
-     *  folder. A one-line annotation, deliberately NOT a regrouping of the list — the family view is
-     *  the worktree surface's job, this only stops a `-worktrees/` row looking like a stray project. */
-    worktreeOf: String? = null,
-    onLongPress: (() -> Unit)? = null,
-    onNewSession: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = if (indent) 16.dp else 0.dp)
-            .clip(RoundedCornerShape(10.dp)).background(Tok.surface).combinedClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onNewSession != null) 6.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(name, color = Tok.tx, fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1)
-            if (path != null) Text(path, color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
-            if (worktreeOf != null) WorktreeOfCaption(worktreeOf)
-        }
-        if (pinned) PinGlyph()
-        onNewSession?.let { Spacer(Modifier.width(4.dp)); NewSessionGlyph(it) }
-    }
-}
-
-/** A live session row: the session title leads, the folder + branch demote to metadata — tap resumes it.
- *  [onBrowse] is the secondary affordance (issue #49): open the project's session LIST instead of the
- *  live session, so a running project's history stays reachable — the row tap only ever auto-resumes. */
-@Composable
-private fun LiveProjectCell(
-    e: DirectoryEntry,
-    pinned: Boolean,
-    onLongPress: (() -> Unit)?,
-    onBrowse: (() -> Unit)? = null,
-    onNewSession: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tok.surface)
-            .combinedClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onNewSession != null) 6.dp else 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                e.activeSessionTitle ?: stringResource(Res.string.session_fallback), color = Tok.tx, fontWeight = FontWeight.Medium,
-                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tightCenter(14.sp), modifier = Modifier.weight(1f),
-            )
-            if (pinned) { Spacer(Modifier.width(6.dp)); PinGlyph() }
-            if (onBrowse != null && e.hasSessions) { Spacer(Modifier.width(8.dp)); HistoryBadge(onClick = onBrowse) }
-            Spacer(Modifier.width(8.dp))
-            val active = e.executing || e.busy // background work counts as "running" even when the turn is idle
-            if (active) {
-                PulseDot(Tok.accent)
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(
-                stringResource(if (active) Res.string.running else Res.string.idle),
-                color = if (active) Tok.accent else Tok.muted, fontSize = 11.sp,
-                style = tightCenter(11.sp),
-            )
-            // a running project still gets the ＋: "another session in here", not "resume that one"
-            onNewSession?.let { Spacer(Modifier.width(2.dp)); NewSessionGlyph(it) }
-        }
-        Text(
-            buildString {
-                append(e.name)
-                e.gitBranch?.let { append(" · ⑂ ").append(it) }
-                // a bridge-opened session says so in the list (issue #91): the owner sees at a glance
-                // that an IM bot, not a person, is driving it
-                liveOrigin(e)?.let { append(" · via ").append(it) }
-            },
-            color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        e.worktreeOf?.let { WorktreeOfCaption(it) }
-    }
-}
-
-/** "⎇ part of cc-pocket" — the one-line annotation a linked worktree's row carries (#281 Screen D).
- *  Only the repository's BASENAME: the full path is already on the row above it, and what this line
- *  answers is "which family is this", not "where is it". */
-@Composable
-private fun WorktreeOfCaption(mainWorktreePath: String) {
-    Row(
-        Modifier.padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("⎇", color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-        Text(
-            stringResource(Res.string.wt_part_of, dev.ccpocket.app.data.repoBasename(mainWorktreePath)),
-            color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -2575,7 +1174,6 @@ internal fun SessionsScreen(repo: PocketRepository, onOpenInbox: () -> Unit = {}
                 modelsStatusFor = { a -> codexCatalogStatus(a, repo.modelListFor(a), repo.agentModelsRefreshing[a] == true, repo.isModelListPreview(a)) },
                 onRefreshModels = { a -> repo.refreshModels(a, targetWorkdir = dir) },
                 modePresetsFor = { a -> repo.modePresetsFor(a) },
-                agentPresetsFor = { a -> repo.agentPresetsFor(a) },
                 fullAccessConfirmed = repo.fullAccessConfirmed.value,
                 onFullAccessConfirmed = repo::acknowledgeFullAccess,
                 onAgentPicked = { a -> repo.fetchModels(a, targetWorkdir = dir) },
@@ -2672,9 +1270,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
     var showSessions by remember { mutableStateOf(false) } // stack chip → cross-project session switcher (issue #165)
     var showModeSheet by remember { mutableStateOf(false) }
     var showSessionInfo by remember { mutableStateOf(false) }
-    // header context disclosure (Mobile UI 2.0): collapsed by default so the stream keeps the viewport;
-    // per conversation, so switching sessions never lands you inside the previous one's expanded context
-    var contextExpanded by remember(repo.convoId.value) { mutableStateOf(false) }
     var showQuickActions by remember { mutableStateOf(false) }
     // the long-pressed user turn whose rewind/fork menu is up (issue #282). Reset per conversation:
     // a menu left open across a session switch would act on a message that is no longer on screen.
@@ -2967,105 +1562,48 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
     ImeFollower(listState, repo) { pinned }
     val focus = LocalFocusManager.current
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) focus.clearFocus() } // scrolling dismisses the keyboard
-    // agent terminal chat (V77 tmux): the pane's parsed state (busy / mode / model / effort / dialog) drives
-    // the header, composer and modal sheets; hoisted above the root Box so modal sheets overlay the full screen.
+    // agent terminal chat (V77 tmux): the daemon's parsed TmuxAgentState drives header, composer & sheets.
     val tmuxSession = repo.tmuxBoundSession
     val tmuxId = tmuxSession?.id
-    val tmuxPaneState = if (tmuxId != null) dev.ccpocket.app.ui.tmux.rememberTmuxPane(repo, tmuxId, tmuxSession.agent) else null
+    val tmuxLiveState = if (tmuxSession != null) dev.ccpocket.app.ui.tmux.rememberTmuxLiveState(repo, tmuxSession) else null
     var tmuxSheet by remember(tmuxId) { mutableStateOf(dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // ── header (Mobile UI 2.0 · Core frame 02) ──────────────────────────────────────────────
-            // The title leads and may wrap; everything that used to be crammed onto one mono line is now a
-            // collapsible context region. Only facts the daemon actually supplied appear — no branch (it is
-            // per-session truth, not a project fact), no timestamp, no duration.
             val machineName = repo.paired.value?.displayName()
-            val tmuxPane = tmuxPaneState?.value
+            val tmuxLive = tmuxLiveState?.value
             val modelLabel = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
-            val switchLabel = stringResource(Res.string.switcher_open)
-            val modeLabel = stringResource(
-                if (repo.permissionMode.value == dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO) AUTO_MODE.short
-                else MODE_BY[repo.mode.value]?.short ?: MODES[0].short,
-            )
-            // Grouped, not one fact per line. Listed vertically, an ordinary session's five short facts
-            // plus the path plus the action outgrew the expanded region's bound on a standard iPhone, and
-            // Session info ended up below the fold. Two rows of the SAME facts fit with room to spare.
-            val ordinaryContext = buildList {
-                // what is answering, under which rules, as which model. The model joins only once it is
-                // known — a pre-first-turn session (lazy start #61) has none until init names it (#96).
-                // Chat Rhythm v1: the collapsed header leaves the model out — the composer's model chip is where
-                // it is read and changed, so saying it twice only crowded the header; expanded still states it.
-                val identity = listOf(agentName(repo.sessionAgent.value ?: AgentKind.CLAUDE), modeLabel)
-                add(
-                    ContextLine(
-                        (identity + listOfNotNull(modelLabel.takeIf { it.isNotBlank() })).joinToString(CONTEXT_SEP),
-                        collapsedText = identity.joinToString(CONTEXT_SEP),
-                    ),
+            val headerSubtitle = if (tmuxSession != null) {
+                val tmuxModelName = dev.ccpocket.app.ui.tmux.formatTmuxModelOnly(
+                    tmuxSession.agent, tmuxLive?.model, tmuxLive?.modelId, repo.tmuxModelRaw(tmuxSession.id),
                 )
-                // where this conversation lives: computer, then project folder. Still one control — switch
-                // machines without leaving the chat — and only when a machine is really known; an unpaired
-                // view gets the folder as plain text rather than a switcher that switches nothing.
-                val place = listOfNotNull(machineName, repo.workdir.value?.let(::folderName)?.takeIf { it.isNotBlank() })
-                if (place.isNotEmpty()) {
-                    add(
-                        if (machineName != null) {
-                            ContextLine(place.joinToString(CONTEXT_SEP), onClick = { showSwitcher = true }, clickLabel = switchLabel)
-                        } else {
-                            ContextLine(place.joinToString(CONTEXT_SEP))
-                        },
-                    )
-                }
-                // external trigger source (issue #91): a bridge-opened session says so — the owner should
-                // know an IM bot, not a person, is driving this conversation
-                repo.sessionOrigin.value?.let { add(ContextLine("via $it")) }
-            }
-            val contextLines = if (tmuxSession != null) {
-                val tmuxModelLabel = dev.ccpocket.app.ui.tmux.formatTmuxModelName(
-                    tmuxSession.agent, repo.tmuxModelRaw(tmuxSession.id), tmuxPane?.model, tmuxPane?.effort,
-                )
-                val parts = listOfNotNull(
-                    stringResource(Res.string.tmux_remote_label),
+                val tmuxEffortLabel = dev.ccpocket.app.ui.tmux.formatTmuxEffortDisplay(tmuxLive?.effort)
+                dev.ccpocket.app.ui.tmux.formatTmuxHeaderSubtitle(machineName, tmuxModelName, tmuxEffortLabel)
+            } else {
+                listOfNotNull(
                     machineName?.takeIf { it.isNotBlank() },
-                    tmuxModelLabel?.takeIf { it.isNotBlank() },
-                )
-                listOf(ContextLine(parts.joinToString(CONTEXT_SEP)))
-            } else ordinaryContext
+                    modelLabel.takeIf { it.isNotBlank() },
+                    repo.workdir.value?.let(::folderName)?.takeIf { it.isNotBlank() },
+                ).joinToString(CONTEXT_SEP).takeIf { it.isNotEmpty() }
+            }
             ChatHeader(
                 title = tmuxSession?.label ?: repo.chatTitle.value ?: stringResource(Res.string.chat_title),
-                summary = contextLines,
-                workdir = repo.workdir.value,
-                expanded = contextExpanded,
-                onToggleContext = { contextExpanded = !contextExpanded },
+                subtitle = headerSubtitle,
                 onBack = { repo.saveDraft(repo.workdir.value, composer.text); repo.backToBrowse() },
-                onSessionInfo = { showSessionInfo = true },
-                // Chat Rhythm v1: the expanded facts float over the stream (drawn in the list's box below)
-                // instead of pushing it down — at 320pt and large type the inline region left no transcript
-                panelInline = false,
-                summaryMaxLines = 1,
             ) {
-                // new session from this chat (new-session-from-chat-v1): left of "⋯", 6dp apart, and still here while
-                // observing, when "⋯" leaves. Reachability reads the session list's own source for this computer
-                // (repo.phase, its connection badge; NewSessionDock itself takes none), and Ready is the open path's
-                // own line between "may arrive" and "cannot arrive" (#340).
                 val newSessionAvailable = repo.phase.value == ConnPhase.Ready
                 if (tmuxId == null) NewSessionHeaderButton(
                     available = newSessionAvailable,
                     onClick = {
                         when {
                             !newSessionAvailable -> repo.noteNewSessionUnavailable()
-                            // photos/files staged in this composer would ride the new session's first prompt (it is sent
-                            // through the same composer state), so the sheet doesn't open over them. The button keeps its
-                            // look: greying it as attachments come and go would make the header flicker.
                             repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty() -> repo.noteNewSessionAttachmentsStaged()
                             else -> openNewTask()
                         }
                     },
                 )
-                if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxPane?.busy == true) { showSessionInfo = true }
+                if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive?.busy == true) { showSessionInfo = true }
                 if (!repo.observing.value) {
                     Spacer(Modifier.width(6.dp))
-                    // the streaming chip is gone from here: execution state (issue #52) is now the pinned
-                    // state block below, which states it in words instead of as one more header badge
                     Box(
                         Modifier.size(Metric.touch).clip(CircleShape).clickable { showQuickActions = true },
                         contentAlignment = Alignment.Center,
@@ -3336,16 +1874,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     onReview = onOpenInbox,
                     modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp).padding(top = 8.dp),
                 )
-                // the header's expanded context, as an overlay bounded by this box: it covers the top of the
-                // stream rather than shrinking it, and never reaches the composer below the box
-                if (contextExpanded) {
-                    ChatContextPanel(
-                        summary = contextLines,
-                        workdir = repo.workdir.value,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        onSessionInfo = { showSessionInfo = true },
-                    )
-                }
             }
             // session health (issue #65) no longer gets its own strip here: `sessionDegraded` is the
             // Failure rung of the shared state ladder, so the pinned block above states it once, in the
@@ -3403,11 +1931,11 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         Button({ repo.takeOver() }) { Text(stringResource(Res.string.continue_here)) }
                     }
                 }
-            } else if (tmuxSession != null && tmuxPane != null) {
+            } else if (tmuxSession != null && tmuxLive != null) {
                 dev.ccpocket.app.ui.tmux.TmuxComposer(
                     repo = repo,
                     session = tmuxSession,
-                    pane = tmuxPane,
+                    state = tmuxLive,
                     composer = composer,
                     focusRequester = composerFocus,
                     draftKey = draftKey ?: "",
@@ -3752,12 +2280,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 onDismiss = repo::dismissMicSheet,
             )
         }
-        if (tmuxSession != null && tmuxPaneState != null && tmuxSheet != dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) {
+        if (tmuxSession != null && tmuxLiveState != null && tmuxSheet != dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) {
             dev.ccpocket.app.ui.tmux.TmuxSheetsHost(
                 sheet = tmuxSheet,
                 repo = repo,
                 session = tmuxSession,
-                pane = tmuxPaneState.value,
+                state = tmuxLiveState.value,
                 onSheetChange = { tmuxSheet = it },
                 onPickPhoto = { launchPicker() },
                 onPickFile = { launchFilePicker() },

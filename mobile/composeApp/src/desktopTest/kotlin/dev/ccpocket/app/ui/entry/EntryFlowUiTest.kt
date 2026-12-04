@@ -30,9 +30,6 @@ import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.cancel
-import dev.ccpocket.app.resources.proj_search_cancel
-import dev.ccpocket.app.resources.proj_search
-import dev.ccpocket.app.resources.new_task
 import dev.ccpocket.app.resources.cfg_mode_default
 import dev.ccpocket.app.resources.cfg_mode_full
 import dev.ccpocket.app.resources.cfg_mode_plan
@@ -52,14 +49,10 @@ import dev.ccpocket.app.resources.pair_code_label
 import dev.ccpocket.app.resources.pair_cta
 import dev.ccpocket.app.resources.pair_helper_incomplete
 import dev.ccpocket.app.resources.pair_route_scan
-import dev.ccpocket.app.resources.dir_projects
-import dev.ccpocket.app.resources.proj_help
-import dev.ccpocket.app.resources.proj_more
-import dev.ccpocket.app.resources.proj_open_any
-import dev.ccpocket.app.resources.proj_open_computers
+import dev.ccpocket.app.resources.home_add_computer
+import dev.ccpocket.app.resources.home_sessions_title
 import dev.ccpocket.app.resources.proj_settings
 import dev.ccpocket.app.resources.settings_cat_connections
-import dev.ccpocket.app.resources.support_title
 import dev.ccpocket.app.resources.scan_kept_many
 import dev.ccpocket.app.resources.scan_without_camera
 import dev.ccpocket.app.resources.scan_use_code
@@ -68,8 +61,7 @@ import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.ui.DirectoryPickerSheet
 import dev.ccpocket.app.ui.PairScanRoute
 import dev.ccpocket.app.ui.PairingScreen
-import dev.ccpocket.app.ui.DirectoryScreen
-import dev.ccpocket.app.ui.DirectorySkeleton
+import dev.ccpocket.app.ui.tmux.SessionsHomeScreen
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.AgentModePreset
 import dev.ccpocket.protocol.PermissionMode
@@ -194,198 +186,29 @@ class EntryFlowUiTest {
     private fun SkikoComposeUiTest.target(description: String) =
         onAllNodes(hasContentDescription(description)).onFirst().getUnclippedBoundsInRoot()
 
-    /**
-     * Issue #260 replaced the standalone open-folder ROW with the new-task FAB. What used to be pinned here
-     * — "exactly one doorway, in the content hierarchy" — is now pinned in the other direction: the row is
-     * GONE from this screen (its capability moved into the new-task sheet's project picker), and the FAB is
-     * the one thing on Projects that creates anything.
-     */
     @Test
-    fun projectsCreatesOnlyThroughTheFabAndNoLongerCarriesAnOpenFolderRow() = baseline(
+    fun sessionsHomeShowsMachinesAgentCardsAndAddComputer() = baseline(
         seed = { enterDemo() },
-        content = { DirectoryScreen(it) },
+        content = { SessionsHomeScreen(it) },
     ) {
-        assertEquals(
-            0,
-            onAllNodes(hasText(str(Res.string.proj_open_any))).fetchSemanticsNodes().size,
-            "the standalone open-folder row is gone from Projects — it lives in the new-task project picker",
-        )
-        assertEquals(
-            1,
-            onAllNodes(hasContentDescription(str(Res.string.new_task))).fetchSemanticsNodes().size,
-            "…and exactly one control on this screen creates work",
-        )
-        // the hierarchy: title, then the written machine state, then the work — and the FAB below all of it
-        assertTrue(present(str(Res.string.dir_projects)), "the screen names itself")
-        assertTrue(present("alex-macbook", substring = true), "the machine row names the computer")
-        val title = onAllNodes(hasText(str(Res.string.dir_projects))).onFirst().getUnclippedBoundsInRoot()
-        val machine = onAllNodes(hasText("alex-macbook", substring = true)).onFirst().getUnclippedBoundsInRoot()
-        val fab = target(str(Res.string.new_task))
-        assertTrue(machine.top >= title.top, "the machine state sits under the title")
-        assertTrue(fab.top > machine.bottom, "…and the create action sits below both")
-        assertTrue(fab.width.value >= 47.5f && fab.height.value >= 47.5f, "the FAB is below the 48dp floor: $fab")
-        assertTrue(fab.right.value <= W + 0.5f, "the FAB overflows the ${W}pt viewport at ${fab.right}")
+        assertTrue(present(str(Res.string.home_sessions_title)), "title reads Sessions")
+        assertTrue(present("Studio-MacBook", substring = true), "paired online machine section appears")
+        assertTrue(present("Claude RC"), "Claude RC session card appears")
+        assertTrue(present("Opus 5.5 · High · Plan"), "session card shows model · effort · mode summary")
+        assertTrue(present("42%"), "session card shows context percentage when known")
+        assertTrue(present("Antigravity RC"), "Antigravity RC session card appears")
+        assertTrue(present(str(Res.string.home_add_computer)), "Add computer entry is visible")
+        assertFalse(present("tmux -L", substring = true), "no raw tmux socket mono text on cards")
     }
 
-    /**
-     * Search is a MODE of this screen (issue #260): the icon expands a field in place of the title, and the
-     * FAB steps out of the way while it is open — the field and the primary action never share the frame.
-     *
-     * The other half of the rule — collapsing CLEARS the query — is pinned in `DirListTest` against
-     * [dev.ccpocket.app.ui.ProjectSearch], not here: asserting it through the list would depend on which
-     * rows a LazyColumn happens to have composed at this viewport, which is not what the rule is about.
-     */
     @Test
-    fun searchExpandsInPlaceAndTheFabStepsAside() = baseline(
+    fun sessionsHomeSettingsButtonOpensSettings() = baseline(
         seed = { enterDemo() },
-        content = { DirectoryScreen(it) },
+        content = { SessionsHomeScreen(it) },
     ) {
-        assertEquals(1, onAllNodes(hasContentDescription(str(Res.string.new_task))).fetchSemanticsNodes().size)
-        assertTrue(present(str(Res.string.dir_projects)), "the title owns row 1 while search is collapsed")
-
-        onAllNodes(hasContentDescription(str(Res.string.proj_search))).onFirst().performClick()
+        onAllNodes(hasContentDescription(str(Res.string.proj_settings))).onFirst().performClick()
         advanceFrameAndWait()
-
-        assertEquals(
-            1,
-            onAllNodes(hasTestTag("projects-search")).fetchSemanticsNodes().size,
-            "the field expands in the title row itself, not on a second surface",
-        )
-        assertTrue(present(str(Res.string.proj_search_cancel)), "…with the way back out beside it")
-        assertEquals(
-            0,
-            onAllNodes(hasContentDescription(str(Res.string.new_task))).fetchSemanticsNodes().size,
-            "the FAB hides while the search field owns the screen",
-        )
-
-        onAllNodes(hasText(str(Res.string.proj_search_cancel))).onFirst().performClick()
-        advanceFrameAndWait()
-
-        assertEquals(
-            0,
-            onAllNodes(hasTestTag("projects-search")).fetchSemanticsNodes().size,
-            "cancelling puts the field away",
-        )
-        assertEquals(
-            1,
-            onAllNodes(hasContentDescription(str(Res.string.new_task))).fetchSemanticsNodes().size,
-            "…and the FAB comes back",
-        )
-    }
-
-    @Test
-    fun theHeaderTrailingEdgeCarriesThreeRealControls() {
-        var fleet = 0
-        baseline(seed = { enterDemo() }, content = { DirectoryScreen(it, onOpenFleet = { fleet++ }) }) {
-            // row 1 ends in three page-level controls — search (issue #260, where the always-on filter row
-            // went), the computer doorway, and the overflow, in that order out to the edge
-            val search = target(str(Res.string.proj_search))
-            val computers = target(str(Res.string.proj_open_computers))
-            val more = target(str(Res.string.proj_more))
-            val title = onAllNodes(hasText(str(Res.string.dir_projects))).onFirst().getUnclippedBoundsInRoot()
-            assertTrue(search.left > title.left, "search is on the TRAILING edge, not under the title")
-            assertTrue(computers.left.value >= search.right.value - 0.5f, "the computer doorway follows search")
-            assertTrue(more.left.value >= computers.right.value - 0.5f, "the overflow is the outermost control")
-            for ((name, b) in listOf("Search" to search, "Computers" to computers, "More options" to more)) {
-                assertTrue(b.width.value >= 47.5f && b.height.value >= 47.5f, "$name is below the 48dp floor: $b")
-                assertTrue(b.right.value <= W + 0.5f, "$name overflows the ${W}pt viewport at ${b.right}")
-            }
-            // and the doorway still reaches the SAME fleet route the machine line used to
-            onAllNodes(hasContentDescription(str(Res.string.proj_open_computers))).onFirst().performClick()
-            advanceFrameAndWait()
-            assertEquals(1, fleet, "the computer control opens the existing fleet surface")
-        }
-    }
-
-    @Test
-    fun helpAndSettingsLiveInTheOverflowAndKeepTheirRoutes() = baseline(
-        seed = { enterDemo() },
-        content = { DirectoryScreen(it) },
-    ) {
-        // they are doorways to specialist surfaces: deliberately one tap away, not a leading text band
-        assertFalse(present(str(Res.string.proj_help)), "Help is inside the overflow while it is closed")
-        assertFalse(present(str(Res.string.proj_settings)), "…and so is Settings")
-
-        onAllNodes(hasContentDescription(str(Res.string.proj_more))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertTrue(present(str(Res.string.proj_help)), "opening the overflow reveals Help")
-        assertTrue(present(str(Res.string.proj_settings)), "…and Settings")
-        val help = onAllNodes(hasText(str(Res.string.proj_help))).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(help.height.value >= 47.5f, "a menu row is below the 48dp floor: $help")
-        assertTrue(help.right.value <= W + 0.5f, "the menu overflows the ${W}pt viewport at ${help.right}")
-
-        // choosing a row closes the menu AND opens the existing full-screen route
-        onAllNodes(hasText(str(Res.string.proj_help))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertTrue(present(str(Res.string.support_title)), "Help still opens the Help centre")
-    }
-
-    @Test
-    fun theOverflowOpensSettingsAndAnOutsideTapDecidesNothing() = baseline(
-        seed = { enterDemo() },
-        content = { DirectoryScreen(it) },
-    ) {
-        onAllNodes(hasContentDescription(str(Res.string.proj_more))).onFirst().performClick()
-        advanceFrameAndWait()
-        // An outside tap is a dismissal, not a decision. The target is the screen TITLE: it has no action of
-        // its own, and it is the one thing in the header that sits ABOVE the menu panel — the panel hangs
-        // from below the title row and reaches ~280dp back across the frame, so a target on row 2 (the
-        // machine sentence, Review) can land on a menu row instead of the scrim depending on text metrics.
-        onAllNodes(hasText(str(Res.string.dir_projects))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertFalse(present(str(Res.string.proj_settings)), "an outside tap closes the overflow")
-        // a category row of the Settings LANDING — unique to that screen, so it proves a route opened
-        assertFalse(present(str(Res.string.settings_cat_connections)), "…and opens nothing")
-
-        onAllNodes(hasContentDescription(str(Res.string.proj_more))).onFirst().performClick()
-        advanceFrameAndWait()
-        onAllNodes(hasText(str(Res.string.proj_settings))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertTrue(present(str(Res.string.settings_cat_connections)), "Settings still opens Settings")
-    }
-
-    @Test
-    fun theConnectingSkeletonWearsTheSameHeaderInTheSamePlace() {
-        // ONE header component, so skeleton → list cannot shift the geometry when directories arrive —
-        // and the skeleton's controls are real: waiting for a list is no reason to lose the way out.
-        fun headerGeometry(content: @Composable (PocketRepository) -> Unit): List<Float> {
-            var box: List<Float> = emptyList()
-            baseline(seed = { enterDemo() }, content = content) {
-                box = listOf(str(Res.string.proj_open_computers), str(Res.string.proj_more)).flatMap {
-                    val b = target(it)
-                    listOf(b.left.value, b.top.value, b.width.value, b.height.value)
-                }
-            }
-            return box
-        }
-        assertEquals(
-            headerGeometry { DirectoryScreen(it) },
-            headerGeometry { DirectorySkeleton(it) },
-            "the connecting skeleton must place the header controls exactly where the list does",
-        )
-    }
-
-    @Test
-    fun theHeaderReflowsAtDoubleTypeInsteadOfClipping() = baseline(
-        fontScale = 2f,
-        seed = { enterDemo() },
-        content = { DirectoryScreen(it) },
-    ) {
-        // everything the header promises is still inside the release frame, just taller
-        assertWithinViewport(str(Res.string.dir_projects))
-        for (cd in listOf(str(Res.string.proj_search), str(Res.string.proj_open_computers), str(Res.string.proj_more))) {
-            val b = target(cd)
-            assertTrue(b.right.value <= W + 0.5f, "\"$cd\" overflows the ${W}pt viewport at ${b.right}")
-            assertTrue(b.width.value >= 47.5f && b.height.value >= 47.5f, "\"$cd\" lost its 48dp floor: $b")
-        }
-        // row 2 is the state sentence alone (the review entry was demoted 08-16): it wraps rather than clips
-        val machine = onAllNodes(hasText("alex-macbook", substring = true)).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(machine.right.value <= W + 0.5f, "the state sentence overflows the ${W}pt viewport at ${machine.right}")
-        // …and the one canonical create action is still on screen without scrolling. The FAB is anchored to
-        // the frame rather than the type ramp, so 200% type must not push it out of reach.
-        val fab = target(str(Res.string.new_task))
-        assertTrue(fab.bottom.value <= H + 0.5f, "the new-task FAB must stay reachable at 200% type")
-        assertTrue(fab.right.value <= W + 0.5f, "…and inside the ${W}pt viewport")
+        assertTrue(present(str(Res.string.settings_cat_connections)), "Settings button opens Settings")
     }
 
     // ══ directory picker ═══════════════════════════════════════════════════════════════════════════
@@ -427,10 +250,6 @@ class EntryFlowUiTest {
         agent: AgentKind = AgentKind.CLAUDE,
         fontScale: Float = 1f,
         codexPresets: List<AgentModePreset> = emptyList(),
-        // #333: the daemon's advertised agent presets, per agent. Empty (the default) must render NO
-        // preset row at all — that is the degradation contract, not a styling default.
-        agentPresets: List<dev.ccpocket.protocol.AgentPresetInfo> = emptyList(),
-        presetAgent: AgentKind = AgentKind.AGY,
         fullAccessConfirmed: Boolean = false,
         onFullAccessConfirmed: () -> Unit = {},
         onPicked: (PermissionMode, AgentKind, String?, String?, String?) -> Unit = { _, _, _, _, _ -> },
@@ -442,7 +261,6 @@ class EntryFlowUiTest {
                     ConfigureSessionSheet(
                         workdir = dir, agent = agent, computer = "alex-macbook",
                         modePresetsFor = { a -> if (a == AgentKind.CODEX) codexPresets else emptyList() },
-                        agentPresetsFor = { a -> if (a == presetAgent) agentPresets else emptyList() },
                         fullAccessConfirmed = fullAccessConfirmed,
                         onFullAccessConfirmed = onFullAccessConfirmed,
                         onPick = onPicked, onDismiss = {},

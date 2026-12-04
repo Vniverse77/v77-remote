@@ -58,9 +58,6 @@ import dev.ccpocket.app.resources.switcher_open
 import dev.ccpocket.app.resources.chat_copy_message
 import dev.ccpocket.app.resources.chat_copy_message_done
 import dev.ccpocket.app.resources.chat_copy_message_failed
-import dev.ccpocket.app.resources.chat_context_collapsed
-import dev.ccpocket.app.resources.chat_context_expanded
-import dev.ccpocket.app.resources.chat_session_info
 import dev.ccpocket.app.resources.chat_tool_failed
 import dev.ccpocket.app.resources.code_copy
 import dev.ccpocket.app.resources.message_queued_hint
@@ -72,7 +69,6 @@ import dev.ccpocket.app.resources.tool_process_unknown
 import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.theme.Tok
-import dev.ccpocket.app.ui.chat.CHAT_CONTEXT_PANEL_TAG
 import dev.ccpocket.app.ui.chat.CHAT_STREAM_TAG
 import dev.ccpocket.app.ui.chat.TOOL_PROCESS_GROUP_TAG
 import dev.ccpocket.app.ui.chat.TOOL_PROCESS_LIVE_TAG
@@ -411,31 +407,6 @@ class ChatRhythmUiTest {
         assertEquals(24f, (fold.top - user.bottom).value, 0.5f, "user → agent side: 24dp")
         assertEquals(16f, (agentRow.top - fold.bottom).value, 0.5f, "fold → the reply's source row within the turn")
         save("phone-402-rhythm")
-    }
-
-    // ══ header overlay ═════════════════════════════════════════════════════════════════════════════════════
-
-    /** Expanding the context covers the stream's top instead of shrinking it, and Session info stays reachable. */
-    @Test
-    fun theExpandedContextOverlaysTheStreamWithoutShrinkingIt() = scene(width = 320, fontScale = 1.6f, seed = {
-        receiveForTest(live())
-        receiveForTest(ConvoHistory(convo, listOf(u("看看测试"), a(BODY))))
-    }) {
-        val before = onNodeWithTag(CHAT_STREAM_TAG).getBoundsInRoot()
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, str(Res.string.chat_context_collapsed))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertEquals(1, onAllNodes(hasTestTag(CHAT_CONTEXT_PANEL_TAG)).fetchSemanticsNodes().size, "the panel is open")
-        val after = onNodeWithTag(CHAT_STREAM_TAG).getBoundsInRoot()
-        // (it may even grow: the two-line collapsed summary gives way to the one-line CONTEXT label)
-        assertEquals(before.bottom, after.bottom, "the stream still reaches the composer")
-        assertTrue(after.top <= before.top, "the stream is not pushed down under the open panel: $before → $after")
-        val info = onAllNodes(hasText(str(Res.string.chat_session_info))).onFirst()
-        assertEquals(info.getUnclippedBoundsInRoot(), info.getBoundsInRoot(), "Session info is wholly on screen")
-        assertTrue(present("claude-fable-5", substring = true) || present("fable", substring = true), "expanded, the model is stated")
-        save("phone-320x1.6-context-open")
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, str(Res.string.chat_context_expanded))).onFirst().performClick()
-        advanceFrameAndWait()
-        assertEquals(0, onAllNodes(hasTestTag(CHAT_CONTEXT_PANEL_TAG)).fetchSemanticsNodes().size, "collapsing closes it")
     }
 
     // ══ 320pt × 1.6: fold, live line, composer ═════════════════════════════════════════════════════════════

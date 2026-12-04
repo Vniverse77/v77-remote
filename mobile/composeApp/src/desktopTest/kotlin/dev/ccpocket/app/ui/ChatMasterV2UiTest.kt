@@ -42,8 +42,6 @@ import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.attach_menu
 import dev.ccpocket.app.resources.cancel_recording
-import dev.ccpocket.app.resources.chat_context_collapsed
-import dev.ccpocket.app.resources.chat_context_expanded
 import dev.ccpocket.app.resources.chat_you
 import dev.ccpocket.app.resources.composer_uploading
 import dev.ccpocket.app.resources.dictate
@@ -853,26 +851,6 @@ class ChatMasterV2UiTest {
     ) {
         assertFullTarget(str(Res.string.switcher_open))
     }
-
-    /**
-     * The disclosure speaks its state. The drawn chevron carries nothing to a screen reader, and the
-     * action label ("Show full context") says what a tap does, never where the row is now.
-     */
-    @Test
-    fun theContextDisclosureSpeaksCollapsedAndExpanded() = baseline(seed = { receiveForTest(live()) }) {
-        val collapsed = str(Res.string.chat_context_collapsed)
-        val expanded = str(Res.string.chat_context_expanded)
-        assertEquals(1, stateNodes(collapsed), "collapsed says so")
-        assertEquals(0, stateNodes(expanded))
-
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed)).onFirst().performClick()
-        advanceFrameAndWait()
-        assertEquals(1, stateNodes(expanded), "…and expanding updates the spoken state, not only the chevron")
-        assertEquals(0, stateNodes(collapsed))
-    }
-
-    private fun SkikoComposeUiTest.stateNodes(state: String) =
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)).fetchSemanticsNodes().size
 
     private companion object {
         const val W = 402

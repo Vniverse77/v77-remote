@@ -1,7 +1,5 @@
 package dev.ccpocket.app.ui.chat
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +9,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,11 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -38,24 +32,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -68,12 +55,6 @@ import dev.ccpocket.app.resources.tool_process_unknown_one
 import dev.ccpocket.app.resources.chat_copy_message
 import dev.ccpocket.app.resources.chat_copy_message_done
 import dev.ccpocket.app.resources.chat_copy_message_failed
-import dev.ccpocket.app.resources.chat_context
-import dev.ccpocket.app.resources.chat_context_collapse
-import dev.ccpocket.app.resources.chat_context_collapsed
-import dev.ccpocket.app.resources.chat_context_expand
-import dev.ccpocket.app.resources.chat_context_expanded
-import dev.ccpocket.app.resources.chat_session_info
 import dev.ccpocket.app.resources.chat_tool_failed
 import dev.ccpocket.app.resources.done
 import dev.ccpocket.app.resources.new_session_title
@@ -94,131 +75,57 @@ import dev.ccpocket.app.ui.session.stateColor
 import dev.ccpocket.app.ui.session.stateLabel
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Chat's chrome (Mobile UI 2.0 · A Master Core v1 frame 02 / Proofs frame 05).
- *
- * The header keeps session identity, the state block keeps the highest-priority intervention, and the body
- * between them stays the flexible region. Nothing here decides state or invents a fact — the pinned block
- * renders whatever [chatStateUi] selected, and every context line is dropped when its source is absent.
- */
-
-/** One context fact. [onClick] keeps a line that used to BE a control (the machine name → machine
- *  switcher) a control, now that the surrounding row toggles the disclosure instead of navigating.
- *  A line may carry SEVERAL facts joined by [CONTEXT_SEP] — see the grouping note on [ChatHeader]. */
-data class ContextLine(
-    val text: String,
-    val onClick: (() -> Unit)? = null,
-    val clickLabel: String? = null,
-    /** Chat Rhythm v1: what this line contributes to the COLLAPSED summary when it differs from [text] — the
-     *  phone keeps the model out of the header (the composer's chip names it) while the expanded line still
-     *  states it. Null = the same text collapsed and expanded. */
-    val collapsedText: String? = null,
-)
-
-/** The one separator between context facts, collapsed and expanded alike. */
+/** The one separator between header subtitle segments. */
 const val CONTEXT_SEP = " · "
 
 /**
- * The scrolling half of the expanded context.
- *
- * The whole expanded region still costs ~200pt; [Metric.touch] of it now belongs to the pinned Session
- * info row below the scroller, so the facts+path body keeps the rest.
- */
-private val ContextBodyMax = 200.dp - Metric.touch
-
-/**
- * Title + context, with the verbose half behind a disclosure.
- *
- * Collapsed, the summary is one wrapping line of whatever is really known. Expanded, a bounded
- * internally-scrolling region shows those same facts plus the FULL workdir beside its own copy target — so
- * the header never permanently owns the viewport (Proofs: collapsing returns ~210pt to the stream at 200%
- * type). Toggling only toggles; it never navigates.
- *
- * Two rules keep the region honest on a standard iPhone. [summary] arrives already GROUPED — the short
- * facts share a line instead of each owning one — because one fact per line plus the path plus the action
- * overflowed the bound with an ordinary session's facts. And Session info is pinned BELOW the scroller,
- * never inside it: an action that scrolls out of a region whose scrollbar nobody can see is an action
- * nobody can find. The quick actions stay in [trailing]; both remain explicitly reachable.
+ * Clean single-row chat header: back button, title (e.g. "Claude RC"), subtitle (e.g. "Ultron · Opus 5.5 · High"),
+ * and trailing actions (⋮ menu). No collapsible CONTEXT drawer above the transcript.
  */
 @Composable
 fun ChatHeader(
     title: String,
-    /** Ordered context facts, already filtered to the ones that exist. Rendered verbatim, never padded. */
-    summary: List<ContextLine>,
-    workdir: String?,
-    expanded: Boolean,
-    onToggleContext: () -> Unit,
+    subtitle: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onSessionInfo: (() -> Unit)? = null,
-    /** false: the expanded facts are NOT laid out under the toggle — the host draws [ChatContextPanel] as an
-     *  overlay over its stream instead (Chat Rhythm v1 phone), so a small screen never squeezes the transcript. */
-    panelInline: Boolean = true,
-    /** Lines the collapsed summary may take. The phone passes 1 (Chat Rhythm v1): the full facts are one tap
-     *  away in the panel, so a folder name split onto a second line only cost the transcript a row. */
-    summaryMaxLines: Int = 2,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BackTarget(onBack)
-            // no fixed-height row: the title leads and is allowed three lines before it may ellipsize
-            Text(
-                title, color = Tok.tx, style = TypeRole.rowTitle,
-                maxLines = 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(top = 13.dp),
-            )
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
-        }
-        if (summary.isNotEmpty() || !workdir.isNullOrBlank()) {
-            val toggleLabel = stringResource(if (expanded) Res.string.chat_context_collapse else Res.string.chat_context_expand)
-            // the action says what a tap DOES; the state says where the disclosure is now. A reader who
-            // arrives on the row mid-session cannot infer the second from the first, and the drawn chevron
-            // carries nothing to a screen reader — so the state is spoken, not only drawn.
-            val toggleState = stringResource(if (expanded) Res.string.chat_context_expanded else Res.string.chat_context_collapsed)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = Metric.touch)
-                    .clickable(role = Role.Button, onClickLabel = toggleLabel, onClick = onToggleContext)
-                    .semantics { stateDescription = toggleState }
-                    .padding(start = Metric.gutter, end = Metric.gapS),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.weight(1f).padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (expanded) {
-                    Text(
-                        stringResource(Res.string.chat_context).uppercase(), color = Tok.tx2,
-                        fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.9.sp, modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Text(
-                        summary.joinToString(CONTEXT_SEP) { it.collapsedText ?: it.text }, color = Tok.tx2, style = TypeRole.body,
-                        maxLines = summaryMaxLines, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(vertical = Metric.gapS),
-                    )
-                }
-                Spacer(Modifier.width(Metric.gapS))
-                val chevronRotation = animateFloatAsState(
-                    targetValue = if (expanded) 180f else 0f,
-                    label = "chatContextChevron",
+                Text(
+                    title,
+                    color = Tok.tx,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Box(Modifier.size(Metric.touch), contentAlignment = Alignment.Center) {
-                    ContextChevronDown(Modifier.size(15.dp).rotate(chevronRotation.value))
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        subtitle,
+                        color = Tok.tx2,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            if (expanded && panelInline) ContextPanelBody(summary, workdir, onSessionInfo)
+            Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
         Hairline()
     }
 }
 
 /**
- * The chat header's "+" (new-session-from-chat-v1): a new session from inside a chat, instead of a walk back out to
- * the session list's dock or the Projects FAB. It sits left of "⋯" in the same ink and weight and stays as quiet —
- * no fill, no badge, no label: Send remains the screen's one filled control, the pinned approval its loudest.
- *
- * Unreachable, it greys out but keeps its place: the header must not re-flow under a dropped link, and a control
- * that vanished could not explain itself. So it stays tappable — [onClick] answers with why — while its semantics
- * say disabled and its name says unavailable, for the reader who cannot see the grey.
+ * The chat header's "+" (new-session-from-chat-v1): a new session from inside a chat.
  */
 @Composable
 fun NewSessionHeaderButton(available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -234,106 +141,6 @@ fun NewSessionHeaderButton(available: Boolean, onClick: () -> Unit, modifier: Mo
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Rounded.Add, contentDescription = null, tint = if (available) Tok.tx2 else Tok.muted, modifier = Modifier.size(16.dp))
-    }
-}
-
-/**
- * The expanded context as an overlay (Chat Rhythm v1, phone): the same facts, full path and pinned Session info
- * as [ChatHeader]'s inline region, on a raised sheet the host places over the top of its stream. Covering part of
- * the transcript for a moment is the trade: laid out inline, a 320pt screen at large type had the header, the
- * region and the composer leave the transcript almost no height. The facts scroll inside the sheet; the sheet
- * itself is bounded by whatever height the host gives it, and Session info stays pinned below the scroller.
- */
-@Composable
-fun ChatContextPanel(
-    summary: List<ContextLine>,
-    workdir: String?,
-    modifier: Modifier = Modifier,
-    onSessionInfo: (() -> Unit)? = null,
-) {
-    Column(
-        modifier.fillMaxWidth()
-            .shadow(8.dp)
-            .background(Tok.base)
-            .testTag(CHAT_CONTEXT_PANEL_TAG),
-    ) {
-        ContextPanelBody(summary, workdir, onSessionInfo, shrinkable = true)
-        Hairline()
-    }
-}
-
-const val CHAT_CONTEXT_PANEL_TAG = "chat-context-panel"
-
-/** The facts + path scroller and the pinned Session info foot, shared by the inline region and the overlay.
- *  [shrinkable]: the scroller yields height to the foot when the host's bound is tighter than [ContextBodyMax]. */
-@Composable
-private fun ColumnScope.ContextPanelBody(
-    summary: List<ContextLine>,
-    workdir: String?,
-    onSessionInfo: (() -> Unit)?,
-    shrinkable: Boolean = false,
-) {
-    // bounded + internally scrolling: an expanded context must never push the stream away.
-    // Only the facts and the path live in here — see [ContextBodyMax] for the budget split.
-    Column(
-        Modifier.fillMaxWidth().then(if (shrinkable) Modifier.weight(1f, fill = false) else Modifier)
-            .heightIn(max = ContextBodyMax).verticalScroll(rememberScrollState())
-            .padding(start = Metric.gutter, end = Metric.gapS, bottom = Metric.gapS),
-    ) {
-        summary.forEach { line ->
-            val tap = line.onClick
-            Text(
-                line.text, color = Tok.tx2, style = TypeRole.body,
-                modifier = if (tap == null) {
-                    Modifier.padding(bottom = 2.dp)
-                } else {
-                    Modifier.heightIn(min = Metric.touch)
-                        .clickable(role = Role.Button, onClickLabel = line.clickLabel, onClick = tap)
-                        .wrapContentHeight(Alignment.CenterVertically)
-                },
-            )
-        }
-        // the full path, wrapped, never truncated into a half-truth — with its own copy target
-        if (!workdir.isNullOrBlank()) {
-            dev.ccpocket.app.ui.session.PathWithCopy(
-                workdir,
-                Modifier.padding(top = 6.dp),
-                color = Tok.tx2,
-                maxLines = Int.MAX_VALUE,
-            )
-        }
-    }
-    // pinned foot, OUTSIDE the scroller: however tall the facts above grow — 200% type, a long
-    // path, an external origin — the way into the full session record stays on screen
-    onSessionInfo?.let { open ->
-        Text(
-            stringResource(Res.string.chat_session_info), color = Tok.accent, style = TypeRole.body,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = Metric.gutter, bottom = Metric.gapS)
-                .heightIn(min = Metric.touch)
-                .clickable(role = Role.Button, onClick = open)
-                .wrapContentHeight(Alignment.CenterVertically),
-        )
-    }
-}
-
-/**
- * A drawn chevron instead of the typographic `⌄`/`⌃` glyphs. Text glyphs inherit each platform font's
- * baseline and side bearings, which made the disclosure mark look low and detached from the session facts.
- */
-@Composable
-private fun ContextChevronDown(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val path = Path().apply {
-            moveTo(size.width * 0.22f, size.height * 0.36f)
-            lineTo(size.width * 0.50f, size.height * 0.64f)
-            lineTo(size.width * 0.78f, size.height * 0.36f)
-        }
-        drawPath(
-            path,
-            Tok.tx2,
-            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
     }
 }
 

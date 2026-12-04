@@ -71,7 +71,7 @@ class QuotaStripVisibilityTest {
                         it.claudeQuota.value = snapshot()
                     }
                 }
-                PocketTheme(dark = true) { Box(Modifier.fillMaxSize()) { DirectoryScreen(repo) } }
+                PocketTheme(dark = true) { Box(Modifier.fillMaxSize()) { dev.ccpocket.app.ui.tmux.SessionsHomeScreen(repo) } }
             }
         }
         waitForIdle()

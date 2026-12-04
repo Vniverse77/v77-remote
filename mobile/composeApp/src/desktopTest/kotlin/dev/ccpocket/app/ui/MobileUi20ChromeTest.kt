@@ -37,8 +37,6 @@ import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.allow_once
 import dev.ccpocket.app.resources.ap_required
-import dev.ccpocket.app.resources.chat_context
-import dev.ccpocket.app.resources.chat_session_info
 import dev.ccpocket.app.resources.chat_src_tool
 import dev.ccpocket.app.resources.tool_process_group
 import dev.ccpocket.app.resources.chat_tool_failed
@@ -72,7 +70,6 @@ import dev.ccpocket.app.ui.chat.TOOL_PROCESS_GROUP_TAG
 import dev.ccpocket.app.ui.chat.CONTEXT_SEP
 import dev.ccpocket.app.ui.chat.ChatHeader
 import dev.ccpocket.app.ui.chat.ChatStateBlock
-import dev.ccpocket.app.ui.chat.ContextLine
 import dev.ccpocket.app.ui.chat.ToolTurnBand
 import dev.ccpocket.app.ui.chat.chatStateUi
 import dev.ccpocket.app.ui.session.SessionListRow
@@ -454,134 +451,31 @@ class MobileUi20ChromeTest {
     // ══ Chat ═══════════════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun chatContextExpandsToTheFullPathAndCollapsesBack() = runDesktopComposeUiTest(W, H) {
-        val long = "/Users/alex/code/cc-pocket-android-client/app/src/main/kotlin"
+    fun chatHeaderShowsCleanTitleAndSubtitleWithoutContextDrawer() = runDesktopComposeUiTest(W, H) {
         setContent {
             PocketTheme {
-                var expanded by remember { mutableStateOf(false) }
                 ChatHeader(
-                    title = "Refactor auth module",
-                    summary = listOf(ContextLine("Claude"), ContextLine("default"), ContextLine("alex-macbook")),
-                    workdir = long,
-                    expanded = expanded,
-                    onToggleContext = { expanded = !expanded },
+                    title = "Claude RC",
+                    subtitle = "Ultron · Opus 5.5 · High",
                     onBack = {},
-                    onSessionInfo = {},
                 )
             }
         }
         advanceFrameAndWait()
-        assertTrue(present("Claude · default · alex-macbook"), "collapsed, the summary is one line of real facts")
-        assertFalse(present(str(Res.string.chat_session_info)), "and the expanded-only controls stay away")
-        assertFalse(present("⌄"), "the disclosure uses an optically centered drawn chevron, not a font glyph")
-
-        onAllNodes(hasText("Claude · default · alex-macbook")).onFirst().performClick()
-        advanceFrameAndWait()
-        assertTrue(present("~/code/cc-pocket-android-client/app/src/main/kotlin"), "expanded reveals the FULL path")
-        assertTrue(described(str(Res.string.copy_path)), "…beside its own copy affordance")
-        assertTrue(present(str(Res.string.chat_session_info)), "…and session info stays explicitly reachable")
-        assertFalse(present("⌃"), "the expanded mark is the same chevron rotated, not another font glyph")
-
-        onAllNodes(hasText(str(Res.string.chat_context).uppercase())).onFirst().performClick()
-        advanceFrameAndWait()
-        assertFalse(present(str(Res.string.chat_session_info)), "collapsing gives the region back to the stream")
-        assertTrue(present("Claude · default · alex-macbook"), "…and restores the summary")
-    }
-
-    @Test
-    fun anOrdinarySessionsWholeContextFitsTheExpandedRegionWithoutASecondScroll() = baseline(
-        seed = {
-            receiveForTest(ordinarySession())
-            receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, "add a unit test for the stream parser"))))
-        },
-        content = { ChatScreen(it) },
-    ) {
-        // collapsed: one dot-separated statement of every fact that exists, and only those
-        assertTrue(present(collapsedRow), "collapsed, the summary states the real facts on one line")
-        // Chat Rhythm v1: the model is written once — by the composer's chip — not again in the header
-        assertEquals(1, onAllNodes(hasText("fable", substring = true)).fetchSemanticsNodes().size, "the model appears only in the composer")
-        onAllNodes(hasContentDescription(str(Res.string.qa_model)), useUnmergedTree = true).onFirst()
-            .assert(hasAnyDescendant(hasText("fable", substring = true)))
-        onAllNodes(hasText(collapsedRow)).onFirst().performClick()
-        advanceFrameAndWait()
-
-        // expanded: the same facts as two compact rows, the full path, and the action — in ONE frame
-        assertTrue(present(identityRow), "agent, permission mode and model share the identity row")
-        assertTrue(present(placeRow), "machine and project folder share the location row")
-        assertTrue(fullyVisible(hasText("~/Desktop/Project/app/cc-pocket")), "the FULL workdir is wholly on screen")
-        assertTrue(described(str(Res.string.copy_path)), "…beside its own copy affordance")
-        assertTrue(
-            fullyVisible(hasText(str(Res.string.chat_session_info))),
-            "Session info is reachable in the same frame — the region must not clip it below the fold",
-        )
-    }
-
-    @Test
-    fun theExpandedContextNamesTheProjectFolderOnceNotAsItsOwnRowToo() = baseline(
-        seed = { receiveForTest(ordinarySession()) },
-        content = { ChatScreen(it) },
-    ) {
-        onAllNodes(hasText(collapsedRow)).onFirst().performClick()
-        advanceFrameAndWait()
-        assertTrue(present(placeRow), "the folder rides the location row…")
-        assertTrue(present("~/Desktop/Project/app/cc-pocket"), "…and the full path still spells it out")
-        assertEquals(
-            0,
-            onAllNodes(hasText("cc-pocket")).fetchSemanticsNodes().size,
-            "so a third, bare folder row would only spend a line saying it a third time",
-        )
-    }
-
-    @Test
-    fun theGroupedLocationRowIsStillTheMachineSwitcher() = baseline(
-        seed = { receiveForTest(ordinarySession()) },
-        content = { ChatScreen(it) },
-    ) {
-        onAllNodes(hasText(collapsedRow)).onFirst().performClick()
-        advanceFrameAndWait()
-        val row = onAllNodes(hasText(placeRow)).onFirst()
-        row.assertHasClickAction()
-        assertEquals(
-            str(Res.string.switcher_open),
-            row.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label,
-            "grouping the folder into the row must not cost the machine its accessibility label",
-        )
-        row.performClick()
-        advanceFrameAndWait()
-        assertTrue(present(str(Res.string.fl_switch_computer), substring = true), "…and it still opens the switcher")
-    }
-
-    @Test
-    fun onlyTheFactsAndPathScrollAtTwoHundredPercentTypeSessionInfoStaysPinned() = baseline(
-        fontScale = 2f,
-        // double type AND a path deep enough to wrap several times: the body genuinely cannot fit
-        seed = { receiveForTest(ordinarySession("/Users/alex/Desktop/Project/app/cc-pocket-android-client/app/src/main/kotlin")) },
-        content = { ChatScreen(it) },
-    ) {
-        onAllNodes(hasText(collapsedIdentity, substring = true)).onFirst().performClick()
-        advanceFrameAndWait()
-        val path = "~/Desktop/Project/app/cc-pocket-android-client/app/src/main/kotlin"
-        assertTrue(present(path), "the path is still rendered whole, never shrunk or truncated")
-        assertFalse(fullyVisible(hasText(path)), "the facts+path body is what overflows, so it is what scrolls")
-        assertTrue(
-            fullyVisible(hasText(str(Res.string.chat_session_info))),
-            "…while Session info rides below that overflow, whole and reachable",
-        )
-        assertWithinViewport(str(Res.string.chat_session_info))
+        assertTrue(present("Claude RC"), "header shows session title")
+        assertTrue(present("Ultron · Opus 5.5 · High"), "header shows concise subtitle")
     }
 
     @Test
     fun theChatHeaderNeitherLiftsASessionBranchNorInventsATimestamp() = baseline(
         seed = {
-            // the branch IS known here — it rode in on the session list — and must still not reach Chat:
-            // gitBranch is per-session truth for that row, not a fact about the conversation
             receiveForTest(Sessions(dir, listOf(summary("s1", "Refactor auth module", branch = "feat/auth-refactor"))))
             receiveForTest(sessionLive())
             receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, "add a unit test for the stream parser"))))
         },
         content = { ChatScreen(it) },
     ) {
-        assertTrue(present("Claude", substring = true), "the agent is real and named")
+        assertTrue(present("Refactor auth module", substring = true), "the title is shown")
         assertFalse(present("feat/auth-refactor", substring = true), "no branch is lifted into the conversation header")
         assertFalse(present(str(Res.string.time_just_now), substring = true), "no chat event carries a clock, so none is drawn")
     }

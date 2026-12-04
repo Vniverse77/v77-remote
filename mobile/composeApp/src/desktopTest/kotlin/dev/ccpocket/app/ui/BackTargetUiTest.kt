@@ -88,8 +88,8 @@ class BackTargetUiTest {
         Scene("settings", content = { SettingsScreen(it) {} }),
         Scene("chat-header", content = {
             ChatHeader(
-                title = "Refactor auth module", summary = emptyList(), workdir = null,
-                expanded = false, onToggleContext = {}, onBack = {},
+                title = "Refactor auth module", subtitle = "Ultron · Opus 5.5 · High",
+                onBack = {},
             )
         }),
         Scene("sessions", seed = { enterDemo(); listSessions(DIR) }, content = { SessionsScreen(it) }),
