@@ -72,10 +72,21 @@ class TmuxService(
     /** The agent process hosted by a pane. */
     internal data class Hosted(val agent: String, val sessionId: String?, val workdir: String?)
 
+    private val lastMode = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lastEffort = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /** Pane text + transcript -> [TmuxAgentState]. Claude's model and context usage come from its transcript. */
     internal fun stateOf(agent: String?, screen: String, workdir: String?, sessionId: String?): TmuxAgentState? {
-        val base = PaneParser.parse(agent, screen) ?: return null
-        if (agent != "claude") return base
+        val parsed = PaneParser.parse(agent, screen) ?: return null
+        // The mode footer / effort badge are hidden while a dialog covers the pane: keep showing the last seen values.
+        val key = "$agent:${sessionId ?: workdir}"
+        if (agent != "claude") return parsed
+        val base = parsed.copy(
+            mode = parsed.mode ?: lastMode[key],
+            effort = parsed.effort ?: lastEffort[key],
+        )
+        parsed.mode?.let { lastMode[key] = it }
+        parsed.effort?.let { lastEffort[key] = it }
         val info = ClaudeTranscriptState.transcriptFor(workdir, sessionId, claudeProjects())?.let { ClaudeTranscriptState.read(it) }
             ?: return base
         return base.copy(
@@ -318,7 +329,13 @@ class TmuxService(
             moveBy(target, row - rows.cursor)
             Thread.sleep(150)
             keys(target, "s")
-            val after = waitFor(target) { "Select model" !in it } ?: run { keys(target, "Escape"); return "the picker did not close" }
+            var after = waitFor(target) { "Select model" !in it } ?: run { keys(target, "Escape"); return "the picker did not close" }
+            // A long conversation is cached for the current model: the CLI asks "Switch model?" first. The user already
+            // chose the model on the phone, so accept the pre-selected "Yes" row.
+            if ("Switch model?" in after) {
+                if (Regex("""❯\s*1\.\s*Yes""").containsMatchIn(after)) keys(target, "Enter") else { keys(target, "Escape"); return "switch not confirmed" }
+                after = waitFor(target) { "Switch model?" !in it } ?: run { keys(target, "Escape"); return "the switch confirmation did not close" }
+            }
             if ("this session only" !in after && "Kept model" !in after) return "switch not confirmed"
         }
         if (wantEffort != null) {

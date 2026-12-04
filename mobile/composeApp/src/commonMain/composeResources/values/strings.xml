@@ -2238,7 +2238,6 @@
     <string name="tmux_reply_hint">Reply…</string>
     <string name="tmux_more">More</string>
     <string name="tmux_refresh">Refresh</string>
-    <string name="tmux_details">Details</string>
     <string name="tmux_actions">Actions</string>
     <string name="tmux_commands">Slash commands</string>
     <string name="tmux_interrupt">Interrupt</string>

@@ -2696,7 +2696,7 @@ private fun MessageItem(
                     previewSlot = when {
                         m.preview.isBlank() -> null
                         openablePath -> ({ OpenablePathChip(m.preview) { opener!!.open(m.preview) } })
-                        isPlan && expanded -> ({ MarkdownText(m.preview, Tok.tx2) }) // plan rendered as markdown
+                        isPlan && expanded -> ({ MarkdownText(planMarkdownOf(m.preview), Tok.tx2) }) // plan rendered as markdown
                         else -> null
                     },
                     // the pictures the tool's RESULT returned (issue #332) — a browser screenshot, a
@@ -2736,6 +2736,18 @@ private fun MessageItem(
             )
         }
     }
+}
+
+/** ExitPlanMode's input arrives as JSON (`{"plan":"# ...","planFilePath":"..."}`): show the plan text, not the envelope. */
+internal fun planMarkdownOf(preview: String): String {
+    val t = preview.trim()
+    if (!t.startsWith("{")) return preview
+    return runCatching {
+        kotlinx.serialization.json.Json.parseToJsonElement(t).let { el ->
+            (el as? kotlinx.serialization.json.JsonObject)?.get("plan")
+                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        }
+    }.getOrNull() ?: preview
 }
 
 /**

@@ -170,10 +170,6 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, busy: Boolean, onDetai
                 text = { Text(stringResource(Res.string.tmux_refresh)) },
                 onClick = { open = false; repo.refreshTmux(); repo.readTmux(id, 40) },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.tmux_details)) },
-                onClick = { open = false; onDetails() },
-            )
         }
     }
 }

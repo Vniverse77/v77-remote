@@ -2241,7 +2241,6 @@
     <string name="tmux_reply_hint">Yanıtla…</string>
     <string name="tmux_more">Daha fazla</string>
     <string name="tmux_refresh">Yenile</string>
-    <string name="tmux_details">Ayrıntılar</string>
     <string name="tmux_actions">İşlemler</string>
     <string name="tmux_commands">Slash komutları</string>
     <string name="tmux_interrupt">Durdur</string>

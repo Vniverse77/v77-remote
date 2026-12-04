@@ -125,4 +125,16 @@ class PaneParserTest {
         assertNull(PaneParser.parse(null, "hello\nworld"))
         assertNull(PaneParser.parse("claude", ""))
     }
+
+    @Test fun claudePlanApprovalIsADialogWithoutAFooterHint() {
+        val rule = "\u2500".repeat(80)
+        val screen = listOf(
+            "\u276f say hi", "\u25cf Hi there", rule,
+            "  Claude has written up a plan and is ready to execute. Would you like to proceed?",
+            "  \u276f 1. Yes, and switch to BYPASS PERMISSIONS", "    2. Yes, manually approve edits", "    3. Tell Claude what to change",
+        ).joinToString("\n")
+        val d = assertNotNull(PaneParser.parse("claude", screen)?.dialog)
+        assertEquals("selection", d.kind)
+        assertTrue(d.lines.any { it.contains("Would you like to proceed?") })
+    }
 }

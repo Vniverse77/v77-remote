@@ -28,6 +28,7 @@ object PaneParser {
     private val AGY_FOOTER_NO_EFFORT = Regex("""^(auto|plan|accept-edits) · (.+)$""")
     private val CLAUDE_EFFORT = Regex("""\b(low|medium|high|xhigh|max)\s+·\s+/effort""")
     private val BUSY = Regex("""esc to (interrupt|stop)""", RegexOption.IGNORE_CASE)
+    private val NUMBERED_CURSOR_ROW = Regex("""^\s*❯\s*\d+\.\s+\S""")
     private val DIALOG_FOOTER = Regex(
         """(\besc\b[^\n]{0,20}(cancel|go back|clear search|exit|close)|enter to (confirm|select|save)|↑/↓\s+navigate|\bkeyboard:\s)""",
         RegexOption.IGNORE_CASE,
@@ -116,8 +117,14 @@ object PaneParser {
     /** The open modal, or null. The banner `esc to dismiss` (agy) and `esc to interrupt` (claude busy) are not modals. */
     fun findDialog(lines: List<String>): TmuxDialog? {
         val tail = lines.takeLast(30)
-        val idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) }
-        if (idx < 0) return null
+        var idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) }
+        if (idx < 0) {
+            // claude's plan approval / permission questions end in a numbered list with the cursor on a row and no
+            // "enter to confirm" footer: the dialog runs from the last full-width rule to the last non-blank line.
+            if (tail.none { NUMBERED_CURSOR_ROW.containsMatchIn(it) } || tail.any { BUSY.containsMatchIn(it) }) return null
+            idx = tail.indexOfLast { it.isNotBlank() }
+            if (idx < 0) return null
+        }
         val text = tail.joinToString("\n")
         val kind = when {
             "Switch Model" in text || "Select model" in text -> "model_picker"

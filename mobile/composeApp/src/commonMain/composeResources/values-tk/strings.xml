@@ -2241,7 +2241,6 @@
     <string name="tmux_reply_hint">Jogap ýaz…</string>
     <string name="tmux_more">Has köp</string>
     <string name="tmux_refresh">Täzele</string>
-    <string name="tmux_details">Jikme-jiklikler</string>
     <string name="tmux_actions">Amallar</string>
     <string name="tmux_commands">Sleş buýruklary</string>
     <string name="tmux_interrupt">Bes et</string>
