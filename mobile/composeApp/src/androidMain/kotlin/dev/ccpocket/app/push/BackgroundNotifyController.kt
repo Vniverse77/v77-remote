@@ -211,7 +211,10 @@ object BackgroundNotifyController {
             .setContentIntent(body)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-        e.options.take(3).forEach { o ->
+        // Android shows at most 3 actions. A permission prompt has 4 (Yes / Always in chat / Always / No):
+        // keep the first two and the LAST one so Deny/No is always reachable from the notification.
+        val shown = if (e.options.size <= 3) e.options else listOf(e.options[0], e.options[1], e.options.last())
+        shown.forEach { o ->
             val pi = PendingIntent.getBroadcast(
                 ctx, rc * 31 + o.index,
                 Intent(TmuxAnswerReceiver.ACTION).setComponent(ComponentName(ctx.packageName, TmuxAnswerReceiver::class.java.name))
