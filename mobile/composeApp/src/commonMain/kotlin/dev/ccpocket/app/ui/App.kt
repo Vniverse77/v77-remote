@@ -2588,23 +2588,22 @@ private fun MessageItem(
             val copyBody = (m.memoTodo ?: m.text).takeIf { it.isNotBlank() }
             val (copyOutcome, copyUserText) = rememberCopyOutcome()
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-            Column(
-                Modifier.fillMaxWidth().let { base ->
-                    if (onLongPressUser == null && copyBody == null) base else base.combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                        onLongClick = {
-                            if (onLongPressUser != null) onLongPressUser(m)
-                            else if (copyBody != null) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                copyUserText(copyBody)
-                            }
-                        },
-                    )
-                },
-            ) {
-            UserTurnContainer(Modifier.fillMaxWidth(), radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
+            // pointerInput, not combinedClickable: a long-press detector adds no merged semantics node
+            val latestOnLong by rememberUpdatedState(onLongPressUser)
+            val turnGesture = Modifier.fillMaxWidth().let { base ->
+                if (onLongPressUser == null && copyBody == null) base else base.pointerInput(copyBody) {
+                    detectTapGestures(onLongPress = {
+                        val rewind = latestOnLong
+                        if (rewind != null) rewind(m)
+                        else if (copyBody != null) {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            copyUserText(copyBody)
+                        }
+                    })
+                }
+            }
+            Column {
+            UserTurnContainer(turnGesture, radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
                 Column(
                     Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

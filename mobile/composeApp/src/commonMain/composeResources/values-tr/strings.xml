@@ -2302,7 +2302,7 @@
     <string name="tmux_opt_always">Her zaman izin ver</string>
     <string name="tmux_tool_waiting">Bekliyor</string>
     <string name="tmux_tool_running">Çalışıyor</string>
-    <string name="tmux_context_pct">%1$d%% bağlam</string>
+    <string name="tmux_context_pct">%1$d% bağlam</string>
     <string name="quota_label_5h">5 saat</string>
     <string name="quota_label_7d">Haftalık</string>
 </resources>

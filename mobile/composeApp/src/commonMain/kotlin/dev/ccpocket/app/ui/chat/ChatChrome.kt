@@ -274,7 +274,7 @@ val TURN_SOURCE_BODY_GAP = 2.dp
 
 /** The copy glyph's visual disc and the touch square around it. */
 private val TurnCopySlot = 28.dp
-private val TurnCopyTarget = 48.dp
+private val TurnCopyTarget = 44.dp
 
 /**
  * Chat Rhythm v1 source row: the turn's source label and — at its trailing end, for a USER turn — the one-tap copy

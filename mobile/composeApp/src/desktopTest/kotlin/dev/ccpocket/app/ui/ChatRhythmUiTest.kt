@@ -238,10 +238,10 @@ class ChatRhythmUiTest {
             receiveForTest(live())
             receiveForTest(ConvoHistory(convo, listOf(u("修一下重试次数"), a(REPLY))))
         }) {
-            assertEquals(2, copyTargets().size, "one whole-turn copy per turn: the prompt and the reply")
+            assertEquals(1, copyTargets().size, "one whole-turn copy: the reply (a prompt copies by long-press)")
             assertEquals(1, onAllNodes(hasText(str(Res.string.code_copy))).fetchSemanticsNodes().size, "no 复制 line under a turn; only the code block's")
 
-            onAllNodes(hasTestTag(TURN_COPY_TAG))[1].performClick()
+            onAllNodes(hasTestTag(TURN_COPY_TAG))[0].performClick()
             advanceFrameAndWait()
             assertEquals(REPLY, clipboard.copied?.text, "the reply's footer copies the original text, Markdown included")
             assertEquals(1, described(str(Res.string.chat_copy_message_done)), "…and says so in place")
@@ -255,10 +255,6 @@ class ChatRhythmUiTest {
             onAllNodes(hasText(str(Res.string.code_copy))).onFirst().performClick()
             advanceFrameAndWait()
             assertEquals("val retries = 3", clipboard.copied?.text, "the code block copies its code only")
-
-            onAllNodes(hasTestTag(TURN_COPY_TAG))[0].performClick()
-            advanceFrameAndWait()
-            assertEquals("修一下重试次数", clipboard.copied?.text, "the prompt's row copies the prompt")
         }
     }
 
@@ -272,9 +268,9 @@ class ChatRhythmUiTest {
             receiveForTest(ConvoHistory(convo, listOf(u("检查一下"), a(before), tool("git diff"), a(after))))
         }) {
             assertEquals(2, onAllNodes(hasTestTag(TURN_COPY_FOOTER_TAG)).fetchSemanticsNodes().size)
-            assertEquals(3, copyTargets().size, "the prompt and each reply segment have their own copy")
+            assertEquals(2, copyTargets().size, "each reply segment has its own copy")
             listOf(before, after).forEachIndexed { i, expected ->
-                onAllNodes(hasTestTag(TURN_COPY_TAG))[i + 1].performTouchInput { click(center) }
+                onAllNodes(hasTestTag(TURN_COPY_TAG))[i].performTouchInput { click(center) }
                 advanceFrameAndWait()
                 assertEquals(expected, clipboard.copied?.text, "tool output and neighbouring replies must not leak into copy")
             }
@@ -344,7 +340,7 @@ class ChatRhythmUiTest {
             assertEquals(1, described(str(Res.string.chat_copy_message_failed)), "the failure is said in place")
             mainClock.advanceTimeBy(2_000)
             advanceFrameAndWait()
-            assertEquals(2, described(str(Res.string.chat_copy_message)), "…and the glyph returns to rest")
+            assertEquals(1, described(str(Res.string.chat_copy_message)), "…and the glyph returns to rest")
         }
     }
 
@@ -365,11 +361,11 @@ class ChatRhythmUiTest {
                 receiveForTest(live())
                 receiveForTest(ConvoHistory(convo, listOf(u("看看测试"), a(BODY), tool("./gradlew test"), tool("git status"), a("测试通过。"))))
             }) {
-                val agentRow = onAllNodes(hasTestTag(TURN_SOURCE_ROW_TAG))[1].getUnclippedBoundsInRoot()
+                val agentRow = onAllNodes(hasTestTag(TURN_SOURCE_ROW_TAG))[0].getUnclippedBoundsInRoot()
                 val footer = onAllNodes(hasTestTag(TURN_COPY_FOOTER_TAG)).onFirst().getUnclippedBoundsInRoot()
                 val fold = onNodeWithTag(TOOL_PROCESS_GROUP_TAG).getUnclippedBoundsInRoot()
                 val body = bounds(BODY.takeLast(8))
-                val target = copyTargets()[1] // [0] is the prompt's, in its source row
+                val target = copyTargets()[0] // the prompt has no copy glyph any more
                 assertTrue(target.top >= agentRow.bottom, "${scale}×: the agent's source row holds no copy: $target / $agentRow")
                 assertTrue(target.width.value >= 43.5f && target.height.value >= 43.5f, "${scale}×: the target is 44 × 44: $target")
                 assertEquals(footer.top.value, target.top.value, 0.5f, "${scale}×: the square starts on the footer row: $target / $footer")
@@ -378,7 +374,7 @@ class ChatRhythmUiTest {
                 assertTrue(target.right.value <= W + 0.5f, "${scale}×: …inside the viewport: $target")
 
                 // a touch in the square's lower part — BELOW the 28dp footer row — still reaches the copy
-                onAllNodes(hasTestTag(TURN_COPY_TAG))[1].performTouchInput { click(Offset(centerX, height - 3f)) }
+                onAllNodes(hasTestTag(TURN_COPY_TAG))[0].performTouchInput { click(Offset(centerX, height - 3f)) }
                 advanceFrameAndWait()
                 assertEquals(BODY, clipboard.copied?.text, "${scale}×: the lower part of the square is live")
 
@@ -481,30 +477,6 @@ class ChatRhythmUiTest {
      *  wholly touchable there; an agent reply opening the list has no copy up there at all — its copy is at its end. */
     @Test
     fun theFirstTurnsCopyTargetIsWhollyTouchableAtTheTopOfTheList() {
-        val clipboard = Clipboard()
-        scene(clipboard = clipboard, seed = {
-            receiveForTest(live())
-            receiveForTest(ConvoHistory(convo, listOf(u(BODY))))
-        }) {
-            val node = onAllNodes(hasTestTag(TURN_COPY_TAG)).onFirst()
-            val whole = node.getUnclippedBoundsInRoot()
-            assertTrue(whole.width.value >= 43.5f && whole.height.value >= 43.5f, "a 44dp square: $whole")
-            assertEquals(whole, node.getBoundsInRoot(), "no part of the first row's square is clipped by the list")
-            val stream = onNodeWithTag(CHAT_STREAM_TAG).getBoundsInRoot()
-            assertTrue(whole.top >= stream.top, "inside the list's scroll viewport: $whole / $stream")
-            val body = bounds(BODY.take(12))
-            assertTrue((body.top - whole.bottom).value >= 1.5f, "still clear of the body's first line: $whole / $body")
-            node.performTouchInput { click(Offset(centerX, 1f)) }
-            advanceFrameAndWait()
-            assertEquals(BODY, clipboard.copied?.text, "a touch at the square's top edge copies")
-            // …and at its top-trailing corner, the part that reaches past the text column
-            clipboard.copied = null
-            mainClock.advanceTimeBy(2_000)
-            advanceFrameAndWait()
-            node.performTouchInput { click(Offset(width - 1f, 1f)) }
-            advanceFrameAndWait()
-            assertEquals(BODY, clipboard.copied?.text, "a touch at the square's top-trailing corner copies")
-        }
         val agentClipboard = Clipboard()
         scene(clipboard = agentClipboard, seed = {
             receiveForTest(live())
@@ -569,7 +541,7 @@ class ChatRhythmUiTest {
         receiveForTest(live())
         receiveForTest(ConvoHistory(convo, listOf(u("修一下重试次数"), tool("./gradlew test"), tool("git status", ok = false), a(REPLY))))
     }) {
-        assertEquals(2, copyTargets().size)
+        assertEquals(1, copyTargets().size)
         assertNotEquals(0, onAllNodes(hasTestTag(TOOL_PROCESS_GROUP_TAG)).fetchSemanticsNodes().size)
         save("phone-402-light")
     }

@@ -115,13 +115,12 @@ class ChatRoleDesignTest {
             }
             advanceFrameAndWait()
             mainClock.autoAdvance = true
-            onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().performScrollTo()
+            onAllNodes(hasText(prompt.lines().first())).onFirst().performScrollTo()
             mainClock.autoAdvance = false
             advanceFrameAndWait()
-            val label = onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().getUnclippedBoundsInRoot()
+            // Claude style: the phone user turn carries no "YOU" label
+            assertTrue(onAllNodes(hasText(str(Res.string.chat_you).uppercase())).fetchSemanticsNodes().isEmpty(), "no YOU label on the phone")
             val body = onAllNodes(hasText(prompt.lines().first())).onFirst().getUnclippedBoundsInRoot()
-            onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().assertReadableRoleLabel()
-            assertTrue(body.top >= label.bottom, "role label must remain above content")
             assertTrue(body.left.value >= 0 && body.right.value <= width, "prompt must fit the phone column")
             save(name)
         }

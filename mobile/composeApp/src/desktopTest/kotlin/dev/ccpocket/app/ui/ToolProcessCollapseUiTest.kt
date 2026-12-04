@@ -339,9 +339,9 @@ class ToolProcessCollapseUiTest {
         waitForIdle()
         assertEquals(1, groups())
         // Chat Rhythm v1: each turn's copy rides its source row as a glyph (no 复制 text under the body)
-        assertEquals(2, onAllNodesWithTag(TURN_COPY_TAG).fetchSemanticsNodes().size, "whole-turn copy on the prompt and the reply")
+        assertEquals(1, onAllNodesWithTag(TURN_COPY_TAG).fetchSemanticsNodes().size, "whole-turn copy on the reply (the prompt has no label or glyph)")
 
-        onAllNodesWithText(str(Res.string.chat_you), substring = true, ignoreCase = true).onFirst()
+        onAllNodesWithText("rewind me", substring = true).onFirst()
             .performTouchInput { longClick() }
         waitForIdle()
         assertPresent(str(Res.string.rewind_menu_rewind))

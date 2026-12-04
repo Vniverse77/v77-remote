@@ -2302,7 +2302,7 @@
     <string name="tmux_opt_always">Hemişe rugsat ber</string>
     <string name="tmux_tool_waiting">Garaşýar</string>
     <string name="tmux_tool_running">Işleýär</string>
-    <string name="tmux_context_pct">%1$d%% kontekst</string>
+    <string name="tmux_context_pct">%1$d% kontekst</string>
     <string name="quota_label_5h">5 sagat</string>
     <string name="quota_label_7d">Hepdelik</string>
 </resources>

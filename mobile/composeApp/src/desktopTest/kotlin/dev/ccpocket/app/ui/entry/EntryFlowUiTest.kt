@@ -195,7 +195,7 @@ class EntryFlowUiTest {
         assertTrue(present("Studio-MacBook", substring = true), "paired online machine section appears")
         assertTrue(present("Claude RC"), "Claude RC session card appears")
         assertTrue(present("Opus 5.5 · High · Plan"), "session card shows model · effort · mode summary")
-        assertTrue(present("42%"), "session card shows context percentage when known")
+        assertTrue(present("42% context"), "session card shows context percentage when known")
         assertTrue(present("Antigravity RC"), "Antigravity RC session card appears")
         assertTrue(present(str(Res.string.home_add_computer)), "Add computer entry is visible")
         assertFalse(present("tmux -L", substring = true), "no raw tmux socket mono text on cards")

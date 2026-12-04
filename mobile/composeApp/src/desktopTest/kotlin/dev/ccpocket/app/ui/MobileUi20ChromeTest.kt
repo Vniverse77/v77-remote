@@ -499,7 +499,7 @@ class MobileUi20ChromeTest {
         // #380 (2026-09-15): a run of finished tool calls folds by default; open the fold to inspect the bands
         onNodeWithTag(TOOL_PROCESS_GROUP_TAG).performClick()
         waitForIdle()
-        assertTrue(present(str(Res.string.chat_you).uppercase()), "the user turn names its source")
+        assertFalse(present(str(Res.string.chat_you).uppercase()), "the user turn carries no source label (Claude style)")
         assertTrue(present("CLAUDE"), "the agent turn names the REAL backend, not a generic \"assistant\"")
         // Tool Process Live v1: a run of tool calls is labeled ONCE, by its fold's own header — the bands inside
         // the opened card carry no "Tool" source label of their own (each chip already names its call)

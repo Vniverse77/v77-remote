@@ -214,56 +214,6 @@ class ChatMasterV2UiTest {
         assertTrue(b.right.value <= W + 0.5f, "…and still nothing spills the 402pt viewport")
     }
 
-    /**
-     * The label is what says "you" now, so it keeps its trailing edge — the container no longer does. Chat Rhythm
-     * v1 closes the same row with the whole-turn copy glyph, so the label ends just before it and the glyph's
-     * 28dp disc ends on the turn's trailing edge.
-     */
-    @Test
-    fun theUserLabelStillReadsFromTheTrailingEdge() = baseline(
-        seed = {
-            receiveForTest(live())
-            receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, LONG_PROMPT))))
-        },
-    ) {
-        val label = onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().getUnclippedBoundsInRoot()
-        val body = onAllNodes(hasText(LONG_PROMPT)).onFirst().getUnclippedBoundsInRoot()
-        // the copy target is a 44dp square sharing the 28dp disc's bottom-trailing corner
-        val copy = onAllNodes(hasTestTag(TURN_COPY_TAG)).onFirst().getUnclippedBoundsInRoot()
-        val discRight = copy.right.value
-        val discLeft = discRight - 28f
-        assertTrue(
-            kotlin.math.abs(discRight - body.right.value) < 2f,
-            "the copy glyph closes the row at the turn's trailing edge ($discRight vs ${body.right})",
-        )
-        assertTrue(
-            label.right.value <= discLeft + 0.5f && discLeft - label.right.value < 6f,
-            "the source label reads from the trailing edge, right before the glyph (${label.right} vs $discLeft)",
-        )
-    }
-
-    @Test
-    fun theUserLabelStaysAboveTheMessage() = assertUserLabelAboveMessage(fontScale = 1f)
-
-    @Test
-    fun theUserLabelStaysAboveTheMessageAtLargeFontScale() = assertUserLabelAboveMessage(fontScale = 1.6f)
-
-    /** Chat Rhythm v1: the label owns a 28dp source row and the body starts 2dp under that row, at any type size. */
-    private fun assertUserLabelAboveMessage(fontScale: Float) = baseline(
-        fontScale = fontScale,
-        seed = {
-            receiveForTest(live())
-            receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, LONG_PROMPT))))
-        },
-    ) {
-        val label = onAllNodes(hasText(str(Res.string.chat_you).uppercase())).onFirst().getUnclippedBoundsInRoot()
-        val row = onAllNodes(hasTestTag(TURN_SOURCE_ROW_TAG)).onFirst().getUnclippedBoundsInRoot()
-        val body = onAllNodes(hasText(LONG_PROMPT)).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(label.bottom <= row.bottom && label.top >= row.top, "the label sits inside its source row: label=$label, row=$row")
-        assertTrue((row.bottom - row.top).value >= 27.5f, "the source row is at least 28dp: $row")
-        assertEquals(2f, (body.top - row.bottom).value, 0.5f, "the body starts 2dp under the source row: row=$row, body=$body")
-    }
-
     /** The compact transcript keeps two wrapping lines, then the existing band tap reveals the literal command. */
     @Test
     fun aLongToolCommandCollapsesAndExpandsWithoutHorizontalOverflow() = baseline(

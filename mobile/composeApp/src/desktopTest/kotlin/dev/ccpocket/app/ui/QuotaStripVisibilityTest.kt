@@ -77,11 +77,11 @@ class QuotaStripVisibilityTest {
         waitForIdle()
         // brand marker + both window labels must be on screen
         onAllNodes(hasText("Claude", substring = true)).onFirst().assertExists()
-        onAllNodes(hasText("5h", substring = true)).onFirst().assertExists()
-        onAllNodes(hasText("7d", substring = true)).onFirst().assertExists()
+        onAllNodes(hasText("5 hours", substring = true)).onFirst().assertExists()
+        onAllNodes(hasText("Weekly", substring = true)).onFirst().assertExists()
         // …and INSIDE the viewport: the phone bug was a strip that exists in the tree but is laid out
         // below the screen once the populated list lands (skeleton showed it, landing hid it)
-        val b = onAllNodes(hasText("5h", substring = true)).onFirst().getUnclippedBoundsInRoot()
+        val b = onAllNodes(hasText("5 hours", substring = true)).onFirst().getUnclippedBoundsInRoot()
         kotlin.test.assertTrue(b.bottom.value <= 874f + 0.5f, "strip laid out below the viewport: bottom=${b.bottom}")
         kotlin.test.assertTrue(b.top.value >= 0f, "strip above the viewport: top=${b.top}")
     }
@@ -99,7 +99,7 @@ class QuotaStripVisibilityTest {
             }
         }
         waitForIdle()
-        onAllNodes(hasText("5h", substring = true)).onFirst().assertExists()
+        onAllNodes(hasText("5 hours", substring = true)).onFirst().assertExists()
     }
 
     /** Every "nothing to say" state the daemon can hand us draws NOTHING — no hairline, no band, no
@@ -150,7 +150,7 @@ class QuotaStripVisibilityTest {
             "a Claude-only machine must render exactly the pre-#348 strip",
         )
         // …and at the pre-#348 geometry: the single row keeps its 48dp minimum
-        val row = onAllNodes(hasText("5h", substring = true)).onFirst().getUnclippedBoundsInRoot()
+        val row = onAllNodes(hasText("5 hours", substring = true)).onFirst().getUnclippedBoundsInRoot()
         kotlin.test.assertTrue(row.top.value >= 0f)
     }
 
@@ -177,12 +177,9 @@ class QuotaStripVisibilityTest {
         // is one clickable, so the merged node would report the same bounds for every label on it.
         val claude = onAllNodes(hasText("Claude"), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
         val codex = onAllNodes(hasText("Codex"), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        kotlin.test.assertEquals(claude.top, codex.top, "both brands must sit on the same row: claude=$claude codex=$codex")
-        kotlin.test.assertTrue(claude.right.value < codex.left.value, "Claude must lead: claude=$claude codex=$codex")
-        // Claude's 7d figure must be fully visible, left of the Codex group
-        val sevenDay = onAllNodes(hasText("7d", substring = true), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        kotlin.test.assertTrue(sevenDay.right.value <= codex.left.value, "Claude's 7d must not be covered: 7d=$sevenDay codex=$codex")
-        kotlin.test.assertTrue(codex.left.value > 200f, "Codex must be pushed to the right edge: codex=$codex")
+        // polish: the usage card stacks one row per backend, brand names aligned on one column, Claude first
+        kotlin.test.assertEquals(claude.left, codex.left, "brand names share one column: claude=$claude codex=$codex")
+        kotlin.test.assertTrue(claude.bottom.value <= codex.top.value, "Claude leads: claude=$claude codex=$codex")
     }
 
     @Test
