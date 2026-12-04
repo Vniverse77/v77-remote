@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -451,7 +452,7 @@ private fun SessionCard(
                 Modifier.weight(1f)
                     .height(3.dp)
                     .clip(CircleShape)
-                    .background(Tok.hair),
+                    .background(if (card.contextPercent != null) Tok.hair else Color.Transparent),
             ) {
                 if (animatedFill > 0f) {
                     Box(

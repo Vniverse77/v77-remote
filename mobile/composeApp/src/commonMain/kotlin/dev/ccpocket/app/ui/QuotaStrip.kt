@@ -152,6 +152,8 @@ private fun QuotaStripRow(sections: List<QuotaSection>) {
                     style = tightCenter(13.sp), maxLines = 1, modifier = Modifier.width(64.dp),
                 )
                 sec.segments.forEach { QuotaStripSegment(it, Modifier.weight(1f)) }
+                // a backend with one window keeps the two-column grid, so its bar is as wide as the others
+                if (sec.segments.size < 2) Spacer(Modifier.weight(1f))
             }
         }
     }

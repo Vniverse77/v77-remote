@@ -806,7 +806,7 @@ private fun TmuxModelSheet(
             Text(
                 stringResource(Res.string.tmux_select_model),
                 color = Tok.tx, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.padding(vertical = 6.dp),
             )
 
             SheetInlineError(tracker.inlineError)
@@ -961,7 +961,7 @@ private fun TmuxEffortSheet(
             Text(
                 stringResource(Res.string.tmux_effort),
                 color = Tok.tx, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.padding(vertical = 6.dp),
             )
             SheetInlineError(tracker.inlineError)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -1006,7 +1006,7 @@ private fun TmuxModeSheet(
             Text(
                 stringResource(Res.string.tmux_mode),
                 color = Tok.tx, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.padding(vertical = 6.dp),
             )
             SheetInlineError(tracker.inlineError)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -1042,7 +1042,7 @@ private fun TmuxCommandsSheet(
             Text(
                 stringResource(Res.string.tmux_commands),
                 color = Tok.tx, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.padding(vertical = 6.dp),
             )
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp),

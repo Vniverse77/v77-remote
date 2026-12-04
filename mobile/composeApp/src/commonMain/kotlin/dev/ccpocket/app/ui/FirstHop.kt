@@ -125,7 +125,7 @@ fun FirstHopHeader(
         }
         if (!summary.isNullOrBlank()) Text(
             summary, color = Tok.tx2, style = TypeRole.preview,
-            modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Metric.gapXs),
+            modifier = Modifier.padding(start = 54.dp, end = Space.gutter).padding(top = Metric.gapXs),
         )
     }
 }

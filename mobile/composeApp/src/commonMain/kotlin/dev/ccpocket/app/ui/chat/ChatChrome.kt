@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -378,7 +379,8 @@ fun TurnCopyButton(text: String, modifier: Modifier = Modifier, growDown: Boolea
     ) {
         Box(
             Modifier.size(TurnCopySlot).clip(CircleShape).background(if (pressed || hovered) Tok.raised else Color.Transparent),
-            contentAlignment = Alignment.Center,
+            // under a reply the glyph's ink starts at the text column's edge
+            contentAlignment = if (alignStart) Alignment.CenterStart else Alignment.Center,
         ) {
             Icon(
                 when (outcome) {
