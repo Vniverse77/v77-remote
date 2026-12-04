@@ -60,9 +60,12 @@ class FleetCoordinator(private val scope: CoroutineScope, initialPrimary: Pocket
      * the fleet keeps showing last-known state while the status dots tell the connection story.
      */
     private val lastDirs = mutableStateMapOf<String, List<dev.ccpocket.protocol.DirectoryEntry>>()
+    /** Last loaded tmux agent sessions per ACCOUNT — survives offline/reconnect so offline machines show greyed cards. */
+    private val lastTmux = mutableStateMapOf<String, List<dev.ccpocket.protocol.TmuxSession>>()
 
     private var watchJob: Job? = null
     private var dirsJob: Job? = null
+    private var tmuxJob: Job? = null
 
     /** A machine's directories: its live link when loaded, else the last snapshot any link fetched. */
     fun dirsFor(accountId: String): List<dev.ccpocket.protocol.DirectoryEntry> {
@@ -70,6 +73,24 @@ class FleetCoordinator(private val scope: CoroutineScope, initialPrimary: Pocket
         if (link != null && link.directoriesLoaded.value && link.directories.isNotEmpty()) return link.directories.toList()
         return lastDirs[accountId] ?: emptyList()
     }
+
+    /** A machine's tmux agent sessions: live list when online and non-empty, else last-known snapshot for greyed cards. */
+    fun tmuxFor(accountId: String): List<dev.ccpocket.protocol.TmuxSession> {
+        val link = repoFor(accountId)
+        if (link != null && link.tmuxSessions.isNotEmpty()) return link.tmuxSessions.toList()
+        return lastTmux[accountId] ?: emptyList()
+    }
+
+    /** Refresh tmux session lists across every online link in the fleet. */
+    fun refreshAllTmux() {
+        repos().forEach { r ->
+            if (r.phase.value == ConnPhase.Ready) r.refreshTmux()
+        }
+    }
+
+    /** Open a tmux agent session on ANY paired machine: directly when focused, else switch machines first. */
+    fun openTmuxSession(accountId: String, session: dev.ccpocket.protocol.TmuxSession) =
+        onMachine(accountId) { primary.openTmux(session) }
 
     /** The repo that speaks for [accountId] right now — the primary when focused, else its satellite. */
     fun repoFor(accountId: String): PocketRepository? =
@@ -139,6 +160,7 @@ class FleetCoordinator(private val scope: CoroutineScope, initialPrimary: Pocket
         // an unpaired binding's snapshot goes with it (retired satellites keep theirs — that's the point)
         val bound = primary.pairedList.map { it.accountId }.toSet()
         lastDirs.keys.toList().forEach { if (it !in bound) lastDirs.remove(it) }
+        lastTmux.keys.toList().forEach { if (it !in bound) lastTmux.remove(it) }
     }
 
     /** Observe the primary's binding/connection state and keep the satellite set in step. */
@@ -163,6 +185,15 @@ class FleetCoordinator(private val scope: CoroutineScope, initialPrimary: Pocket
                     if (r.directoriesLoaded.value && r.directories.isNotEmpty()) id to r.directories.toList() else null
                 }
             }.collect { loaded -> loaded.forEach { (id, dirs) -> lastDirs[id] = dirs } }
+        }
+        tmuxJob = scope.launch {
+            // harvest every link's live tmux sessions so offline machines retain last-known cards
+            snapshotFlow {
+                repos().mapNotNull { r ->
+                    val id = r.paired.value?.accountId ?: return@mapNotNull null
+                    if (r.tmuxSessions.isNotEmpty()) id to r.tmuxSessions.toList() else null
+                }
+            }.collect { loaded -> loaded.forEach { (id, items) -> lastTmux[id] = items } }
         }
     }
 

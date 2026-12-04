@@ -1,6 +1,241 @@
 package dev.ccpocket.app.ui.tmux
 
 import androidx.compose.runtime.Immutable
+import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+import dev.ccpocket.protocol.TMUX_MODE_ASK
+import dev.ccpocket.protocol.TMUX_MODE_AUTO
+import dev.ccpocket.protocol.TMUX_MODE_BYPASS
+import dev.ccpocket.protocol.TMUX_MODE_PLAN
+import dev.ccpocket.protocol.TmuxAgentState
+import dev.ccpocket.protocol.TmuxDialog as ProtocolTmuxDialog
+
+/**
+ * Immutable UI snapshot of a tmux-hosted agent pane, combining the daemon's authoritative [TmuxAgentState]
+ * with fallback parsing (for older daemons) and any active dialog-refusal state.
+ */
+@Immutable
+data class TmuxLiveState(
+    val model: String? = null,
+    val modelId: String? = null,
+    val effort: String? = null,
+    /** Canonical `TMUX_MODE_*` id (`ask`, `accept_edits`, `plan`, `auto`, `bypass`), or null. */
+    val mode: String? = null,
+    /** Available canonical `TMUX_MODE_*` ids offered by the daemon for this session. */
+    val modes: List<String> = emptyList(),
+    val busy: Boolean = false,
+    val contextPercent: Int? = null,
+    val contextTokens: Long? = null,
+    val contextWindow: Long? = null,
+    val dialog: ProtocolTmuxDialog? = null,
+    val dialogRefusedSend: Boolean = false,
+)
+
+/** Convert a legacy client-parsed [TmuxMode] into a canonical `TMUX_MODE_*` wire id. */
+fun TmuxMode.toWireId(): String = when (this) {
+    TmuxMode.MANUAL, TmuxMode.DEFAULT -> TMUX_MODE_ASK
+    TmuxMode.ACCEPT_EDITS -> TMUX_MODE_ACCEPT_EDITS
+    TmuxMode.PLAN -> TMUX_MODE_PLAN
+    TmuxMode.AUTO -> TMUX_MODE_AUTO
+    TmuxMode.BYPASS -> TMUX_MODE_BYPASS
+}
+
+/** Merge daemon [agentState] (preferred) with fallback [parsed] pane text and any [refusedDialog]. */
+fun buildTmuxLiveState(
+    agent: String?,
+    agentState: TmuxAgentState?,
+    parsed: TmuxPaneState?,
+    refusedDialog: ProtocolTmuxDialog? = null,
+): TmuxLiveState {
+    if (agentState != null) {
+        val dlg = agentState.dialog ?: refusedDialog
+        return TmuxLiveState(
+            model = agentState.model ?: parsed?.model,
+            modelId = agentState.modelId,
+            effort = agentState.effort ?: parsed?.effort,
+            mode = agentState.mode ?: parsed?.normalizedMode?.toWireId(),
+            modes = agentState.modes.ifEmpty { defaultModesFor(agent, agentState.mode) },
+            busy = agentState.busy && dlg == null,
+            contextPercent = agentState.contextPercent,
+            contextTokens = agentState.contextTokens,
+            contextWindow = agentState.contextWindow,
+            dialog = dlg,
+            dialogRefusedSend = refusedDialog != null,
+        )
+    }
+    val mode = parsed?.normalizedMode?.toWireId()
+    val fallbackDlg = refusedDialog ?: parsed?.dialog?.let { d ->
+        ProtocolTmuxDialog(
+            kind = "selection",
+            title = null,
+            lines = buildList {
+                if (d.text.isNotBlank()) addAll(d.text.lines())
+                d.options.forEach { add("${it.key}. ${it.label}") }
+            },
+        )
+    }
+    return TmuxLiveState(
+        model = parsed?.model,
+        effort = parsed?.effort,
+        mode = mode,
+        modes = defaultModesFor(agent, mode),
+        busy = (parsed?.busy == true) && fallbackDlg == null,
+        dialog = fallbackDlg,
+        dialogRefusedSend = refusedDialog != null,
+    )
+}
+
+/** Default ordered mode list when an older daemon does not populate [TmuxAgentState.modes]. */
+fun defaultModesFor(agent: String?, currentMode: String? = null): List<String> = when (agent) {
+    "agy" -> listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS)
+    else -> buildList {
+        add(TMUX_MODE_ASK)
+        add(TMUX_MODE_ACCEPT_EDITS)
+        add(TMUX_MODE_PLAN)
+        add(TMUX_MODE_AUTO)
+        if (currentMode == TMUX_MODE_BYPASS) add(TMUX_MODE_BYPASS)
+    }
+}
+
+/** Format ONLY the model display name (without effort), e.g. `claude-opus-5-5` -> `Opus 5.5`. */
+fun formatTmuxModelOnly(agent: String?, stateModel: String?, stateModelId: String?, fallbackRaw: String? = null): String? {
+    if (agent == "agy") {
+        val raw = stateModel?.takeIf { it.isNotBlank() }
+            ?: stateModelId?.takeIf { it.isNotBlank() }
+            ?: fallbackRaw?.takeIf { it.isNotBlank() }
+            ?: return null
+        return stripAgyEffortLabel(raw)
+    }
+    // Prefer a clean display name already formatted by ClaudeTranscriptState (e.g. "Opus 5.5")
+    val direct = stateModel?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("claude-", ignoreCase = true) }
+    if (direct != null) return direct
+    val raw = stateModelId?.trim()?.takeIf { it.isNotBlank() }
+        ?: stateModel?.trim()?.takeIf { it.isNotBlank() }
+        ?: fallbackRaw?.trim()?.takeIf { it.isNotBlank() }
+        ?: return null
+    val low = raw.lowercase()
+    val family = when {
+        "opus" in low -> "Opus"
+        "sonnet" in low -> "Sonnet"
+        "haiku" in low -> "Haiku"
+        else -> return raw
+    }
+    val ver = Regex("""(?:opus|sonnet|haiku)[-\s](\d+)(?:[-.](\d+))?""").find(low)
+    return if (ver != null) {
+        val major = ver.groupValues[1]
+        val minor = ver.groupValues[2]
+        if (minor.isNotEmpty() && minor.length <= 2) "$family $major.$minor" else "$family $major"
+    } else family
+}
+
+/** Standard display capitalization for effort identifiers (`xhigh` -> `XHigh`). */
+fun formatTmuxEffortDisplay(effort: String?): String? = when (effort?.trim()?.lowercase()) {
+    "low" -> "Low"
+    "medium" -> "Medium"
+    "high" -> "High"
+    "xhigh" -> "XHigh"
+    "max" -> "Max"
+    else -> null
+}
+
+/** Single-line model + effort chip label: `"Opus 5.5 · High"` or `"Opus 5.5"`. */
+fun formatTmuxModelChip(modelName: String?, effortLabel: String?): String? {
+    val m = modelName?.trim()?.takeIf { it.isNotEmpty() }
+    val e = effortLabel?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        m != null && e != null -> "$m · $e"
+        m != null -> m
+        e != null -> e
+        else -> null
+    }
+}
+
+/** Chat header subtitle: `"Ultron · Opus 5.5 · High"`. */
+fun formatTmuxHeaderSubtitle(machineName: String?, modelName: String?, effortLabel: String?): String? =
+    listOfNotNull(
+        machineName?.trim()?.takeIf { it.isNotEmpty() },
+        modelName?.trim()?.takeIf { it.isNotEmpty() },
+        effortLabel?.trim()?.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }
+
+/** Home session card single-line summary: `"Opus 5.5 · High · Plan"`. */
+fun formatTmuxSessionSummary(modelName: String?, effortLabel: String?, modeLabel: String?): String? =
+    listOfNotNull(
+        modelName?.trim()?.takeIf { it.isNotEmpty() },
+        effortLabel?.trim()?.takeIf { it.isNotEmpty() },
+        modeLabel?.trim()?.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }
+
+/** Grouped Antigravity base model (deduplicating per-effort rows like `Gemini 4 Neon (Low/Medium/High)`). */
+@Immutable
+data class AgyModelGroup(
+    val baseName: String,
+    val wireModel: String,
+    val efforts: List<String>,
+)
+
+private val AGY_PAREN_EFFORT = Regex("""\s*\((low|medium|high|extra|xhigh|max)\)\s*$""", RegexOption.IGNORE_CASE)
+private val AGY_ID_EFFORT = Regex("""[-_](low|medium|high|xhigh|max)$""", RegexOption.IGNORE_CASE)
+private val EFFORT_ORDER = listOf("low", "medium", "high", "xhigh", "max")
+
+private fun normalizeEffortToken(token: String?): String? = when (token?.trim()?.lowercase()) {
+    "low" -> "low"
+    "medium" -> "medium"
+    "high" -> "high"
+    "extra", "xhigh" -> "xhigh"
+    "max" -> "max"
+    else -> null
+}
+
+fun stripAgyEffortLabel(displayName: String): String =
+    displayName.replace(AGY_PAREN_EFFORT, "").trim()
+
+/** Group raw `(id, displayName)` pairs from `agy models` into one row per base model with its supported efforts. */
+fun groupAgyModels(entries: List<Pair<String, String>>): List<AgyModelGroup> {
+    if (entries.isEmpty()) return emptyList()
+    data class Acc(val baseName: String, val wireModel: String, val efforts: LinkedHashSet<String>)
+    val byKey = LinkedHashMap<String, Acc>()
+    entries.forEach { (id, rawName) ->
+        val cleanName = stripAgyEffortLabel(rawName).ifBlank { id }
+        val key = cleanName.lowercase()
+        val effFromName = AGY_PAREN_EFFORT.find(rawName)?.groupValues?.get(1)?.let(::normalizeEffortToken)
+        val effFromId = AGY_ID_EFFORT.find(id)?.groupValues?.get(1)?.let(::normalizeEffortToken)
+        val eff = effFromName ?: effFromId
+        val wire = if (eff != null) cleanName else id
+        val acc = byKey.getOrPut(key) { Acc(cleanName, wire, LinkedHashSet()) }
+        if (eff != null) acc.efforts.add(eff)
+    }
+    return byKey.values.map { acc ->
+        val sorted = acc.efforts.sortedBy { EFFORT_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+        AgyModelGroup(baseName = acc.baseName, wireModel = acc.wireModel, efforts = sorted)
+    }
+}
+
+/** Effort stops to offer in the Effort sub-sheet for the active agent and model. */
+fun supportedEffortsFor(
+    agent: String?,
+    activeModel: String?,
+    agyGroups: List<AgyModelGroup> = emptyList(),
+    currentEffort: String? = null,
+): List<String> {
+    val cur = normalizeEffortToken(currentEffort)
+    if (agent == "agy") {
+        val matched = activeModel?.let { m ->
+            val normM = stripAgyEffortLabel(m).lowercase()
+            agyGroups.firstOrNull { it.baseName.lowercase() == normM }
+        }
+        val base = matched?.efforts?.takeIf { it.isNotEmpty() } ?: listOf("low", "medium", "high", "xhigh")
+        return if (cur != null && cur !in base) (base + cur).sortedBy { EFFORT_ORDER.indexOf(it) } else base
+    }
+    // Claude: Low / Medium / High / XHigh / Max (matches Claude 2.1.336 /effort slider)
+    val base = listOf("low", "medium", "high", "xhigh", "max")
+    return if (cur != null && cur !in base) base + cur else base
+}
+
+/** True when [group] corresponds to the currently active agy model. */
+fun agyGroupMatches(group: AgyModelGroup, activeModel: String?): Boolean {
+    val m = activeModel?.trim()?.takeIf { it.isNotEmpty() }?.let(::stripAgyEffortLabel)?.lowercase() ?: return false
+    return group.baseName.lowercase() == m || group.wireModel.lowercase() == m
+}
 
 /** An option of a TUI dialog: [key] is what to type to choose it (the digit shown in the dialog). */
 @Immutable

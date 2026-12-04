@@ -517,6 +517,14 @@ data class StatusMsg(val res: StringResource, val arg: String? = null)
  */
 enum class ConnPhase { Connecting, Reconnecting, RelayUnreachable, ComputerOffline, PairingInvalid, Ready }
 
+/** Recorded when SendTmux is refused because the agent pane is showing a dialog; carries text to keep in the field. */
+@androidx.compose.runtime.Immutable
+data class TmuxDialogRefusal(
+    val seq: Int,
+    val refusedText: String?,
+    val dialog: dev.ccpocket.protocol.TmuxDialog,
+)
+
 /** A photo staged in the composer: [bytes] are the current JPEG for the thumbnail; [state] drives the tray UI.
  *  In tmux-bound chats, compressed photos upload via FileChunk and carry their [uploadCaptureId] / [uploadedPath]. */
 class PendingImage(
@@ -1211,8 +1219,16 @@ class PocketRepository(
     // ── V77 tmux attach: the always-on agent terminals (claude-rc, agy-rc) on the active computer ──
     val tmuxSessions = mutableStateListOf<dev.ccpocket.protocol.TmuxSession>()
     val tmuxScreens = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxScreen>()
+    /** Authoritative parsed pane state per tmux session (from TmuxSessions, TmuxScreen, or TmuxStateReply). */
+    val tmuxLiveStates = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxAgentState>()
     /** A tapped agent row whose conversation id the daemon could not tell yet (the agent runs without `--resume`). */
     val tmuxUnresolved = mutableStateOf<String?>(null)
+    /** Remembered target session while opening across machines before the fresh TmuxSessions list lands. */
+    private val openingTmuxSession = mutableStateOf<dev.ccpocket.protocol.TmuxSession?>(null)
+    /** Last typed text dispatched via SendTmux, kept briefly so a dialog refusal can restore it in the composer. */
+    private val tmuxLastSentText = mutableMapOf<String, String>()
+    /** Recorded when a SendTmux is refused because the agent is showing a dialog (restores text + surfaces card). */
+    val tmuxDialogRefused = androidx.compose.runtime.mutableStateMapOf<String, TmuxDialogRefusal>()
     /**
      * The tmux session that hosts the OPEN chat, or null. Derived from the live list on every read (the
      * conversation id is re-resolved by the daemon on each list), so a claude-rc restart under a new id
@@ -1224,8 +1240,12 @@ class PocketRepository(
             val sid = sessionKey.value ?: return null
             if (!observing.value) return null
             return tmuxSessions.firstOrNull { it.sessionId == sid }
+                ?: openingTmuxSession.value?.takeIf { it.sessionId == sid }
         }
     val tmuxBoundId: String? get() = tmuxBoundSession?.id
+    fun tmuxStateFor(id: String): dev.ccpocket.protocol.TmuxAgentState? =
+        tmuxLiveStates[id] ?: tmuxScreens[id]?.state ?: tmuxSessions.firstOrNull { it.id == id }?.state
+    fun clearTmuxDialogRefusal(id: String) { tmuxDialogRefused.remove(id) }
     fun refreshTmux() = scope.launch { runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) } }
     fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
@@ -1239,6 +1259,8 @@ class PocketRepository(
     }
     /** Last owner-only switch outcome per tmux session (SetTmuxModel / SetTmuxMode reply); `error` is shown by the UI. */
     val tmuxSwitchResult = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxStateReply>()
+    /** Monotonic counter bumped on every TmuxStateReply / timeout so sheets distinguish fresh answers from stale ones. */
+    val tmuxSwitchSeq = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     /** A switch is running daemon-side for this tmux session (the daemon drives the dialog keys; this is only a spinner flag). */
     val tmuxSwitching = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     private fun tmuxSwitch(id: String, frame: dev.ccpocket.protocol.ToDaemon) {
@@ -1246,7 +1268,10 @@ class PocketRepository(
         scope.launch {
             runCatching { send(frame) }
             delay(20_000)
-            tmuxSwitching.remove(id) // the TmuxStateReply normally clears it first
+            if (tmuxSwitching.remove(id) == true) {
+                tmuxSwitchResult[id] = dev.ccpocket.protocol.TmuxStateReply(id, ok = false, error = "Timed out waiting for daemon")
+                tmuxSwitchSeq[id] = (tmuxSwitchSeq[id] ?: 0) + 1
+            }
         }
     }
     /** Switch model (and optionally effort) of a tmux-hosted claude/agy; the DAEMON drives the picker and verifies the footer. */
@@ -1262,6 +1287,12 @@ class PocketRepository(
         if (lvl.isEmpty()) return
         tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxModel(id, model = null, effort = lvl))
     }
+    /** Switch mode of a tmux-hosted CLI by canonical wire id (`TMUX_MODE_*`). */
+    fun switchTmuxModeId(id: String, modeId: String) {
+        val wire = modeId.trim()
+        if (wire.isEmpty()) return
+        tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxMode(id, wire))
+    }
     /** Switch mode of a tmux-hosted CLI; the daemon cycles shift+tab until the footer shows the target and replies with the state. */
     fun switchTmuxMode(id: String, agent: String?, target: dev.ccpocket.app.ui.tmux.TmuxMode) {
         val wire = when (target) {
@@ -1271,7 +1302,7 @@ class PocketRepository(
             dev.ccpocket.app.ui.tmux.TmuxMode.AUTO -> dev.ccpocket.protocol.TMUX_MODE_AUTO
             dev.ccpocket.app.ui.tmux.TmuxMode.BYPASS -> dev.ccpocket.protocol.TMUX_MODE_BYPASS
         }
-        tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxMode(id, wire))
+        switchTmuxModeId(id, wire)
     }
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
@@ -1279,7 +1310,13 @@ class PocketRepository(
         val wd = s.workdir ?: s.cwd
         if (sid == null || wd == null) { tmuxUnresolved.value = s.id; return }
         tmuxUnresolved.value = null
-        val agent = if (s.agent == "agy") AgentKind.AGY else AgentKind.CLAUDE
+        openingTmuxSession.value = s
+        s.state?.let { if (tmuxLiveStates[s.id] != it) tmuxLiveStates[s.id] = it }
+        val agent = when (s.agent) {
+            "agy" -> AgentKind.AGY
+            "codex" -> AgentKind.CODEX
+            else -> AgentKind.CLAUDE
+        }
         openSession(wd, sid, title = s.label, agent = agent, observeOnly = true)
     }
     val archivedRefreshing = mutableStateOf(false)
@@ -4113,10 +4150,40 @@ class PocketRepository(
             }
             is ManagedSessionsState -> onManagedState(f) // #360 stage 2
             is DiscoveredSessions -> onManagedDiscovered(f)
-            is dev.ccpocket.protocol.TmuxSessions -> replace(tmuxSessions, f.items)
-            is dev.ccpocket.protocol.TmuxScreen -> if (tmuxScreens[f.id] != f) tmuxScreens[f.id] = f
+            is dev.ccpocket.protocol.TmuxSessions -> {
+                if (tmuxSessions.toList() != f.items) replace(tmuxSessions, f.items)
+                f.items.forEach { s ->
+                    s.state?.let { st -> if (tmuxLiveStates[s.id] != st) tmuxLiveStates[s.id] = st }
+                }
+            }
+            is dev.ccpocket.protocol.TmuxScreen -> {
+                if (tmuxScreens[f.id] != f) tmuxScreens[f.id] = f
+                f.state?.let { st -> if (tmuxLiveStates[f.id] != st) tmuxLiveStates[f.id] = st }
+                if (f.error?.contains("agent is showing a dialog", ignoreCase = true) == true) {
+                    val text = tmuxLastSentText.remove(f.id)
+                    val dialog = f.state?.dialog ?: dev.ccpocket.protocol.TmuxDialog(
+                        kind = "selection",
+                        title = null,
+                        lines = listOfNotNull(f.error),
+                    )
+                    val nextSeq = (tmuxDialogRefused[f.id]?.seq ?: 0) + 1
+                    tmuxDialogRefused[f.id] = TmuxDialogRefusal(nextSeq, text, dialog)
+                } else if (f.error == null) {
+                    tmuxLastSentText.remove(f.id)
+                    if (f.state?.dialog == null) tmuxDialogRefused.remove(f.id)
+                }
+            }
             is dev.ccpocket.protocol.TmuxStateReply -> {
-                tmuxSwitching.remove(f.id); tmuxSwitchResult[f.id] = f
+                tmuxSwitching.remove(f.id)
+                tmuxSwitchResult[f.id] = f
+                tmuxSwitchSeq[f.id] = (tmuxSwitchSeq[f.id] ?: 0) + 1
+                f.state?.let { st ->
+                    if (tmuxLiveStates[f.id] != st) tmuxLiveStates[f.id] = st
+                    val idx = tmuxSessions.indexOfFirst { it.id == f.id }
+                    if (idx >= 0 && tmuxSessions[idx].state != st) {
+                        tmuxSessions[idx] = tmuxSessions[idx].copy(state = st)
+                    }
+                }
                 refreshTmux(); readTmux(f.id, 40)
             }
             is ArchivedSessions -> { // #202: the cross-project archive view's rows
@@ -7244,6 +7311,12 @@ class PocketRepository(
         // into the pane, once per tap. No queue, no retry, no optimistic bubble — the transcript tail shows it.
         tmuxBoundSession?.let { tmuxSess ->
             if (includeAttachments && (uploadsBusy() || imagesCompressing())) return false
+            // If the pane is already known to be showing a dialog, refuse locally so typed text stays in the field.
+            tmuxStateFor(tmuxSess.id)?.dialog?.let { dlg ->
+                val nextSeq = (tmuxDialogRefused[tmuxSess.id]?.seq ?: 0) + 1
+                tmuxDialogRefused[tmuxSess.id] = TmuxDialogRefusal(nextSeq, refusedText = null, dialog = dlg)
+                return false
+            }
             val uploadedPaths = if (includeAttachments) {
                 val imgPaths = pendingImages.mapNotNull { it.takeIf { p -> p.state == ImgState.Ready }?.uploadedPath }
                 val filePaths = pendingFiles.mapNotNull { it.takeIf { p -> p.state == FileUpState.Landed }?.path }
@@ -7266,6 +7339,7 @@ class PocketRepository(
                 pendingImages.clear()
                 pendingFiles.clear()
             }
+            if (trimmed.isNotEmpty()) tmuxLastSentText[tmuxSess.id] = trimmed
             scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tmuxSess.id, outText, null, true)) } }
             return true
         }
@@ -9052,7 +9126,9 @@ class PocketRepository(
         scope.launch {
             closeConvo?.let { send(CloseSession(it)) }
             dir?.let { send(ListSessions(it)) }
+            send(dev.ccpocket.protocol.ListTmuxSessions)
         }
+        openingTmuxSession.value = null
         clearPromptLifecycleState()
         convoId.value = null
         chatTitle.value = null

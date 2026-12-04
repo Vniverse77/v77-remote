@@ -7,6 +7,12 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.displayName
 import dev.ccpocket.app.ui.tilde
 import dev.ccpocket.protocol.PermissionAsk
+import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+import dev.ccpocket.protocol.TMUX_MODE_ASK
+import dev.ccpocket.protocol.TMUX_MODE_AUTO
+import dev.ccpocket.protocol.TMUX_MODE_PLAN
+import dev.ccpocket.protocol.TmuxAgentState
+import dev.ccpocket.protocol.TmuxSession
 
 /**
  * Fleet view-model seam ("Fleet Mobile.html" / "Fleet Desktop.html" designs): the machine-first surfaces read
@@ -165,6 +171,28 @@ fun PocketRepository.fleetMachines(): List<FleetMachine> {
     }
 }
 
+/** Live (or last-known cached) tmux sessions for [accountId] across the fleet or DemoFleet. */
+fun PocketRepository.fleetTmuxSessions(accountId: String): List<TmuxSession> {
+    if (demoMode.value) return DemoFleet.tmuxFor(accountId)
+    val fleet = FleetRuntime.forPrimary(this)
+    if (fleet != null) return fleet.tmuxFor(accountId)
+    return if (paired.value?.accountId == accountId) tmuxSessions.toList() else emptyList()
+}
+
+/** Open a tmux session on [accountId], switching machines automatically when needed. */
+fun PocketRepository.openFleetTmux(accountId: String, session: TmuxSession) {
+    if (demoMode.value) { openTmux(session); return }
+    val fleet = FleetRuntime.forPrimary(this)
+    if (fleet != null) fleet.openTmuxSession(accountId, session) else openTmux(session)
+}
+
+/** Refresh tmux sessions across every online link in the fleet. */
+fun PocketRepository.refreshFleetTmux() {
+    if (demoMode.value) return
+    val fleet = FleetRuntime.forPrimary(this)
+    if (fleet != null) fleet.refreshAllTmux() else refreshTmux()
+}
+
 /**
  * Approvals waiting across every live link. Each daemon snapshot is account-wide, so this stays complete
  * even when a bridge-created conversation has no ordinary session row and its push never reached the phone.
@@ -244,6 +272,38 @@ object DemoFleet {
         FinishedEntry("Studio-MacBook", MachineOs.MAC, "Refactor auth module", ok = true, minutesAgo = 4),
         FinishedEntry("devbox-linux", MachineOs.LINUX, "Fix stream parser test", ok = false, minutesAgo = 12),
     )
+
+    private val demoTmux: Map<String, List<TmuxSession>> = mapOf(
+        "demo-mbp" to listOf(
+            TmuxSession(
+                id = "claude:assistant", label = "Claude RC", socket = "claude", session = "assistant",
+                agent = "claude", cwd = "/home/user/assistant", sessionId = "demo-claude-rc", workdir = "/home/user/assistant",
+                state = TmuxAgentState(
+                    model = "Opus 5.5", modelId = "claude-opus-5-5", effort = "high", mode = TMUX_MODE_PLAN,
+                    modes = listOf(TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS, TMUX_MODE_PLAN, TMUX_MODE_AUTO),
+                    busy = false, contextPercent = 42, contextTokens = 84_000, contextWindow = 200_000,
+                ),
+            ),
+            TmuxSession(
+                id = "agy:assistant", label = "Antigravity RC", socket = "agy", session = "assistant",
+                agent = "agy", cwd = "/home/user/assistant", sessionId = "demo-agy-rc", workdir = "/home/user/assistant",
+                state = TmuxAgentState(
+                    model = "Gemini 4 Neon", effort = "medium", mode = TMUX_MODE_AUTO,
+                    modes = listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS),
+                    busy = true,
+                ),
+            ),
+        ),
+        "demo-win" to listOf(
+            TmuxSession(
+                id = "claude:work", label = "Claude RC", socket = "claude", session = "work",
+                agent = "claude", cwd = "/home/user/work", sessionId = "demo-win-claude", workdir = "/home/user/work",
+                state = TmuxAgentState(model = "Sonnet 5.5", effort = "medium", mode = TMUX_MODE_ASK, contextPercent = 18),
+            ),
+        ),
+    )
+
+    fun tmuxFor(accountId: String): List<TmuxSession> = demoTmux[accountId].orEmpty()
 
     fun attention(): List<AttentionEntry> = allAttention.filterNot { it.askId in resolved }
 
