@@ -174,6 +174,13 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, busy: Boolean, onDetai
                 text = { Text(stringResource(Res.string.tmux_refresh)) },
                 onClick = { open = false; repo.refreshTmux(); repo.readTmux(id, 40) },
             )
+            if (dev.ccpocket.app.push.BackgroundNotify.platform != null) {
+                val muted = id in dev.ccpocket.app.push.BackgroundNotifyPrefs.mutedSessions.value
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (muted) Res.string.tmux_unmute_notifications else Res.string.tmux_mute_notifications)) },
+                    onClick = { open = false; dev.ccpocket.app.push.BackgroundNotifyPrefs.setMuted(id, !muted) },
+                )
+            }
         }
     }
 }

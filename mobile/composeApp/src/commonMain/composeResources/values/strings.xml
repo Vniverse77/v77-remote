@@ -2301,4 +2301,18 @@
     <string name="tmux_context_pct">%1$d% context</string>
     <string name="quota_label_5h">5 hours</string>
     <string name="quota_label_7d">Weekly</string>
+    <string name="pair_host_port_hint">Use host:port, e.g. 100.x.y.z:18766</string>
+    <string name="notif_agent_asks">%1$s asks</string>
+    <string name="notif_agent_asks_public">An agent is waiting for your answer</string>
+    <string name="bg_notify_agent">Agent questions</string>
+    <string name="bg_notify_agent_sub">Notify when Claude RC or Antigravity RC asks a question or needs permission</string>
+    <string name="bg_notify_channel_agent">Agent questions</string>
+    <string name="bg_notify_blocked">Notifications are blocked for V77 Remote in system settings.</string>
+    <string name="bg_notify_blocked_open">Open settings</string>
+    <string name="agent_notify_ask_title">Get notified about agent questions?</string>
+    <string name="agent_notify_ask_body">When Claude RC or Antigravity RC asks you something or needs permission, V77 Remote can notify you even when the app is closed. Android will ask for notification permission next.</string>
+    <string name="agent_notify_ask_yes">Turn on</string>
+    <string name="agent_notify_ask_later">Not now</string>
+    <string name="tmux_mute_notifications">Mute notifications for this chat</string>
+    <string name="tmux_unmute_notifications">Unmute notifications for this chat</string>
 </resources>

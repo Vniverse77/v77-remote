@@ -14,6 +14,8 @@ import dev.ccpocket.app.data.FleetCoordinator
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.epochMillis
 import dev.ccpocket.app.pairing.displayName
+import dev.ccpocket.app.resources.notif_agent_asks
+import dev.ccpocket.app.resources.notif_agent_asks_public
 import dev.ccpocket.app.ui.agentName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -29,6 +31,9 @@ object BackgroundNotifyController {
     private const val FINISHED_ID = 2
     private const val TAG_AP = "ap:"
     private const val TAG_FIN = "fin:"
+    const val AGENT_ID = 3
+    private const val TAG_AGENT = "agent:"
+    private val postedAgent = HashMap<String, String>() // notification tag -> signature already posted
 
     /** Activity started/stopped (set by MainActivity). Compose-observable. */
     val foreground = mutableStateOf(false)
@@ -38,6 +43,8 @@ object BackgroundNotifyController {
     private var serviceRunning = false
     private val tracker = ApprovalNotifyTracker()
     private lateinit var appContext: Context
+
+    fun agentTag(accountId: String, id: String) = "$TAG_AGENT$accountId|$id"
 
     fun tagFor(accountId: String, convoId: String, askId: String) = TAG_AP + "$accountId|$convoId|$askId"
 
@@ -74,6 +81,28 @@ object BackgroundNotifyController {
                     plan.post.forEach { n ->
                         val expiresAt = waiting.firstOrNull { it.first.key == n.key }?.second
                         runCatching { nm.notify(TAG_AP + n.key, APPROVAL_ID, buildApproval(appContext, n, expiresAt)) }
+                    }
+                }
+            },
+            // agent questions (tmux dialogs pushed by the daemon over the kept-alive link)
+            scope.launch {
+                snapshotFlow {
+                    val on = BackgroundNotifyPrefs.enabled.value && BackgroundNotifyPrefs.agentQuestions.value && !foreground.value
+                    val muted = BackgroundNotifyPrefs.mutedSessions.value
+                    if (!on) emptyMap() else fleet.repos().flatMap { repo ->
+                        val acct = repo.paired.value?.accountId ?: return@flatMap emptyList()
+                        repo.tmuxDialogEvents.values.filter { it.id !in muted }.map { agentTag(acct, it.id) to (acct to it) }
+                    }.toMap()
+                }.collect { want ->
+                    val allowed = nm.areNotificationsEnabled()
+                    (postedAgent.keys - want.keys).toList().forEach { nm.cancel(it, AGENT_ID); postedAgent.remove(it) }
+                    if (!allowed) return@collect
+                    want.forEach { (tag, v) ->
+                        val (acct, e) = v
+                        val sig = (e.title ?: "") + e.options.joinToString("|") { it.label }
+                        if (postedAgent[tag] == sig) return@forEach
+                        postedAgent[tag] = sig
+                        runCatching { nm.notify(tag, AGENT_ID, buildAgentQuestion(appContext, acct, e)) }
                     }
                 }
             },
@@ -147,6 +176,56 @@ object BackgroundNotifyController {
                 }
             }
         }
+    }
+
+    fun openApp(ctx: Context) {
+        runCatching { ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+
+    private fun shortLabel(s: String) = s.trim().let { if (it.length <= 22) it else it.take(21) + "…" }
+
+    private fun buildAgentQuestion(ctx: Context, accountId: String, e: dev.ccpocket.protocol.TmuxDialogEvent): Notification {
+        val rc = (accountId + e.id).hashCode()
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val open = Intent(ctx, Class.forName("dev.ccpocket.app.MainActivity"))
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val wd = e.workdir; val sid = e.sessionId
+        if (wd != null && sid != null) open.putExtra("wd", wd).putExtra("sid", sid)
+        val body = PendingIntent.getActivity(ctx, rc, open, flags)
+        val title = runCatching {
+            kotlinx.coroutines.runBlocking { org.jetbrains.compose.resources.getString(dev.ccpocket.app.resources.Res.string.notif_agent_asks, e.label) }
+        }.getOrDefault("${e.label} asks")
+        val publicText = runCatching {
+            kotlinx.coroutines.runBlocking { org.jetbrains.compose.resources.getString(dev.ccpocket.app.resources.Res.string.notif_agent_asks_public) }
+        }.getOrDefault("An agent is waiting for your answer")
+        val b = Notification.Builder(ctx, NotificationChannels.AGENT_CHANNEL_ID)
+            .setSmallIcon(smallIcon(ctx))
+            .setContentTitle(title)
+            .setContentText(e.title ?: e.options.firstOrNull()?.label.orEmpty())
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                Notification.Builder(ctx, NotificationChannels.AGENT_CHANNEL_ID).setSmallIcon(smallIcon(ctx))
+                    .setContentTitle("V77 Remote").setContentText(publicText).build(),
+            )
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setContentIntent(body)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        e.options.take(3).forEach { o ->
+            val pi = PendingIntent.getBroadcast(
+                ctx, rc * 31 + o.index,
+                Intent(TmuxAnswerReceiver.ACTION).setComponent(ComponentName(ctx.packageName, TmuxAnswerReceiver::class.java.name))
+                    .putExtra(TmuxAnswerReceiver.EXTRA_ACCOUNT, accountId)
+                    .putExtra(TmuxAnswerReceiver.EXTRA_ID, e.id)
+                    .putExtra(TmuxAnswerReceiver.EXTRA_INDEX, o.index),
+                flags,
+            )
+            b.addAction(
+                Notification.Action.Builder(Icon.createWithResource(ctx, smallIcon(ctx)), shortLabel(o.label), pi)
+                    .also { if (Build.VERSION.SDK_INT >= 31) it.setAuthenticationRequired(true) }.build(),
+            )
+        }
+        return b.build()
     }
 
     fun openInbox(ctx: Context) {

@@ -40,6 +40,14 @@ class MainActivity : FragmentActivity() {
             enableCallback = onResult
             requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        override fun notificationsAllowed(): Boolean =
+            getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: true
+        override fun openAppNotificationSettings() {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
         override fun openChannelSettings(channelId: String) {
             runCatching {
                 startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

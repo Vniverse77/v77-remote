@@ -2304,4 +2304,18 @@
     <string name="tmux_context_pct">%1$d% kontekst</string>
     <string name="quota_label_5h">5 sagat</string>
     <string name="quota_label_7d">Hepdelik</string>
+    <string name="pair_host_port_hint">host:port ulanyň, mysal 100.x.y.z:18766</string>
+    <string name="notif_agent_asks">%1$s soraýar</string>
+    <string name="notif_agent_asks_public">Bir ajent jogabyňyzy garaşýar</string>
+    <string name="bg_notify_agent">Ajent soraglary</string>
+    <string name="bg_notify_agent_sub">Claude RC ýa-da Antigravity RC sorag berende ýa-da rugsat sorananda habar ber</string>
+    <string name="bg_notify_channel_agent">Ajent soraglary</string>
+    <string name="bg_notify_blocked">V77 Remote üçin bildirişler ulgam sazlamalarynda ýapyk.</string>
+    <string name="bg_notify_blocked_open">Sazlamalary aç</string>
+    <string name="agent_notify_ask_title">Ajent soraglary barada habar alynsynmy?</string>
+    <string name="agent_notify_ask_body">Claude RC ýa-da Antigravity RC size sorag berende ýa-da rugsat sorananda, programma ýapykka-da V77 Remote habar iberip biler. Android indiki ädimde bildiriş rugsadyny sorar.</string>
+    <string name="agent_notify_ask_yes">Aç</string>
+    <string name="agent_notify_ask_later">Häzir däl</string>
+    <string name="tmux_mute_notifications">Bu çatyň bildirişlerini sesiz et</string>
+    <string name="tmux_unmute_notifications">Bu çatyň bildirişlerini aç</string>
 </resources>

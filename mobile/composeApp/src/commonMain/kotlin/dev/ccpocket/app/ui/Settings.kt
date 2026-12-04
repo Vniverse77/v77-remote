@@ -1447,6 +1447,22 @@ private fun BackgroundNotifySection() {
     )
     if (!prefs.enabled.value) return
     ToggleRow(
+        label = stringResource(Res.string.bg_notify_agent),
+        sub = stringResource(Res.string.bg_notify_agent_sub),
+        checked = prefs.agentQuestions.value,
+        onChange = { prefs.setAgentQuestions(it) },
+    )
+    if (!platform.notificationsAllowed()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.bg_notify_blocked), color = Tok.danger, fontSize = 11.5.sp,
+            lineHeight = 16.sp, modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(Res.string.bg_notify_blocked_open), color = Tok.accent, fontSize = 12.sp,
+            modifier = Modifier.clickable { platform.requestEnable { ok -> if (!ok) platform.openAppNotificationSettings() } }.padding(8.dp),
+        )
+    }
+    ToggleRow(
         label = stringResource(Res.string.bg_notify_finished),
         sub = stringResource(Res.string.bg_notify_finished_sub),
         checked = prefs.finished.value,
@@ -1459,6 +1475,7 @@ private fun BackgroundNotifySection() {
     Row(Modifier.fillMaxWidth()) {
         listOf(
             "approvals" to Res.string.bg_notify_channel_approvals,
+            "agent_questions" to Res.string.bg_notify_channel_agent,
             "finished" to Res.string.bg_notify_channel_finished,
             "service" to Res.string.bg_notify_channel_service,
         ).forEach { (id, label) ->

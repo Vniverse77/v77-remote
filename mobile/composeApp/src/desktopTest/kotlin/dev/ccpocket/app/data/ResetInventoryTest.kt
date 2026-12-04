@@ -810,6 +810,7 @@ class ResetInventoryTest {
             tmuxSessions                 K K K K K K K K
             tmuxScreens                  K K K K K K K K
             tmuxLiveStates               K K K K K K K K
+            tmuxDialogEvents             K K K K K K K K
             tmuxSwitchResult             K K K K K K K K
             tmuxSwitchSeq                K K K K K K K K
             tmuxSwitching                K K K K K K K K

@@ -62,6 +62,9 @@
         <receiver
             android:name="dev.ccpocket.app.push.ApprovalActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name="dev.ccpocket.app.push.TmuxAnswerReceiver"
+            android:exported="false" />
 
         <!-- session-file export (issue #67): mints read-only uris for the share sheet / viewers -->
         <provider

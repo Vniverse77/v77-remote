@@ -2304,4 +2304,18 @@
     <string name="tmux_context_pct">%1$d% bağlam</string>
     <string name="quota_label_5h">5 saat</string>
     <string name="quota_label_7d">Haftalık</string>
+    <string name="pair_host_port_hint">host:port kullan, örn. 100.x.y.z:18766</string>
+    <string name="notif_agent_asks">%1$s soruyor</string>
+    <string name="notif_agent_asks_public">Bir ajan cevabını bekliyor</string>
+    <string name="bg_notify_agent">Ajan soruları</string>
+    <string name="bg_notify_agent_sub">Claude RC veya Antigravity RC soru sorduğunda ya da izin istediğinde bildir</string>
+    <string name="bg_notify_channel_agent">Ajan soruları</string>
+    <string name="bg_notify_blocked">V77 Remote için bildirimler sistem ayarlarında kapalı.</string>
+    <string name="bg_notify_blocked_open">Ayarları aç</string>
+    <string name="agent_notify_ask_title">Ajan soruları için bildirim alınsın mı?</string>
+    <string name="agent_notify_ask_body">Claude RC veya Antigravity RC sana bir şey sorduğunda ya da izin istediğinde, uygulama kapalıyken bile V77 Remote bildirim gönderebilir. Android sıradaki adımda bildirim izni isteyecek.</string>
+    <string name="agent_notify_ask_yes">Aç</string>
+    <string name="agent_notify_ask_later">Şimdi değil</string>
+    <string name="tmux_mute_notifications">Bu sohbetin bildirimlerini sustur</string>
+    <string name="tmux_unmute_notifications">Bu sohbetin bildirimlerini aç</string>
 </resources>

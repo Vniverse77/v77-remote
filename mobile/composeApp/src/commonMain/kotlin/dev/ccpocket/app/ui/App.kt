@@ -283,6 +283,27 @@ fun App(scope: CoroutineScope) {
     LaunchedEffect(inboxRequested) {
         if (inboxRequested) { inboxOpen = true; fleetOpen = false; dev.ccpocket.app.push.BackgroundNotify.openInbox.value = false }
     }
+    // first time an agent terminal (Claude RC / Antigravity RC) shows up: explain, then ask for notifications once
+    run {
+        val bgPlatform = dev.ccpocket.app.push.BackgroundNotify.platform
+        val prefs = dev.ccpocket.app.push.BackgroundNotifyPrefs
+        if (bgPlatform != null && !prefs.permissionAsked.value && !prefs.enabled.value &&
+            repo.connected.value && repo.tmuxSessions.any { it.agent != null }
+        ) {
+            AlertDialog(
+                onDismissRequest = { prefs.markPermissionAsked() },
+                title = { Text(stringResource(Res.string.agent_notify_ask_title)) },
+                text = { Text(stringResource(Res.string.agent_notify_ask_body)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        prefs.markPermissionAsked()
+                        bgPlatform.requestEnable { granted -> if (granted) prefs.setEnabled(true) }
+                    }) { Text(stringResource(Res.string.agent_notify_ask_yes)) }
+                },
+                dismissButton = { TextButton(onClick = { prefs.markPermissionAsked() }) { Text(stringResource(Res.string.agent_notify_ask_later)) } },
+            )
+        }
+    }
     var appForeground by remember { mutableStateOf(true) }
     // app_launch, the paired computer's reconnect, an OS-delivered link and a tapped push — all held until the
     // 5.1.2(i) data disclosure below is accepted (a route arriving earlier waits, it is not dropped)

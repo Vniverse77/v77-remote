@@ -1218,6 +1218,8 @@ class PocketRepository(
 
     // ── V77 tmux attach: the always-on agent terminals (claude-rc, agy-rc) on the active computer ──
     val tmuxSessions = mutableStateListOf<dev.ccpocket.protocol.TmuxSession>()
+    /** Open question/permission dialogs on agent panes, pushed by the daemon ([dev.ccpocket.protocol.WatchTmuxDialogs]). */
+    val tmuxDialogEvents = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxDialogEvent>()
     val tmuxScreens = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxScreen>()
     /** Authoritative parsed pane state per tmux session (from TmuxSessions, TmuxScreen, or TmuxStateReply). */
     val tmuxLiveStates = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxAgentState>()
@@ -2964,6 +2966,7 @@ class PocketRepository(
                 send(clientCaps())
                 send(ListDirectories())
                 runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) }
+                runCatching { send(dev.ccpocket.protocol.WatchTmuxDialogs) }
                 send(ListPendingApprovals)
                 if (reconnect) restoreAfterReconnect()
             }
@@ -4154,6 +4157,8 @@ class PocketRepository(
             }
             is ManagedSessionsState -> onManagedState(f) // #360 stage 2
             is DiscoveredSessions -> onManagedDiscovered(f)
+            is dev.ccpocket.protocol.TmuxDialogEvent ->
+                if (f.open) tmuxDialogEvents[f.id] = f else tmuxDialogEvents.remove(f.id)
             is dev.ccpocket.protocol.TmuxSessions -> {
                 if (tmuxSessions.toList() != f.items) replace(tmuxSessions, f.items)
                 f.items.forEach { s ->
