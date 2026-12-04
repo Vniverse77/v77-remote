@@ -57,7 +57,7 @@ class LocalControlClient(
         call(serializer) { client -> client.delete("$base$path") { header(LocalControlToken.HEADER, token()) } }
 
     private suspend fun <T> call(serializer: KSerializer<T>, send: suspend (HttpClient) -> HttpResponse): T {
-        val client = HttpClient(CIO)
+        val client = newClient()
         try {
             val res = try {
                 send(client)
@@ -98,8 +98,16 @@ class LocalControlClient(
         throw CliktError(rendered)
     }
 
+    private fun newClient() = HttpClient(CIO) { engine { requestTimeout = REQUEST_TIMEOUT_MS } }
+
     private val base = "http://127.0.0.1:$port$LOCAL_CONTROL_PREFIX"
 
     private fun urlEncode(v: String): String =
         java.net.URLEncoder.encode(v, Charsets.UTF_8)
+
+    companion object {
+        /** CIO's own default is 15 s, which cuts the 25 s long-poll of `GET /pairing/{id}?waitMs=` short; the
+         *  resulting timeout used to be reported as `daemon_unreachable`. Must exceed the longest server-side wait. */
+        internal const val REQUEST_TIMEOUT_MS = 60_000L
+    }
 }
