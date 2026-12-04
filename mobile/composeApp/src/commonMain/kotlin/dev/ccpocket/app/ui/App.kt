@@ -1683,7 +1683,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     // row, stays inside the list's clip and hit area even on the first row; scrolled, rows pass through
                     // the gutter as ordinary content. The square grows up and inward (toward the label) only, never past
                     // the text column, so the 16dp side gutters stay outside the list as before.
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag(dev.ccpocket.app.ui.chat.CHAT_STREAM_TAG)
+                    Modifier.fillMaxSize().padding(horizontal = Space.gutter).testTag(dev.ccpocket.app.ui.chat.CHAT_STREAM_TAG)
                         .observeHistoryLayout({ repo.contentLayoutToken.takeIf { landed } }) { token ->
                             val offset = if (historyLoaderVisible) 1 else 0
                             // #380: display rows → SOURCE indices. A folded group proves content landed, but
@@ -3024,7 +3024,7 @@ private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(percent = 50)
     Row(
         modifier.height(40.dp).shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
-            .background(Color(0xFF2A2D33)).border(1.dp, Color(0xFF454A52), shape).clickable(onClick = onClick)
+            .background(Tok.raised).border(1.dp, Tok.hair, shape).clickable(onClick = onClick)
             .padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

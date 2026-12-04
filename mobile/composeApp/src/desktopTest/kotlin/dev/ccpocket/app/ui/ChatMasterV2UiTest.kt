@@ -61,6 +61,7 @@ import dev.ccpocket.app.resources.voice_setup_model_missing
 import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.ui.chat.TURN_COPY_TAG
+import dev.ccpocket.app.ui.chat.USER_TURN_CONTAINER_TAG
 import dev.ccpocket.app.ui.chat.TURN_SOURCE_ROW_TAG
 import dev.ccpocket.protocol.ActiveSession
 import dev.ccpocket.protocol.AgentKind
@@ -214,7 +215,45 @@ class ChatMasterV2UiTest {
         assertTrue(b.right.value <= W + 0.5f, "…and still nothing spills the 402pt viewport")
     }
 
-    /** The compact transcript keeps two wrapping lines, then the existing band tap reveals the literal command. */
+    /**
+     * Claude style: the user turn carries no "YOU" label and no copy glyph (long-press copies). The prompt still
+     * fills the turn's measure: its text column ends at the container's trailing edge less the 16dp card padding.
+     */
+    @Test
+    fun theUserTurnHasNoLabelAndKeepsItsTrailingEdge() = baseline(
+        seed = {
+            receiveForTest(live())
+            receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, LONG_PROMPT))))
+        },
+    ) {
+        assertTrue(onAllNodes(hasText(str(Res.string.chat_you).uppercase())).fetchSemanticsNodes().isEmpty(), "no YOU label")
+        assertTrue(onAllNodes(hasTestTag(TURN_COPY_TAG)).fetchSemanticsNodes().isEmpty(), "no copy glyph in a user turn")
+        val container = onNodeWithTag(USER_TURN_CONTAINER_TAG).getUnclippedBoundsInRoot()
+        val body = onAllNodes(hasText(LONG_PROMPT)).onFirst().getUnclippedBoundsInRoot()
+        assertTrue(kotlin.math.abs(container.right.value - 16f - body.right.value) < 2f, "the text reaches the card's padded trailing edge ($container vs $body)")
+    }
+
+    @Test
+    fun theUserMessageStartsOneCardPaddingBelowTheTopEdge() = assertUserBodyInset(fontScale = 1f)
+
+    @Test
+    fun theUserMessageStartsOneCardPaddingBelowTheTopEdgeAtLargeFontScale() = assertUserBodyInset(fontScale = 1.6f)
+
+    /** With the label gone the body sits 12dp under the container's top edge (and 16dp in from its start), at any type size. */
+    private fun assertUserBodyInset(fontScale: Float) = baseline(
+        fontScale = fontScale,
+        seed = {
+            receiveForTest(live())
+            receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, LONG_PROMPT))))
+        },
+    ) {
+        val container = onNodeWithTag(USER_TURN_CONTAINER_TAG).getUnclippedBoundsInRoot()
+        val body = onAllNodes(hasText(LONG_PROMPT)).onFirst().getUnclippedBoundsInRoot()
+        assertEquals(16f, (body.left - container.left).value, 1.5f, "16dp card padding at the start: $container / $body")
+        assertTrue((body.top - container.top).value in 10f..14f, "the body starts about 12dp under the top edge: $container / $body")
+    }
+
+    /** The compact transcript keeps one ellipsized line, then the existing band tap reveals the literal command. */
     @Test
     fun aLongToolCommandCollapsesAndExpandsWithoutHorizontalOverflow() = baseline(
         seed = {
@@ -237,7 +276,7 @@ class ChatMasterV2UiTest {
 
         val collapsed = layout()
         assertTrue(collapsed.hasVisualOverflow, "a long tool starts as the compact preview")
-        assertEquals(2, collapsed.lineCount, "the preview wraps within two lines")
+        assertEquals(1, collapsed.lineCount, "the preview stays on one ellipsized line")
 
         onAllNodes(hasText(LONG_COMMAND) and hasClickAction()).onLast().performClick()
         advanceFrameAndWait()

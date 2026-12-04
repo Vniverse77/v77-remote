@@ -461,7 +461,7 @@ fun ToolTurnBand(
                 val showFullPayload = expanded || onToggle == null
                 Text(
                     preview, color = Tok.tx2, style = TypeRole.bodyMono,
-                    maxLines = if (showFullPayload) Int.MAX_VALUE else 2,
+                    maxLines = if (showFullPayload) Int.MAX_VALUE else 1,
                     overflow = if (showFullPayload) TextOverflow.Clip else TextOverflow.Ellipsis,
                 )
             }

@@ -348,7 +348,7 @@ fun ProcessBlockHeader(
                     if (single != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ToolChip(chipToken(single.tool), Modifier.capWidth(0.52f))
-                            val target = ToolTarget.of(single.preview, cwd)
+                            val target = ToolTarget.of(single.preview, cwd).let { t -> if (ToolTarget.isPathLike(t) && t.startsWith("~/") && t.count { it == '/' } >= 3) t.trimEnd('/').substringAfterLast('/') else t }
                             Text(
                                 target, color = Tok.tx2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                                 maxLines = 1, overflow = targetOverflow(target), style = tightCenter(12.sp), modifier = Modifier.weight(1f, fill = false),

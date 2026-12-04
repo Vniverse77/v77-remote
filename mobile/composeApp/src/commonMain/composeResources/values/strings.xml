@@ -2297,7 +2297,6 @@
     <string name="tmux_opt_no">No</string>
     <string name="tmux_opt_always_chat">Always allow in this chat</string>
     <string name="tmux_opt_always">Always allow</string>
-    <string name="tmux_tool_waiting">Waiting</string>
     <string name="tmux_tool_running">Running</string>
     <string name="tmux_context_pct">%1$d% context</string>
     <string name="quota_label_5h">5 hours</string>

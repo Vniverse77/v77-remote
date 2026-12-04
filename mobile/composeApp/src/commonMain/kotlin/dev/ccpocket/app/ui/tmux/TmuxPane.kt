@@ -155,7 +155,7 @@ fun formatTmuxEffortDisplay(effort: String?): String? = when (effort?.trim()?.lo
     "low" -> "Low"
     "medium" -> "Medium"
     "high" -> "High"
-    "xhigh" -> "XHigh"
+    "xhigh" -> "Extra high"
     "max" -> "Max"
     else -> null
 }
