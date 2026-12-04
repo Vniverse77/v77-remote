@@ -101,6 +101,5 @@ tail -f ~/Library/Logs/cc-pocket/daemon.err.log
 - 装机到 Pandaa iPhone：`bash scripts/install-pandaa.sh`（generic 构建 → 新鲜度校验 → devicectl 安装拉起）。
 - **升级 Claude Code CLI 后**跑 `python3 scripts/probe-claude-wire.py`，检查 stream-json 消息注入/排队、AskUserQuestion、子任务及会话占用等 daemon 依赖行为；具体覆盖项以脚本为准。
 - **升级 Codex CLI 后**跑 `python3 scripts/probe-codex-wire.py`，检查 app-server 握手、回合/子线程隔离、投递回执、steer 错误、fork、交接和额度等行为；不要误用 Claude 的 stream-json 探针说明。
-- **升级 DeepSeek Harness CLI 后**跑 `python3 scripts/probe-dsh-acp.py`，检查 ACP 握手、会话创建/恢复、模型配置、并发 prompt、取消、审批和转录等行为。`dsh` 必须 ≥ `0.1.2-rc.1`，旧版没有所需 ACP profile。探针会使用相应 CLI 与账号，按脚本的前提和本次任务范围执行。
 
 > 更细的历史踩坑（daemon 三/四类冲突、relay 容量、fake-IP 代理等）可按 `cc-pocket-daemon-service-collisions` 检索历史记录；当前脚本和实测状态优先。

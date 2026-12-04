@@ -45,7 +45,7 @@ If the Pairlet daemon also runs on the same machine, its ports collide with the 
 
 ## Supported agents
 
-Claude Code, OpenAI Codex, OpenCode, Kimi Code (preview), ZCode and DeepSeek, as inherited from Pairlet. They are not equivalent (for example, OpenCode has no interactive approval and several agents have no diff view); the upstream capability matrix is the reference. Google Antigravity (`agy`) is added here as a preview.
+V77 Remote supports exactly three agents, each as a per-machine session: Claude Code, OpenAI Codex and Google Antigravity (`agy`, preview). The Pairlet backends for other agents (OpenCode, Kimi, ZCode, DeepSeek) and the Feishu bridge engine were removed.
 
 ## Build from source
 
