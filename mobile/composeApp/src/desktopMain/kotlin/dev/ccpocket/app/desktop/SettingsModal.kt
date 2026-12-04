@@ -345,17 +345,6 @@ private fun GeneralPane(model: DesktopModel) {
                 // empty. Labels prefer the upstream display name; the stored value is the execution id.
                 AgentKind.CODEX -> (listOfNotNull(defaultModel) + if (model.modelsKnownFor(defaultAgent)) discovered else CODEX_MODEL_OPTIONS)
                     .distinct().map { id -> model.modelDisplayName(defaultAgent, id).let { if (it == id) codexModelLabel(id) else it } to id }
-                // OpenCode's provider/model catalog is installation-specific, so only daemon-reported ids
-                // are valid choices. The selected value leads in case a later catalog no longer lists it.
-                AgentKind.OPENCODE -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
-                // KIMI (issue #206): daemon-reported aliases (from `kimi provider list --json`)
-                AgentKind.KIMI -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
-                // ZCode (issue #228): daemon-reported ids only, the same contract as Kimi.
-                AgentKind.ZCODE -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
-                // DSH (issue #255): v1 has no model switching, so nothing is ever discovered here and only
-                // the "CLI default" row above remains. Kept on the shared shape so adding a catalog later
-                // is a daemon-side change, not a UI one.
-                AgentKind.DSH -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
                 AgentKind.AGY -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
             }
             options.forEach { (label, id) ->
@@ -370,14 +359,6 @@ private fun GeneralPane(model: DesktopModel) {
                     DesktopCodexCatalogNotes(codexStatus, model.modelsNoteForAgent(defaultAgent), Modifier.weight(1f))
                     CodexCatalogRefreshButton(refreshing = codexStatus == CodexCatalogStatus.REFRESHING) { model.refreshModels(defaultAgent) }
                 }
-            }
-            if (defaultAgent == AgentKind.OPENCODE && options.isEmpty()) {
-                Text(
-                    stringResource(Res.string.settings_opencode_local_default),
-                    color = Tok.muted,
-                    fontFamily = Dk.ui,
-                    fontSize = 11.5.sp,
-                )
             }
         }
         Group(stringResource(Res.string.settings_context_window), stringResource(Res.string.settings_context_window_sub)) {

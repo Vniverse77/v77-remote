@@ -22,14 +22,14 @@ import kotlin.test.assertTrue
 
 class AgentFrameGuardTest {
     private val zcodeFrames = listOf<Frame>(
-        OpenSession("/tmp/project", agent = AgentKind.ZCODE),
-        ScheduleCreate("/tmp/project", "continue", 1L, agent = AgentKind.ZCODE),
-        FetchModels(AgentKind.ZCODE),
-        ListSessionFiles("/tmp/project", "session", AgentKind.ZCODE),
-        ReadFile("/tmp/project", "session", "README.md", AgentKind.ZCODE),
-        ExportFile("convo", "/tmp/project", "session", "report.pdf", AgentKind.ZCODE),
-        ReadFileDiff("/tmp/project", "session", "README.md", AgentKind.ZCODE),
-        FetchUsage(agent = AgentKind.ZCODE),
+        OpenSession("/tmp/project", agent = AgentKind.AGY),
+        ScheduleCreate("/tmp/project", "continue", 1L, agent = AgentKind.AGY),
+        FetchModels(AgentKind.AGY),
+        ListSessionFiles("/tmp/project", "session", AgentKind.AGY),
+        ReadFile("/tmp/project", "session", "README.md", AgentKind.AGY),
+        ExportFile("convo", "/tmp/project", "session", "report.pdf", AgentKind.AGY),
+        ReadFileDiff("/tmp/project", "session", "README.md", AgentKind.AGY),
+        FetchUsage(agent = AgentKind.AGY),
     )
 
     @Test

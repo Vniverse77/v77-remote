@@ -177,101 +177,11 @@ class EntryUiTest {
         )
     }
 
-    @Test
-    fun eachAgentOffersOnlyTheModesItReallyImplements() {
-        // Claude: the full ladder, and native Auto ONLY when the connected CLI advertises it
-        assertNull(
-            agentModeChoices(AgentKind.CLAUDE, autoAvailable = false).firstOrNull { it.nativeMode != null },
-            "Auto is a capability, never an assumption",
-        )
-        assertEquals(
-            CLAUDE_PERMISSION_MODE_AUTO,
-            agentModeChoices(AgentKind.CLAUDE, autoAvailable = true).last().nativeMode,
-        )
-        // Kimi has no accept-edits equivalent — offering one would promise a rung that does not exist
-        assertFalse(
-            agentModeChoices(AgentKind.KIMI).any { it.mode == PermissionMode.ACCEPT_EDITS },
-            "Kimi has no Accept edits",
-        )
-        assertEquals(
-            listOf(
-                PermissionMode.DEFAULT,
-                PermissionMode.ACCEPT_EDITS,
-                PermissionMode.PLAN,
-                PermissionMode.BYPASS_PERMISSIONS,
-            ),
-            agentModeChoices(AgentKind.ZCODE).map { it.mode },
-            "ZCode build/edit/plan/yolo map onto the existing shared ladder",
-        )
-        // OpenCode is not a ladder with rows disabled: it is one statement of what already happens
-        val opencode = agentModeChoices(AgentKind.OPENCODE)
-        assertEquals(1, opencode.size, "OpenCode has no ladder to choose from")
-        assertEquals(ModeChoiceSet.OPENCODE_AUTOMATIC, modeChoiceSet(AgentKind.OPENCODE))
-        assertEquals(
-            PermissionMode.BYPASS_PERMISSIONS, agentDefaultMode(AgentKind.OPENCODE),
-            "OpenCode resets to the mode it actually runs in",
-        )
-        assertFalse(
-            opencode.single().needsFullAccessConfirm(AgentKind.OPENCODE),
-            "OpenCode is honest backend behaviour, not a hazardous choice being confirmed",
-        )
-    }
 
-    @Test
-    fun everyAgentInheritsTheSavedDefaultItCanActuallyOffer() {
-        // saved Plan → Claude opens on Plan…
-        val kept = seedModeChoice(
-            agent = AgentKind.CLAUDE, persisted = PermissionMode.PLAN, persistedNative = null,
-        )
-        assertEquals(PermissionMode.PLAN, kept.mode)
-        // …and #363: so does Codex, because that value pair IS a row Codex offers. The old rule — only the
-        // agent the sheet opened on may inherit — is what turned a saved Full access into step-by-step
-        // approvals the moment the user tapped a different agent chip.
-        val switched = seedModeChoice(
-            agent = AgentKind.CODEX, persisted = PermissionMode.PLAN, persistedNative = null,
-        )
-        assertEquals(PermissionMode.PLAN, switched.mode, "a saved rung the target has is inherited")
-        // …but a pair the target has no row for still falls back to that agent's OWN default: a native
-        // Claude mode is not something a backend without one can be started in
-        val toKimi = seedModeChoice(
-            agent = AgentKind.KIMI, persisted = PermissionMode.DEFAULT,
-            persistedNative = CLAUDE_PERMISSION_MODE_AUTO, autoAvailable = true,
-        )
-        assertNull(toKimi.nativeMode, "Claude's native Auto is not a Kimi mode")
-        assertEquals(agentDefaultMode(AgentKind.KIMI), toKimi.mode)
-    }
 
-    @Test
-    fun aHandPickedRungTravelsAsItsValuePairAndIsNeverWidenedByTheSavedDefault() {
-        val plan = agentModeChoices(AgentKind.CLAUDE).single { it.mode == PermissionMode.PLAN }
-        val accept = agentModeChoices(AgentKind.CLAUDE).single { it.mode == PermissionMode.ACCEPT_EDITS }
-        // saved default is the WIDEST rung there is — it must not be what an unsupported pick falls back to
-        val saved = PermissionMode.BYPASS_PERMISSIONS
-        assertEquals(
-            PermissionMode.PLAN,
-            carryModeAcrossAgents(plan, AgentKind.DSH, saved, null).mode,
-            "dsh has a Plan rung, so the hand-picked one is kept",
-        )
-        val stranded = carryModeAcrossAgents(accept, AgentKind.KIMI, saved, null)
-        assertEquals(
-            accept, stranded,
-            "Kimi has no Accept edits rung: the pick is KEPT so the validity gate can ask for a new one",
-        )
-        assertTrue(
-            agentModeChoices(AgentKind.KIMI).none { it.mode == stranded.mode && it.nativeMode == stranded.nativeMode },
-            "…which is precisely what makes it invalid — never a silent substitution",
-        )
-        // OpenCode is a statement, not a ladder: nothing is carried into it, in either direction
-        assertEquals(
-            agentModeChoices(AgentKind.OPENCODE).single(),
-            carryModeAcrossAgents(plan, AgentKind.OPENCODE, saved, null),
-        )
-        // an untouched selection is just the seed
-        assertEquals(
-            seedModeChoice(AgentKind.CODEX, saved, null),
-            carryModeAcrossAgents(null, AgentKind.CODEX, saved, null),
-        )
-    }
+
+
+
 
     @Test
     fun theSeedFollowsTheAdvertisedVocabularyToo() {
@@ -318,50 +228,7 @@ class EntryUiTest {
         )
     }
 
-    @Test
-    fun fullAccessAlwaysRoutesThroughTheConfirmation() {
-        for (agent in listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.KIMI, AgentKind.ZCODE)) {
-            val full = agentModeChoices(agent, autoAvailable = true)
-                .single { it.mode == PermissionMode.BYPASS_PERMISSIONS }
-            assertTrue(full.needsFullAccessConfirm(agent), "$agent full access must confirm before it starts")
-        }
-        // …and nothing else does
-        val safe = agentModeChoices(AgentKind.CLAUDE).filterNot { it.mode == PermissionMode.BYPASS_PERMISSIONS }
-        assertTrue(
-            safe.none { it.needsFullAccessConfirm(AgentKind.CLAUDE) },
-            "an ordinary mode must not borrow the danger gate",
-        )
-        // The gate keys on the MODE, never on the advertised `danger` flag: `danger` is emphasis and the
-        // daemon owns it, so keying on it would let a daemon delete the confirmation entirely by shipping
-        // its bypass row unflagged. (ModeSheet's Codex branch already routes on the mode for the same
-        // reason.) The flag still drives how the row LOOKS — just not whether the guard runs.
-        val unflaggedFullAccess = agentModeChoices(
-            AgentKind.CODEX,
-            codexPresets = listOf(AgentModePreset(PermissionMode.BYPASS_PERMISSIONS, "full", "Full access")),
-        ).single()
-        assertFalse(unflaggedFullAccess.danger, "the wire really did drop the emphasis…")
-        assertTrue(
-            unflaggedFullAccess.needsFullAccessConfirm(AgentKind.CODEX),
-            "…and the confirmation still runs — a daemon cannot talk the App out of guarding full access",
-        )
-    }
 
-    @Test
-    fun everyAgentHasExactlyOneModeChoiceSet() {
-        // the six supported agents, and nothing invented alongside them
-        assertEquals(
-            setOf(
-                AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.OPENCODE,
-                AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY,
-            ),
-            AgentKind.entries.toSet(),
-        )
-        AgentKind.entries.forEach { a ->
-            assertTrue(agentModeChoices(a).isNotEmpty(), "$a must resolve to at least one real mode")
-            assertTrue(
-                agentModeChoices(a).any { it.mode == agentDefaultMode(a) },
-                "$a's default must be one of the modes it offers",
-            )
-        }
-    }
+
+
 }

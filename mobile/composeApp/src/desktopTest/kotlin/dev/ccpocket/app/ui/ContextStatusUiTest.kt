@@ -136,11 +136,7 @@ class ContextStatusUiTest {
 
     // ── model label: unknown stays unknown ────────────────────────────────────────────────────
 
-    @Test
-    fun aNamedModelNeedsNoFallback() {
-        assertNull(sessionModelFallback(AgentKind.DSH, "deepseek-v4-flash"))
-        assertNull(sessionModelFallback(AgentKind.CLAUDE, "claude-opus-5"))
-    }
+
 
     @Test
     fun unknownModelIsUnknownForEveryNonClaudeBackend() {
@@ -170,16 +166,7 @@ class ContextStatusUiTest {
     private fun PocketRepository.status() =
         contextStatusUi(contextUsed.value, contextWindow.value, contextWindowOverrideFor(model.value))
 
-    @Test
-    fun anOlderDaemonsNonClaudeSessionReadsNoDataNotZero() {
-        val r = repoAfter(SessionLive("c1", "/w", "sid-1", executing = false, agent = AgentKind.DSH))
-        val s = r.status()
-        assertEquals(ContextStatusKind.NO_DATA, s.kind)
-        assertNull(s.used, "absent usage must stay absent, not become 0")
-        assertNull(s.percent)
-        // the repo's own agent/model state (not a hand-picked AgentKind) must resolve to unknown
-        assertEquals(SessionModelFallback.UNKNOWN, sessionModelFallback(r.sessionAgent.value, r.model.value))
-    }
+
 
     @Test
     fun anOlderDaemonWithoutAgentOrUsageKeepsClaudesDerivedWindowOnly() {
@@ -190,13 +177,5 @@ class ContextStatusUiTest {
         assertFalse(s.windowIsUserOverride, "a model-derived window is not the user's value")
     }
 
-    @Test
-    fun aLiveSeedWithBothFieldsIsUsedOfWindow() {
-        val r = repoAfter(
-            SessionLive("c1", "/w", "sid-1", executing = false, model = "deepseek-chat", contextWindow = 128_000, contextUsed = 0, agent = AgentKind.DSH),
-        )
-        val s = r.status()
-        assertEquals(ContextStatusKind.USED_OF_WINDOW, s.kind)
-        assertEquals(0, s.percent)
-    }
+
 }

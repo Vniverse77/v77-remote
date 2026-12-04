@@ -66,8 +66,6 @@ class DisconnectPerComputerStateTest {
         assertEquals(emptyList(), r.browseRoots.value)
         assertNull(r.limitOffer.value, "the auto-continue offer targets a session on A")
         assertNull(r.limitConfirmed.value)
-        assertNull(r.repairOffer.value)
-        assertNull(r.repairProgress.value)
     }
 
     /**

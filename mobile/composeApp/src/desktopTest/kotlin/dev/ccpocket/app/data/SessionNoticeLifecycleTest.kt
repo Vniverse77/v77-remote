@@ -16,7 +16,7 @@ import kotlin.test.assertFalse
 class SessionNoticeLifecycleTest {
     private val notice = "This session appears under Ungrouped in DSH Web."
     private fun live() = SessionLive("review-convo", "/tmp/review-notice", "review-session",
-        executing = false, agent = AgentKind.DSH, notice = notice)
+        executing = false, agent = AgentKind.AGY, notice = notice)
     private fun history() = ConvoHistory("review-convo", listOf(
         HistoryMessage(ChatRole.USER, "existing question"),
         HistoryMessage(ChatRole.ASSISTANT, "existing answer")), lastSeq = 3, firstSeq = 2)
@@ -39,16 +39,7 @@ class SessionNoticeLifecycleTest {
         } finally { scope.cancel() }
     }
 
-    @Test
-    fun side_pane_live_notice_survives_following_full_history_without_an_extra_live() = runTest {
-        val panes = SidePanes(backgroundScope, send = {}, newPromptId = { "review-prompt" })
-        val pane = assertNotNull(panes.open("/tmp/review-notice", "review-session", "Fixture", AgentKind.DSH, PermissionMode.DEFAULT))
-        panes.route(live())
-        assertEquals(1, pane.messages.count { it == ChatItem.Sys(notice, isError = false) })
-        panes.route(history())
-        assertEquals(1, pane.messages.count { it == ChatItem.Sys(notice, isError = false) },
-            "a full history immediately after SessionLive must retain the pane session notice")
-    }
+
 
     private fun repo(scope: CoroutineScope) = PocketRepository(scope).apply {
         paired.value = PairedDaemon("wss://test", "acct-test", "pk", "dev", "cred")
@@ -57,42 +48,7 @@ class SessionNoticeLifecycleTest {
         workdir.value = "/tmp/review-notice"
     }
 
-    @Test
-    fun updates_null_empty_delta_and_clear_have_the_same_lifecycle_in_both_receivers() = runTest {
-        val r = repo(backgroundScope)
-        val panes = SidePanes(backgroundScope, send = {}, newPromptId = { "prompt" })
-        val pane = assertNotNull(panes.open("/tmp/review-notice", "review-session", "Fixture", AgentKind.DSH, PermissionMode.DEFAULT))
-        val receivers: List<Pair<(Frame) -> Unit, List<ChatItem>>> = listOf(
-            ({ f: Frame -> r.receiveForTest(f) }) to r.messages,
-            ({ f: Frame -> panes.route(f) }) to pane.messages,
-        )
-        receivers.forEach { (receive, rows) ->
-            receive(live())
-            receive(history())
-            receive(live())
-            assertEquals(1, rows.filterIsInstance<ChatItem.Sys>().size)
-            receive(live().copy(notice = "Updated limitation"))
-            assertEquals(listOf(ChatItem.Sys("Updated limitation", false)), rows.filterIsInstance<ChatItem.Sys>())
-            receive(ConvoHistory("review-convo", listOf(HistoryMessage(ChatRole.ASSISTANT, "delta answer")), delta = true))
-            receive(ConvoHistory("review-convo", emptyList(), delta = true))
-            assertEquals(1, rows.filterIsInstance<ChatItem.Sys>().size)
-            receive(live().copy(notice = null))
-            receive(history())
-            assertTrue(rows.none { it is ChatItem.Sys })
-            receive(live())
-            receive(live().copy(notice = "  "))
-            assertTrue(rows.none { it is ChatItem.Sys })
-            receive(live())
-            receive(ConvoHistory("review-convo", emptyList())) // empty history is not metadata revocation
-            assertEquals(listOf(ChatItem.Sys(notice, false)), rows.toList())
-            receive(live().copy(notice = null)) // /clear's following authoritative SessionLive
-            assertTrue(rows.isEmpty())
-            receive(history())
-            assertTrue(rows.none { it is ChatItem.Sys }, "clear must not resurrect metadata on the next merge")
-            receive(live().copy(sessionId = "new-session", notice = null))
-            assertTrue(rows.none { it is ChatItem.Sys })
-        }
-    }
+
 
     @Test
     fun notice_survives_older_page_and_explicit_repository_clear_forgets_it() = runTest {

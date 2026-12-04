@@ -37,8 +37,6 @@ import dev.ccpocket.app.resources.cfg_mode_default
 import dev.ccpocket.app.resources.cfg_mode_full
 import dev.ccpocket.app.resources.cfg_mode_plan
 import dev.ccpocket.app.resources.cfg_model_none
-import dev.ccpocket.app.resources.cfg_opencode_body
-import dev.ccpocket.app.resources.cfg_opencode_title
 import dev.ccpocket.app.resources.cfg_start
 import dev.ccpocket.app.resources.cfm_cta
 import dev.ccpocket.app.resources.cfm_once
@@ -432,7 +430,7 @@ class EntryFlowUiTest {
         // #333: the daemon's advertised agent presets, per agent. Empty (the default) must render NO
         // preset row at all — that is the degradation contract, not a styling default.
         agentPresets: List<dev.ccpocket.protocol.AgentPresetInfo> = emptyList(),
-        presetAgent: AgentKind = AgentKind.DSH,
+        presetAgent: AgentKind = AgentKind.AGY,
         fullAccessConfirmed: Boolean = false,
         onFullAccessConfirmed: () -> Unit = {},
         onPicked: (PermissionMode, AgentKind, String?, String?, String?) -> Unit = { _, _, _, _, _ -> },
@@ -563,20 +561,9 @@ class EntryFlowUiTest {
         }
     }
 
-    @Test
-    fun openCodeStatesItsAutomaticBehaviourInsteadOfAFakeLadder() = configure(agent = AgentKind.OPENCODE) {
-        assertTrue(present(str(Res.string.cfg_opencode_title)), "the automatic behaviour is stated")
-        assertTrue(present(str(Res.string.cfg_opencode_body), substring = true))
-        assertFalse(present(str(Res.string.label_mode).uppercase()), "there is no Mode section to disable")
-        assertFalse(present(str(Res.string.cfg_mode_plan)), "…and no greyed-out rung implying one exists")
-        assertTrue(present(str(Res.string.cfg_start), substring = true), "one Start action, as everywhere else")
-    }
 
-    @Test
-    fun withNoReportedModelListTheRowSaysSoInsteadOfNamingOne() = configure(agent = AgentKind.OPENCODE) {
-        // OpenCode has NO static model fallback on purpose — an empty list is the truth
-        assertTrue(present(str(Res.string.cfg_model_none)), "the sheet states the absence rather than inventing a model")
-    }
+
+
 
     @Test
     fun fullAccessConfirmsFirstAndCancelStartsNothing() {

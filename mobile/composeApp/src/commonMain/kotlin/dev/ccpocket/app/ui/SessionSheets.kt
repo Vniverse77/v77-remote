@@ -134,7 +134,7 @@ internal enum class ModelCatalogNotice { LOADING, EMPTY, ERROR }
  *  picker must say which of the three states it is in rather than render a bare empty column. ZCode
  *  (#228) and dsh (#333) both read their catalogue off the live backend; Claude/Codex have fallbacks and
  *  OpenCode keeps its own older surface below. */
-private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY)
+private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.AGY)
 
 /**
  * Whether typing an arbitrary model id can actually switch [agent] (issue #54's field, gated by #333).
@@ -145,7 +145,7 @@ private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.ZCODE, AgentKind.DSH,
  * model it had. A text field that accepts anything and does nothing is worse than no field — the listed
  * rows are the entire vocabulary there.
  */
-internal fun supportsCustomModelId(agent: AgentKind): Boolean = agent != AgentKind.DSH && agent != AgentKind.AGY // AGY ids (model + thinking level) come only from `agy models`
+internal fun supportsCustomModelId(agent: AgentKind): Boolean = agent != AgentKind.AGY // AGY ids (model + thinking level) come only from `agy models`
 
 internal fun modelCatalogNotice(agent: AgentKind, result: ModelsList?, hasSelectableModels: Boolean): ModelCatalogNotice? {
     if (agent !in DYNAMIC_MODEL_CATALOG_AGENTS) return null
@@ -287,7 +287,7 @@ fun modelLabelForAgent(agent: AgentKind?, model: String?): String {
     if (m.isEmpty()) return ""
     return when (agent ?: AgentKind.CLAUDE) {
         AgentKind.CLAUDE -> modelAlias(m)
-        AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> m
+        AgentKind.CODEX, AgentKind.AGY -> m
     }
 }
 
@@ -911,21 +911,6 @@ internal fun modelChoicesFor(agent: AgentKind, daemonModels: List<String>?): Lis
     // null = no answer yet → the static trio; an ANSWERED empty list stays empty (Codex catalog cache: a
     // confirmed empty catalog must not be dressed up as the built-in trio — [CodexCatalogStatus.EMPTY] says so)
     AgentKind.CODEX -> (daemonModels ?: CODEX_MODEL_OPTIONS).map { ModelChoice(it, it, it, "", false) }
-    AgentKind.OPENCODE -> (daemonModels ?: emptyList()).map { ModelChoice(it, it, it, "", false) }
-    // KIMI (issue #206): daemon-fed aliases from `kimi provider list --json` (FetchModels channel)
-    AgentKind.KIMI -> (daemonModels ?: emptyList()).map { ModelChoice(it, it, it, "", false) }
-    // ZCode (issue #228): app-server takes provider/model references. Do not create clickable rows
-    // for a stale Claude alias or bare gateway id: PocketRepository would reject it, leaving a fake
-    // switch spinner for a command that was never sent.
-    AgentKind.ZCODE -> (daemonModels ?: emptyList())
-        .filter { isModelCompatibleWithAgent(AgentKind.ZCODE, it) }
-        .map { ModelChoice(it, it, it, "", false) }
-    // DSH (issue #333, lifting #255's scope-out): daemon-fed ids from dsh's own `llm.models`. Same shape
-    // as ZCode/Kimi — no static fallback, because a catalogue invented here would offer models the user's
-    // dsh providers cannot route, and the switch would fail after the row was already tapped.
-    AgentKind.DSH -> (daemonModels ?: emptyList())
-        .filter { isModelCompatibleWithAgent(AgentKind.DSH, it) }
-        .map { ModelChoice(it, it, it, "", false) }
     // AGY: ids straight from `agy models` (the thinking level is part of the id, e.g. gemini-4-neon-high). No static
     // list: an invented one would offer models the signed-in Google account cannot run.
     AgentKind.AGY -> (daemonModels ?: emptyList())
@@ -1037,15 +1022,6 @@ internal fun ModelPicker(repo: PocketRepository, onBack: (() -> Unit)?, onDone: 
             // model routing doesn't go through ANTHROPIC_BASE_URL, and OpenCode has its own model format
             // (provider/name) — gateway presets would send bare ids like "deepseek-chat" that cause hangs.
             val pickPreset: (String) -> Unit = { switchingTo = it; repo.switchModel(it) }
-            // Preserve OpenCode's existing surface; its provider catalog predates ZCode and is independent.
-            if (agent == AgentKind.OPENCODE && (agentModels?.error != null || choices.isEmpty())) {
-                Column(Modifier.padding(top = 10.dp)) {
-                    agentModels?.error?.let { Text(it, color = Tok.danger, fontSize = 12.sp, lineHeight = 16.sp) }
-                    if (choices.isEmpty() && agentModels?.error == null) {
-                        Text(stringResource(Res.string.opencode_models_loading), color = Tok.muted, fontSize = 12.5.sp)
-                    }
-                }
-            }
             // Codex keeps its static fallback, so an error never empties the list — without this line the
             // built-in trio is indistinguishable from the user's real catalog ("is the list trimmed?"). The
             // state line above it says whether these rows are cached, previewed, the CLI's built-ins or failed.

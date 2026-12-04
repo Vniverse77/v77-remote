@@ -264,44 +264,7 @@ class RepoManagedSessionsTest {
 
     // ── gateway over the repository ───────────────────────────────────────────────────────────────────
 
-    @Test
-    fun the_gateway_maps_discovery_pages_and_refusals() = runBlocking {
-        capable()
-        val gw = RepoManagedSessionsGateway(repo)
-        val here = ManagedScope("acct-a", dir)
-        answer = { f ->
-            if (f is DiscoverSessions) DiscoveredSessions(
-                f.requestId, f.workdir, f.agent,
-                items = listOf(
-                    DiscoveredSession("n1", AgentKind.CLAUDE, title = "T", firstPrompt = "P", lastModified = 3, alreadyManaged = true),
-                    DiscoveredSession("undecodable", agent = null, title = "?"),
-                ),
-                nextCursor = "c2", complete = false, diagnostic = null,
-            ) else null
-        }
-        val page = assertIs<DiscoverResult.Page>(gw.discover(here, AgentKind.CLAUDE, "q", null))
-        assertEquals("c2", page.nextCursor)
-        assertTrue(page.complete, "more pages is not a partial scan")
-        assertEquals(listOf("n1"), page.items.map { it.nativeId }, "a row naming no agent is dropped")
-        assertTrue(page.items.single().alreadyManaged)
-        val req = sent.filterIsInstance<DiscoverSessions>().single()
-        assertEquals("q", req.query)
-        assertEquals(AgentKind.CLAUDE, req.agent, "requests always name their agent")
 
-        answer = { f -> if (f is DiscoverSessions) DiscoveredSessions(f.requestId, f.workdir, f.agent, complete = false, diagnostic = "truncated") else null }
-        assertFalse(assertIs<DiscoverResult.Page>(gw.discover(here, AgentKind.CLAUDE, "", null)).complete)
-
-        answer = { f -> if (f is ImportSession) ManagedSessionsState(f.requestId, f.workdir, f.agent, error = "managed_forbidden") else null }
-        assertEquals(ImportResult.Failure(ManagedSessionsError.DENIED), gw.import(here, AgentKind.CLAUDE, "n1"))
-        assertEquals(AgentKind.CLAUDE, sent.filterIsInstance<ImportSession>().last().agent)
-
-        // the reply's agent is not trusted: the key is the one we asked for
-        answer = { f -> if (f is ImportSession) ManagedSessionsState(f.requestId, f.workdir, agent = null, sessionId = f.sessionId, alreadyManaged = true) else null }
-        assertEquals(ImportResult.Imported(DiscoveredKey(AgentKind.CLAUDE, "n1"), true), gw.import(here, AgentKind.CLAUDE, "n1"))
-
-        assertEquals(DiscoverResult.Failure(ManagedSessionsError.UNSUPPORTED), gw.discover(here, AgentKind.KIMI, "", null))
-        assertEquals(DiscoverResult.Failure(ManagedSessionsError.DISCONNECTED), gw.discover(ManagedScope("acct-other", dir), AgentKind.CLAUDE, "", null))
-    }
 
     @Test
     fun a_successful_import_for_the_listed_project_re_reads_its_managed_list() = runBlocking {

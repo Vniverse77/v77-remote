@@ -125,29 +125,7 @@ class MemoTargetPickerTest {
 
     // 3 ── picking a new session ───────────────────────────────────────────────────────────────────────
 
-    @Test
-    fun aNewSessionCanBePickedOnlyInAListedProjectOnAnOfferedAgent() = runTest {
-        val h = open("a")
-        h.act(MemoAction.SelectNewSession("/work/elsewhere", AgentKind.CLAUDE))
-        assertNull(h.state.selection.target, "not a project of this computer")
-        h.act(MemoAction.SelectNewSession(app, AgentKind.KIMI))
-        assertNull(h.state.selection.target, "an agent the computer does not offer")
 
-        h.act(MemoAction.SelectNewSession(other, AgentKind.CODEX))
-        val row = h.state.selection.target!!
-        assertEquals(MemoTarget(SCOPE.bindingId, "", other, AgentKind.CODEX, project = "other", title = "", newSession = true), row.target)
-        assertEquals(MemoTargetStatus.IDLE, row.status)
-        assertEquals("acceptEdits", row.mode)
-        assertEquals(MemoDispatchBlock.NONE, h.state.selection.block)
-
-        // The project open on the second level counts even if the first level no longer lists it.
-        h.gateway.projects = emptyList()
-        h.gateway.sessions = mapOf("/work/fresh" to emptyList())
-        h.act(MemoAction.OpenTargetProject("/work/fresh"))
-        h.act(MemoAction.SelectNewSession("/work/fresh", AgentKind.CLAUDE))
-        assertEquals("/work/fresh", h.state.selection.target!!.target.workdir)
-        assertTrue(h.state.selection.target!!.target.newSession)
-    }
 
     // 4 ── identity ────────────────────────────────────────────────────────────────────────────────────
 

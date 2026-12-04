@@ -54,7 +54,7 @@ class NewSessionModeCarryUiTest {
                 NewSessionPopover(
                     initialPath = "/w/proj",
                     defaultAgent = AgentKind.CLAUDE,
-                    availableAgents = listOf(AgentKind.CLAUDE, AgentKind.DSH),
+                    availableAgents = listOf(AgentKind.CLAUDE, AgentKind.AGY),
                     onStart = onStart,
                 )
             }
@@ -68,49 +68,13 @@ class NewSessionModeCarryUiTest {
         waitForIdle()
     }
 
-    @Test
-    fun choosingPlanUnderClaudeThenSwitchingToDshStartsPlanNotFullAccess() {
-        var started: PermissionMode? = null
-        var startedAgent: AgentKind? = null
-        popover(onStart = { _, agent, mode, _, _, _ -> startedAgent = agent; started = mode }) {
-            tap(str(Res.string.mode_plan_short))
-            tap(agentName(AgentKind.DSH))
-            tap(str(Res.string.new_path_start))
-        }
-        assertEquals(AgentKind.DSH, startedAgent)
-        assertEquals(PermissionMode.PLAN, started, "the chosen rung must survive the agent switch")
-        assertNotEquals(
-            PermissionMode.BYPASS_PERMISSIONS,
-            started,
-            "the selection slid onto the dangerous rung — this is the #333 review defect",
-        )
-    }
+
 
     /** …and the same in reverse: nothing about the carry may depend on which direction you switch. */
-    @Test
-    fun theRungAlsoSurvivesSwitchingBackToClaude() {
-        var started: PermissionMode? = null
-        popover(onStart = { _, _, mode, _, _, _ -> started = mode }) {
-            tap(str(Res.string.mode_plan_short))
-            tap(agentName(AgentKind.DSH))
-            tap(agentName(AgentKind.CLAUDE))
-            tap(str(Res.string.new_path_start))
-        }
-        assertEquals(PermissionMode.PLAN, started)
-    }
+
 
     /** A rung picked AFTER the switch still wins — the carry must not pin the selection. */
-    @Test
-    fun aRungChosenAfterTheSwitchIsTheOneThatStarts() {
-        var started: PermissionMode? = null
-        popover(onStart = { _, _, mode, _, _, _ -> started = mode }) {
-            tap(str(Res.string.mode_plan_short))
-            tap(agentName(AgentKind.DSH))
-            tap(str(Res.string.mode_bypass_short))
-            tap(str(Res.string.new_path_start))
-        }
-        assertEquals(PermissionMode.BYPASS_PERMISSIONS, started)
-    }
+
 
     // ══ #363 retention matrix — desktop side of the same user actions as NewSessionModeRetentionUiTest ══
 
@@ -169,12 +133,8 @@ class NewSessionModeCarryUiTest {
 
     @Test fun claudeModelSwitchKeepsDefaultFullAccess() = sameAgentModelSwitchKeeps(AgentKind.CLAUDE)
     @Test fun codexModelSwitchKeepsDefaultFullAccess() = sameAgentModelSwitchKeeps(AgentKind.CODEX)
-    @Test fun kimiModelSwitchKeepsDefaultFullAccess() = sameAgentModelSwitchKeeps(AgentKind.KIMI)
-    @Test fun dshModelSwitchKeepsDefaultFullAccess() = sameAgentModelSwitchKeeps(AgentKind.DSH)
-    @Test fun zcodeModelSwitchKeepsDefaultFullAccess() = sameAgentModelSwitchKeeps(AgentKind.ZCODE)
     // OpenCode: the popover forces BYPASS for this agent by construction, so the MODE half is constant here —
     // the case only pins that the model pick still travels; it is not evidence about mode retention.
-    @Test fun openCodeModelPickTravelsModeIsConstant() = sameAgentModelSwitchKeeps(AgentKind.OPENCODE)
 
     @Test
     fun aHandPickedRungSurvivesModelSwitchFollowDefaultAndLateLists() {
@@ -265,7 +225,7 @@ class NewSessionModeCarryUiTest {
         val starts = mutableListOf<Start>()
         matrix(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS, caps = Caps().apply { this.autoAvailable = autoAvailable }, starts = starts) {
             tap(pick)
-            tap(agentName(AgentKind.DSH))
+            tap(agentName(AgentKind.AGY))
             tap(str(Res.string.new_path_start))
             pressEnterInPath()
             assertTrue(starts.none { it.mode == PermissionMode.BYPASS_PERMISSIONS }, "fell back to Full access: $starts")
@@ -274,27 +234,14 @@ class NewSessionModeCarryUiTest {
             tap(str(Res.string.mode_plan_short))
             tap(str(Res.string.new_path_start))
         }
-        assertEquals(listOf(Start(AgentKind.DSH, PermissionMode.PLAN, null, null)), starts)
+        assertEquals(listOf(Start(AgentKind.AGY, PermissionMode.PLAN, null, null)), starts)
     }
-
-    @Test fun acceptEditsToDshNeverFallsBackToFullAccess() =
-        answerMissingOnTargetAgentNeverFallsBackToFullAccess(str(Res.string.mode_accept_short), autoAvailable = false)
 
     @Test fun nativeAutoToDshNeverFallsBackToFullAccess() =
         answerMissingOnTargetAgentNeverFallsBackToFullAccess(str(Res.string.mode_auto_short), autoAvailable = true)
 
     /** …and switching back to an agent that offers the answer makes it valid again, unchanged. */
-    @Test
-    fun switchingBackRestoresTheKeptAnswer() {
-        val starts = mutableListOf<Start>()
-        matrix(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS, starts = starts) {
-            tap(str(Res.string.mode_accept_short))
-            tap(agentName(AgentKind.DSH))
-            tap(agentName(AgentKind.CLAUDE))
-            tap(str(Res.string.new_path_start))
-        }
-        assertEquals(listOf(Start(AgentKind.CLAUDE, PermissionMode.ACCEPT_EDITS, null, null)), starts)
-    }
+
 
     private fun androidx.compose.ui.test.SkikoComposeUiTest.pressEnterInPath() {
         onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }

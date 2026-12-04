@@ -1449,7 +1449,6 @@ private fun MessageRow(
         // it read as a question you could see and not complete.
         is ChatItem.QuestionsUnanswered -> dev.ccpocket.app.ui.QuestionsUnansweredRow(item.text)
         // OpenCode asked a question — read-only card (no answer channel yet, issue #210)
-        is ChatItem.OpenCodeQuestion -> dev.ccpocket.app.ui.OpenCodeQuestionCard(item.questions)
         // a live turn's end: quiet ✓ divider so "finished" stays visible after the caret stops blinking
         is ChatItem.TurnEnded -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.weight(1f).height(1.dp).background(Tok.hair))

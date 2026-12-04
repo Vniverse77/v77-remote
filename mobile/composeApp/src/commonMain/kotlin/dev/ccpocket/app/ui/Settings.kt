@@ -112,10 +112,7 @@ internal fun settingsDefaultModelOptions(
     val available = when (agent) {
         AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { it.second }
         AgentKind.CODEX -> discovered ?: CODEX_MODEL_OPTIONS
-        // DSH (issue #255) rides the daemon-reported list like the rest. v1 fetches no catalog for it —
-        // model switching is out of scope and FetchModels answers an explicit empty list — so this
-        // resolves to just the current selection, which is the honest "nothing to pick from" state.
-        AgentKind.OPENCODE, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> discovered.orEmpty()
+        AgentKind.AGY -> discovered.orEmpty()
     }
     return (listOf<String?>(null) + listOfNotNull(selected) + available.filter { it.isNotBlank() }).distinct()
 }
@@ -538,7 +535,7 @@ private fun AgentFilterPicker(repo: PocketRepository) {
     val selected = repo.agentFilter.value
     val all = agentFilterIsAll(selected)
     val options = AgentKind.entries.filter {
-        it == AgentKind.CLAUDE || it == AgentKind.CODEX || it == AgentKind.OPENCODE || repo.supportsAgent(it)
+        it == AgentKind.CLAUDE || it == AgentKind.CODEX || repo.supportsAgent(it)
     }
     FlowRow(
         Modifier.fillMaxWidth(),

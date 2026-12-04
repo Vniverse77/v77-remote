@@ -165,8 +165,6 @@ import dev.ccpocket.protocol.ReadFile
 import dev.ccpocket.protocol.ReadFileDiff
 import dev.ccpocket.protocol.SessionFiles
 import dev.ccpocket.protocol.AgentKind
-import dev.ccpocket.protocol.AgentRepairStart
-import dev.ccpocket.protocol.AgentRepairProgress
 import dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO
 import dev.ccpocket.protocol.OpenSession
 import dev.ccpocket.protocol.PeerPresence
@@ -211,10 +209,6 @@ import dev.ccpocket.protocol.DeletePreset
 import dev.ccpocket.protocol.FetchAuthStatus
 import dev.ccpocket.protocol.FetchModels
 import dev.ccpocket.protocol.AGENT_WIRE_AGY
-import dev.ccpocket.protocol.AGENT_WIRE_DSH
-import dev.ccpocket.protocol.AGENT_WIRE_KIMI
-import dev.ccpocket.protocol.AGENT_WIRE_OPENCODE
-import dev.ccpocket.protocol.AGENT_WIRE_ZCODE
 import dev.ccpocket.protocol.DAEMON_SUPPORTED_AGENT_WIRES
 import dev.ccpocket.protocol.ClientCaps
 import dev.ccpocket.protocol.FetchPresets
@@ -490,12 +484,6 @@ sealed interface ChatItem {
      */
     data class QuestionsUnanswered(val text: String) : ChatItem
 
-    /** OpenCode's `question` tool surfaced as a READ-ONLY question card (issue #210, phase 1): the
-     *  parsed questions + options, rendered like the AskUserQuestion card but non-interactive with a
-     *  "作答暂不支持" note. OpenCode runs fully automatic — there is no answer channel yet, so this
-     *  replaces the raw JSON tool row without pretending it can be answered. */
-    data class OpenCodeQuestion(val questions: List<dev.ccpocket.protocol.AskQuestion>) : ChatItem
-
     /** A live turn finished here — muted "✓ done · 42s" divider so turn boundaries stay visible after
      *  the streaming caret stops. Appended on TurnDone only, never present in replayed history. */
     data class TurnEnded(val seconds: Int? = null) : ChatItem
@@ -711,10 +699,6 @@ class PocketRepository(
     /** Every non-Claude backend owns a separate effort value, just like its model. Kept private so old call
      *  sites that bind [defaultEffort] continue to mean Claude until they explicitly become agent-aware. */
     private val defaultCodexEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_CODEX_EFFORT))
-    private val defaultOpenCodeEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_OPENCODE_EFFORT))
-    private val defaultKimiEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_KIMI_EFFORT))
-    private val defaultZCodeEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_ZCODE_EFFORT))
-    private val defaultDshEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_DSH_EFFORT))
 
     /**
      * One-time compatibility migration from the build where every backend read the same effort preference.
@@ -737,10 +721,6 @@ class PocketRepository(
     fun defaultEffortFor(agent: AgentKind): String? = when (agent) {
         AgentKind.CLAUDE -> defaultEffort.value
         AgentKind.CODEX -> defaultCodexEffort.value
-        AgentKind.OPENCODE -> defaultOpenCodeEffort.value
-        AgentKind.KIMI -> defaultKimiEffort.value
-        AgentKind.ZCODE -> defaultZCodeEffort.value
-        AgentKind.DSH -> defaultDshEffort.value
         AgentKind.AGY -> null
     }
     /** Default Codex service tier for new sessions (`priority` = Fast); null follows the account default. */
@@ -753,22 +733,12 @@ class PocketRepository(
     /** Backend-scoped defaults: a Claude alias must never leak into Codex/OpenCode, and switching the default
      *  agent in Settings must not erase the choice the user made for another backend. */
     private val defaultCodexModel = mutableStateOf(SecureStore.getString(K_DEFAULT_CODEX_MODEL)?.takeIf { it.isNotEmpty() })
-    private val defaultOpenCodeModel = mutableStateOf(SecureStore.getString(K_DEFAULT_OPENCODE_MODEL)?.takeIf { it.isNotEmpty() })
-    private val defaultKimiModel = mutableStateOf(SecureStore.getString(K_DEFAULT_KIMI_MODEL)?.takeIf { it.isNotEmpty() })
-    private val defaultZCodeModel = mutableStateOf(SecureStore.getString(K_DEFAULT_ZCODE_MODEL)?.takeIf { it.isNotEmpty() })
-    /** DSH (issue #255) has no model switching in v1, so this stays null in practice. It exists anyway so the
-     *  scoped-storage invariant holds structurally: nothing can fall through to another backend's key. */
-    private val defaultDshModel = mutableStateOf(SecureStore.getString(K_DEFAULT_DSH_MODEL)?.takeIf { it.isNotEmpty() })
     private val defaultAgyModel = mutableStateOf(SecureStore.getString(K_DEFAULT_AGY_MODEL)?.takeIf { it.isNotEmpty() })
 
     fun defaultModelFor(agent: AgentKind): String? = when (agent) {
         // stored verbatim: a bare alias follows the CLI's own resolution, a full id is the user's explicit pin
         AgentKind.CLAUDE -> defaultModel.value
         AgentKind.CODEX -> defaultCodexModel.value
-        AgentKind.OPENCODE -> defaultOpenCodeModel.value
-        AgentKind.KIMI -> defaultKimiModel.value
-        AgentKind.ZCODE -> defaultZCodeModel.value
-        AgentKind.DSH -> defaultDshModel.value
         AgentKind.AGY -> defaultAgyModel.value
     }
 
@@ -1267,65 +1237,41 @@ class PocketRepository(
         val picked = tmuxModelPicked[id] ?: return model.value
         return if (picked.second == model.value) picked.first else model.value
     }
-    /** Switch model in a tmux-hosted CLI by typing `/model <arg>` + Enter, then re-reading the pane footer. */
-    fun switchTmuxModel(id: String, commandArg: String) {
+    /** Last owner-only switch outcome per tmux session (SetTmuxModel / SetTmuxMode reply); `error` is shown by the UI. */
+    val tmuxSwitchResult = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxStateReply>()
+    /** A switch is running daemon-side for this tmux session (the daemon drives the dialog keys; this is only a spinner flag). */
+    val tmuxSwitching = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    private fun tmuxSwitch(id: String, frame: dev.ccpocket.protocol.ToDaemon) {
+        tmuxSwitching[id] = true
+        scope.launch {
+            runCatching { send(frame) }
+            delay(20_000)
+            tmuxSwitching.remove(id) // the TmuxStateReply normally clears it first
+        }
+    }
+    /** Switch model (and optionally effort) of a tmux-hosted claude/agy; the DAEMON drives the picker and verifies the footer. */
+    fun switchTmuxModel(id: String, commandArg: String, effort: String? = null) {
         val arg = commandArg.trim()
         if (arg.isEmpty()) return
         if (arg == "opus" || arg == "sonnet" || arg == "haiku") tmuxModelPicked[id] = arg to model.value
-        scope.launch {
-            runCatching { send(dev.ccpocket.protocol.SendTmux(id, text = "/model $arg", enter = true)) }
-            delay(650)
-            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
-            delay(450)
-            // Claude Code asks "Switch model?" (prompt-cache warning) once a conversation exists; the user already
-            // chose the model in the sheet, so accept the pre-selected "Yes" option.
-            if (tmuxScreens[id]?.text?.contains("Switch model?") == true) {
-                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "Enter")) }
-                delay(700)
-                runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
-            }
-        }
+        tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxModel(id, model = arg, effort = effort))
     }
-    /** Switch reasoning effort in Claude Code TUI by typing `/effort <level>` + Enter, then re-reading the pane. */
+    /** Switch reasoning effort only (claude: the /effort slider; agy: the effort slider of its current model). */
     fun switchTmuxEffort(id: String, level: String) {
         val lvl = level.trim().lowercase()
         if (lvl.isEmpty()) return
-        scope.launch {
-            runCatching { send(dev.ccpocket.protocol.SendTmux(id, text = "/effort $lvl", enter = true)) }
-            delay(650)
-            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
-        }
+        tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxModel(id, model = null, effort = lvl))
     }
-    /** Switch mode in a tmux-hosted CLI by sending the calculated Shift+Tab (`BTab`) presses, re-reading the pane
-     *  footer to verify, and stepping/retrying if the cycle count differs or a key was missed. */
+    /** Switch mode of a tmux-hosted CLI; the daemon cycles shift+tab until the footer shows the target and replies with the state. */
     fun switchTmuxMode(id: String, agent: String?, target: dev.ccpocket.app.ui.tmux.TmuxMode) {
-        scope.launch {
-            val before = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
-            if (before == target) return@launch
-            val steps = dev.ccpocket.app.ui.tmux.btabSteps(agent, before, target)
-            if (steps <= 0) return@launch
-            repeat(steps) { i ->
-                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "BTab")) }
-                if (i + 1 < steps) delay(160)
-            }
-            delay(500)
-            runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
-            delay(450)
-            val after = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
-            if (after == target) return@launch
-            // Retry: step once per check so 3-mode vs 4-mode cycles (e.g. auto unavailable) still land accurately.
-            val seen = mutableSetOf<dev.ccpocket.app.ui.tmux.TmuxMode?>(after)
-            val maxSteps = dev.ccpocket.app.ui.tmux.modesForAgent(agent).size
-            repeat(maxSteps) {
-                runCatching { send(dev.ccpocket.protocol.SendTmux(id, key = "BTab")) }
-                delay(500)
-                runCatching { send(dev.ccpocket.protocol.ReadTmux(id, 40)) }
-                delay(400)
-                val now = dev.ccpocket.app.ui.tmux.TmuxPaneState.parse(tmuxScreens[id]?.text, agent).normalizedMode
-                if (now == target) return@launch
-                if (now != null && !seen.add(now)) return@launch
-            }
+        val wire = when (target) {
+            dev.ccpocket.app.ui.tmux.TmuxMode.MANUAL, dev.ccpocket.app.ui.tmux.TmuxMode.DEFAULT -> dev.ccpocket.protocol.TMUX_MODE_ASK
+            dev.ccpocket.app.ui.tmux.TmuxMode.ACCEPT_EDITS -> dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
+            dev.ccpocket.app.ui.tmux.TmuxMode.PLAN -> dev.ccpocket.protocol.TMUX_MODE_PLAN
+            dev.ccpocket.app.ui.tmux.TmuxMode.AUTO -> dev.ccpocket.protocol.TMUX_MODE_AUTO
+            dev.ccpocket.app.ui.tmux.TmuxMode.BYPASS -> dev.ccpocket.protocol.TMUX_MODE_BYPASS
         }
+        tmuxSwitch(id, dev.ccpocket.protocol.SetTmuxMode(id, wire))
     }
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
@@ -2702,10 +2648,6 @@ class PocketRepository(
         val (state, key) = when (agent) {
             AgentKind.CLAUDE -> error("handled above")
             AgentKind.CODEX -> defaultCodexEffort to K_DEFAULT_CODEX_EFFORT
-            AgentKind.OPENCODE -> defaultOpenCodeEffort to K_DEFAULT_OPENCODE_EFFORT
-            AgentKind.KIMI -> defaultKimiEffort to K_DEFAULT_KIMI_EFFORT
-            AgentKind.ZCODE -> defaultZCodeEffort to K_DEFAULT_ZCODE_EFFORT
-            AgentKind.DSH -> defaultDshEffort to K_DEFAULT_DSH_EFFORT
             AgentKind.AGY -> return // AGY has no separate effort: the level is part of its model id
         }
         if (v == state.value) return
@@ -2727,10 +2669,6 @@ class PocketRepository(
         val state = when (agent) {
             AgentKind.CLAUDE -> defaultModel
             AgentKind.CODEX -> defaultCodexModel
-            AgentKind.OPENCODE -> defaultOpenCodeModel
-            AgentKind.KIMI -> defaultKimiModel
-            AgentKind.ZCODE -> defaultZCodeModel
-            AgentKind.DSH -> defaultDshModel
             AgentKind.AGY -> defaultAgyModel
         }
         if (v == state.value) return
@@ -2740,10 +2678,6 @@ class PocketRepository(
             when (agent) {
                 AgentKind.CLAUDE -> K_DEFAULT_MODEL
                 AgentKind.CODEX -> K_DEFAULT_CODEX_MODEL
-                AgentKind.OPENCODE -> K_DEFAULT_OPENCODE_MODEL
-                AgentKind.KIMI -> K_DEFAULT_KIMI_MODEL
-                AgentKind.ZCODE -> K_DEFAULT_ZCODE_MODEL
-                AgentKind.DSH -> K_DEFAULT_DSH_MODEL
                 AgentKind.AGY -> K_DEFAULT_AGY_MODEL
             },
             v ?: "",
@@ -3350,7 +3284,6 @@ class PocketRepository(
         browseRoots.value = emptyList()
         // the auto-continue / repair offers name a session on the machine we are leaving (#137)
         limitOffer.value = null; limitConfirmed.value = null
-        repairOffer.value = null; repairProgress.value = null
         // daemon-side preferences are this computer's truth; null is the "not answered (yet)" state the settings
         // pages gate on — kept, a next daemon too old to answer showed the last one's switches, and they did nothing
         pushPrefs.value = null; approvalPrefs.value = null; approvalFullControlExpiryMs.value = null
@@ -3479,17 +3412,9 @@ class PocketRepository(
         fullAccessConfirmed.value = fullAccessConfirmed.value || from.fullAccessConfirmed.value
         defaultEffort.value = from.defaultEffort.value
         defaultCodexEffort.value = from.defaultCodexEffort.value
-        defaultOpenCodeEffort.value = from.defaultOpenCodeEffort.value
-        defaultKimiEffort.value = from.defaultKimiEffort.value
-        defaultZCodeEffort.value = from.defaultZCodeEffort.value
-        defaultDshEffort.value = from.defaultDshEffort.value
         defaultServiceTier.value = from.defaultServiceTier.value
         defaultModel.value = from.defaultModel.value
         defaultCodexModel.value = from.defaultCodexModel.value
-        defaultOpenCodeModel.value = from.defaultOpenCodeModel.value
-        defaultKimiModel.value = from.defaultKimiModel.value
-        defaultZCodeModel.value = from.defaultZCodeModel.value
-        defaultDshModel.value = from.defaultDshModel.value
         defaultAgyModel.value = from.defaultAgyModel.value
         // This repository keeps the promoted MACHINE's capability catalog. Reconcile the shell defaults
         // copied from the outgoing machine against that truth now, so Settings and the next OpenSession
@@ -3775,7 +3700,7 @@ class PocketRepository(
 
     /** What this build declares to the daemon. One definition, because it is sent from two places. */
     private fun clientCaps() =
-        ClientCaps(supportsAgents = listOf(AGENT_WIRE_OPENCODE, AGENT_WIRE_KIMI, AGENT_WIRE_ZCODE, AGENT_WIRE_DSH, AGENT_WIRE_AGY), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
+        ClientCaps(supportsAgents = listOf(AGENT_WIRE_AGY), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
             // lean history (SLOW-LINK-RESILIENCE §6): both are promises about what the chat UI does, so they
             // follow the UI that is running — see [leanHistory]
             supportsImagePreviews = leanHistory, supportsShortHistoryWindow = leanHistory,
@@ -4190,6 +4115,10 @@ class PocketRepository(
             is DiscoveredSessions -> onManagedDiscovered(f)
             is dev.ccpocket.protocol.TmuxSessions -> replace(tmuxSessions, f.items)
             is dev.ccpocket.protocol.TmuxScreen -> if (tmuxScreens[f.id] != f) tmuxScreens[f.id] = f
+            is dev.ccpocket.protocol.TmuxStateReply -> {
+                tmuxSwitching.remove(f.id); tmuxSwitchResult[f.id] = f
+                refreshTmux(); readTmux(f.id, 40)
+            }
             is ArchivedSessions -> { // #202: the cross-project archive view's rows
                 replace(archivedSessions, f.items)
                 archivedRefreshing.value = false
@@ -4778,14 +4707,6 @@ class PocketRepository(
                     handleDaemonUpdating(f.convoId, f.promptId)
                     return
                 }
-                // dsh incomplete-install one-tap repair (rides PocketError.repair): capture the offer for
-                // THIS conversation regardless of which error sub-branch renders the text below. The error
-                // row still shows; the offer just arms the repair banner (see startAgentRepair).
-                f.repair?.let { r ->
-                    if (f.convoId == null || f.convoId == convoId.value) {
-                        repairOffer.value = RepairOffer(f.convoId ?: convoId.value ?: "", r.agent, r.reason, r.command)
-                    }
-                }
                 if (f.code == "rename_failed") {
                 // #158: a rename refusal answers to the SESSIONS surface (the sidebar/list row that
                 // asked) — the common case (renaming a terminal-held session) has no chat open, and an
@@ -4827,30 +4748,6 @@ class PocketRepository(
                     noteCurrentSettledSeen(sessionKey.value ?: currentSessionId)
                 }
             }
-            }
-            // dsh one-tap repair progress (see startAgentRepair): npm's live output → a status line; the
-            // terminal frame flips ok/error and, on success, re-drives the prompt the crash lost.
-            is AgentRepairProgress -> if (f.convoId == null || f.convoId == convoId.value) {
-                val cid = f.convoId ?: convoId.value ?: ""
-                val cur = repairProgress.value
-                if (f.done) {
-                    repairProgress.value = (cur ?: RepairProgress(cid, f.agent, running = false))
-                        .copy(running = false, done = true, ok = f.ok, error = f.error)
-                    if (f.ok) {
-                        if (focusedHumanOnly) {
-                            promptRetry = null; promptResendArmed = false
-                            messages.add(ChatItem.Sys("${f.agent.name.lowercase()} reinstalled. Your last message was NOT re-sent; send it again if you want."))
-                        } else {
-                            messages.add(ChatItem.Sys("${f.agent.name.lowercase()} reinstalled — retrying your message…"))
-                            resendAfterRepair()
-                        }
-                    } else {
-                        messages.add(ChatItem.Sys("couldn't reinstall ${f.agent.name.lowercase()}: ${f.error ?: "unknown error"}. As a fallback, run `npm i -g @deepseek-ai/dsh@latest` in a terminal."))
-                    }
-                } else {
-                    repairProgress.value = (cur ?: RepairProgress(cid, f.agent, running = true))
-                        .copy(running = true, lastLine = f.line ?: cur?.lastLine)
-                }
             }
             // The daemon no longer holds this conversation (idle-reaped during a link drop / daemon restart).
             // Recover instead of spinning: re-open (resume) the same session, and the SessionLive handler
@@ -6106,30 +6003,6 @@ class PocketRepository(
      *  (design: scheduled-prompts.jsx C2) with its Undo. Cleared wherever [limitOffer] is. */
     val limitConfirmed = mutableStateOf<LimitOffer?>(null)
 
-    /** One-tap agent-CLI auto-repair (dsh incomplete install): set when a turn died with a
-     *  [PocketError.repair] offer — the daemon confirmed the crash is a broken install it can reinstall.
-     *  The banner offers [startAgentRepair]; cleared on session switch and when a manual send moves on. */
-    data class RepairOffer(
-        val convoId: String,
-        val agent: AgentKind,
-        val reason: String,
-        val command: String,
-    )
-    val repairOffer = mutableStateOf<RepairOffer?>(null)
-
-    /** Live progress of an in-flight [startAgentRepair]: null when idle. [running] is true while npm is
-     *  reinstalling; [lastLine] mirrors the newest npm output line; on finish [done] flips with [ok]/[error]. */
-    data class RepairProgress(
-        val convoId: String,
-        val agent: AgentKind,
-        val running: Boolean,
-        val lastLine: String? = null,
-        val done: Boolean = false,
-        val ok: Boolean = false,
-        val error: String? = null,
-    )
-    val repairProgress = mutableStateOf<RepairProgress?>(null)
-
     private fun armScheduleDeadline() {
         scheduleError.value = null
         scheduleDeadline?.cancel()
@@ -6229,38 +6102,6 @@ class PocketRepository(
         }?.let { cancelSchedule(it.id) }
         limitConfirmed.value = null
         limitOffer.value = offer
-    }
-
-    /**
-     * One-tap dsh auto-repair: ask the daemon to reinstall the broken agent CLI ([AgentRepairStart]).
-     * Progress streams back as [AgentRepairProgress] into [repairProgress]; on success the last prompt is
-     * auto-resent (the reinstalled CLI respawns on the next send). Returns false when there is no offer.
-     */
-    fun startAgentRepair(): Boolean {
-        val offer = repairOffer.value ?: return false
-        repairOffer.value = null
-        repairProgress.value = RepairProgress(offer.convoId, offer.agent, running = true)
-        messages.add(ChatItem.Sys("reinstalling ${offer.agent.name.lowercase()} — this can take a minute…"))
-        scope.launch { send(AgentRepairStart(offer.convoId, offer.agent)) }
-        return true
-    }
-
-    /** Re-drive the last prompt after a successful repair (mirrors [resendStalledPrompt] without the
-     *  turn-stalled guard): the crashed CLI is gone, so a fresh send lazily respawns the now-complete
-     *  install. No new "You" bubble — the original send's bubble is still on screen. */
-    private fun resendAfterRepair() {
-        val c = convoId.value ?: return
-        if (focusedHumanOnly) { promptRetry = null; promptResendArmed = false; return }
-        val retry = promptRetry ?: return
-        val freshId = newPromptId()
-        promptRetry = PromptRetry(retry.text, retry.images, retry.workdir, freshId)
-        activePromptId = freshId
-        promptResendArmed = false
-        promptPending = true
-        promptQueued = false
-        streaming.value = true
-        scope.launch { send(SendPrompt(c, retry.text, retry.images, promptId = freshId)) }
-        armPromptWatchdog()
     }
 
     /**
@@ -6918,7 +6759,6 @@ class PocketRepository(
         turnStartMark = null // …nor stamp its send time onto this session's TurnEnded duration / stop-refill window
         clearAskQueue()
         limitOffer.value = null; limitConfirmed.value = null // the auto-continue offer belongs to the session that hit the limit (#137)
-        repairOffer.value = null; repairProgress.value = null // the dsh repair offer belongs to the crashed session
         chatTitle.value = title // resumed sessions carry their list title; new sessions fill in from the first prompt
         autoFocusComposer.value = resumeId == null // a just-created session opens on an empty composer — pop the keyboard right away
         // restore the session's last-known launch flags: shows the right badge immediately (no default flash)
@@ -7485,7 +7325,6 @@ class PocketRepository(
         promptQueued = streaming.value // a send into a running turn gets QUEUED by the CLI — flavors the ack→turn watchdog
         streaming.value = true
         limitOffer.value = null; limitConfirmed.value = null // a manual send supersedes the auto-continue offer (#137)
-        repairOffer.value = null // a manual send supersedes the repair offer (the user chose to move on)
         promptRetry = workdir.value?.let { PromptRetry(outText, images, it, promptId) }
         promptResendArmed = false
         Telemetry.track(TelEvent.PromptSent, demoTag())
@@ -9567,18 +9406,10 @@ class PocketRepository(
         const val K_FULL_ACCESS_CONFIRMED = "full_access_start_confirmed" // SecureStore flag: "1" = the new-session Full-access confirmation was accepted once
         const val K_DEFAULT_EFFORT = "default_session_effort" // SecureStore: effort level for new sessions ("" = model default)
         const val K_DEFAULT_CODEX_EFFORT = "default_session_effort_codex" // SecureStore: Codex-only effort; never overwrites Claude
-        const val K_DEFAULT_OPENCODE_EFFORT = "default_session_effort_opencode" // SecureStore: OpenCode-only effort
-        const val K_DEFAULT_KIMI_EFFORT = "default_session_effort_kimi" // SecureStore: Kimi-only effort
-        const val K_DEFAULT_ZCODE_EFFORT = "default_session_effort_zcode" // SecureStore: ZCode-only thought level
-        const val K_DEFAULT_DSH_EFFORT = "default_session_effort_dsh" // SecureStore: DSH-only effort (issue #255)
         const val K_DEFAULT_SERVICE_TIER = "default_session_service_tier" // Codex `priority` = Fast; "" = account default
         const val K_DEFAULT_MODEL = "default_session_model"   // SecureStore: Claude model id for new sessions ("" = CLI default)
         const val K_DEFAULT_CODEX_MODEL = "default_session_model_codex" // SecureStore: Codex model id for new sessions
-        const val K_DEFAULT_OPENCODE_MODEL = "default_session_model_opencode" // SecureStore: OpenCode provider/model id for new sessions
-        const val K_DEFAULT_KIMI_MODEL = "default_session_model_kimi" // SecureStore: Kimi model alias for new sessions (issue #206)
-        const val K_DEFAULT_ZCODE_MODEL = "default_session_model_zcode" // SecureStore: ZCode model id for new sessions (issue #228)
         const val K_DEFAULT_AGY_MODEL = "default_session_model_agy" // SecureStore: AGY model id from `agy models`
-        const val K_DEFAULT_DSH_MODEL = "default_session_model_dsh" // SecureStore: DSH model id — reserved; v1 has no model switching (issue #255)
         private val LEGACY_EFFORT_OPTIONS = listOf("low", "medium", "high", "xhigh", "max")
         const val K_CONTEXT_WINDOW_OVERRIDE = "context_window_override" // SecureStore: LEGACY global statusline denominator in tokens ("" = follow derived window); now the fallback tier under K_CONTEXT_WINDOW_OVERRIDES
         const val K_CONTEXT_WINDOW_OVERRIDES = "context_window_overrides" // SecureStore: TSV modelId\ttokens per line — per-model denominators (issue #169)

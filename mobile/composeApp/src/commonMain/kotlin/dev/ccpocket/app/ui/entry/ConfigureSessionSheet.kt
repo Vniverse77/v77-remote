@@ -48,7 +48,6 @@ import dev.ccpocket.app.resources.cfg_codex_balanced_body
 import dev.ccpocket.app.resources.cfg_codex_cautious_body
 import dev.ccpocket.app.resources.cfg_codex_full_body
 import dev.ccpocket.app.resources.cfg_codex_note
-import dev.ccpocket.app.resources.cfg_kimi_note
 import dev.ccpocket.app.resources.cfg_mode_accept
 import dev.ccpocket.app.resources.cfg_mode_accept_body
 import dev.ccpocket.app.resources.cfg_mode_auto
@@ -60,14 +59,9 @@ import dev.ccpocket.app.resources.cfg_mode_full
 import dev.ccpocket.app.resources.cfg_mode_full_body
 import dev.ccpocket.app.resources.cfg_mode_plan
 import dev.ccpocket.app.resources.cfg_mode_plan_body
-import dev.ccpocket.app.resources.cfg_mode_plan_body_kimi
 import dev.ccpocket.app.resources.cfg_model_follow
 import dev.ccpocket.app.resources.cfg_model_none
 import dev.ccpocket.app.resources.cfg_model_reported
-import dev.ccpocket.app.resources.cfg_opencode_body
-import dev.ccpocket.app.resources.cfg_opencode_body2
-import dev.ccpocket.app.resources.cfg_opencode_note
-import dev.ccpocket.app.resources.cfg_opencode_title
 import dev.ccpocket.app.resources.cfg_permission
 import dev.ccpocket.app.resources.cfg_preset
 import dev.ccpocket.app.resources.cfg_preset_custom
@@ -213,8 +207,7 @@ fun ConfigureSessionSheet(
     // withdrawn, a Codex preset the daemon dropped) is judged by its VALUE PAIR and is not submittable — the
     // sheet says why and waits for a new pick rather than silently substituting another rung.
     val modeChoices = agentModeChoices(chosenAgent, autoAvailable, modePresets)
-    val modeValid = modeChoiceSet(chosenAgent) == ModeChoiceSet.OPENCODE_AUTOMATIC ||
-        modeChoices.any { it.mode == chosenMode.mode && it.nativeMode == chosenMode.nativeMode }
+    val modeValid = modeChoices.any { it.mode == chosenMode.mode && it.nativeMode == chosenMode.nativeMode }
     var confirming by remember { mutableStateOf(false) }
     // a confirmation for a mode that just became invalid is no longer the thing the user confirmed
     LaunchedEffect(modeValid) { if (!modeValid) confirming = false }
@@ -285,33 +278,25 @@ fun ConfigureSessionSheet(
                     modelsNoteFor(chosenAgent)?.let { CodexCatalogNoteLine(it, Modifier.padding(top = if (modelStatus != null) 4.dp else Metric.gap)) }
                 }
 
-                when (modeChoiceSet(chosenAgent)) {
-                    ModeChoiceSet.OPENCODE_AUTOMATIC -> {
-                        EntryLabel(stringResource(Res.string.cfg_permission), Modifier.padding(top = 22.dp, bottom = Metric.gapS))
-                        OpenCodeAutomatic()
-                    }
-                    else -> {
-                        EntryLabel(stringResource(Res.string.label_mode), Modifier.padding(top = 22.dp, bottom = Metric.gapS))
-                        modeChoices.forEach { choice ->
-                            ModeSelectionRow(
-                                label = modeChoiceLabel(chosenAgent, choice),
-                                body = modeChoiceBody(chosenAgent, choice),
-                                danger = choice.danger,
-                                // the value pair, not the whole row: a refresh that only re-flags `danger`
-                                // must not un-highlight a rung that is still the selection
-                                selected = choice.mode == chosenMode.mode && choice.nativeMode == chosenMode.nativeMode,
-                            ) { chosenMode = choice; pickedMode = choice } // selection only — nothing starts here
-                        }
-                        if (!modeValid) {
-                            EntryNote(
-                                stringResource(Res.string.new_session_mode_unavailable),
-                                Modifier.padding(top = Metric.gap), color = Tok.warn,
-                            )
-                        }
-                        modeFootnote(chosenAgent)?.let {
-                            EntryNote(it, Modifier.padding(top = Metric.gap))
-                        }
-                    }
+                EntryLabel(stringResource(Res.string.label_mode), Modifier.padding(top = 22.dp, bottom = Metric.gapS))
+                modeChoices.forEach { choice ->
+                    ModeSelectionRow(
+                        label = modeChoiceLabel(chosenAgent, choice),
+                        body = modeChoiceBody(chosenAgent, choice),
+                        danger = choice.danger,
+                        // the value pair, not the whole row: a refresh that only re-flags `danger`
+                        // must not un-highlight a rung that is still the selection
+                        selected = choice.mode == chosenMode.mode && choice.nativeMode == chosenMode.nativeMode,
+                    ) { chosenMode = choice; pickedMode = choice } // selection only — nothing starts here
+                }
+                if (!modeValid) {
+                    EntryNote(
+                        stringResource(Res.string.new_session_mode_unavailable),
+                        Modifier.padding(top = Metric.gap), color = Tok.warn,
+                    )
+                }
+                modeFootnote(chosenAgent)?.let {
+                    EntryNote(it, Modifier.padding(top = Metric.gap))
                 }
 
                 // #333: a THIRD axis, under the mode ladder because it is the least often changed of the
@@ -549,36 +534,6 @@ private fun ModeSelectionRow(label: String, body: String, danger: Boolean, selec
 }
 
 /**
- * OpenCode's Permission section: a STATEMENT where a ladder would be.
- *
- * The daemon launches opencode with `--auto` — every tool call is CLI-approved and the PermissionBridge is
- * never consulted — so a greyed-out ladder would imply a ladder exists. The mark is attention, not danger:
- * this is honest backend behaviour, not a hazardous choice the user is making.
- */
-@Composable
-private fun OpenCodeAutomatic() {
-    val shape = RoundedCornerShape(Metric.radius)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(Tok.warn.copy(alpha = 0.08f))
-            .border(Metric.hairline, Tok.warn.copy(alpha = 0.38f), shape).padding(Metric.gapL),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metric.gapS)) {
-            Box(Modifier.size(8.dp).rotate(45f).background(Tok.warn))
-            Text(stringResource(Res.string.cfg_opencode_title), color = Tok.tx, style = TypeRole.rowTitle.merge(tightCenter(TypeRole.rowTitle.fontSize)))
-        }
-        Text(
-            stringResource(Res.string.cfg_opencode_body), color = Tok.tx2, style = TypeRole.preview,
-            modifier = Modifier.padding(top = Metric.gapS),
-        )
-        Text(
-            stringResource(Res.string.cfg_opencode_body2), color = Tok.tx2, style = TypeRole.preview,
-            modifier = Modifier.padding(top = Metric.gapS),
-        )
-    }
-    EntryNote(stringResource(Res.string.cfg_opencode_note), Modifier.padding(top = Metric.gap))
-}
-
-/**
  * The existing Full-access safety step, restyled — not a new gate.
  *
  * It names the agent, the workdir and the computer, because a blast radius is a place, not an adjective.
@@ -634,11 +589,10 @@ private fun FullAccessConfirm(
 
 // ── labels ──────────────────────────────────────────────────────────────────────────────────────
 
-/** The mode's product name, per agent. Codex keeps its own preset names; OpenCode prints `automatic`. */
+/** The mode's product name, per agent. Codex keeps its own preset names. */
 @Composable
 fun modeChoiceLabel(agent: AgentKind, choice: ModeChoice): String = stringResource(
     when {
-        agent == AgentKind.OPENCODE -> Res.string.cfg_mode_automatic
         choice.nativeMode != null -> Res.string.cfg_mode_auto
         agent == AgentKind.CODEX -> when (choice.mode) {
             PermissionMode.PLAN -> Res.string.codex_preset_cautious
@@ -660,9 +614,7 @@ fun modeChoiceLabel(agent: AgentKind, choice: ModeChoice): String = stringResour
 private fun modeChoiceBody(agent: AgentKind, choice: ModeChoice): String = stringResource(modeChoiceBodyRes(agent, choice))
 
 /**
- * The sentence [modeChoiceBody] shows. Kimi's Plan gets its own: kimi's plan mode is not read-only — a
- * command still asks and runs once approved — so the shared "changes nothing until you leave Plan" would
- * promise more than it does.
+ * The sentence [modeChoiceBody] shows.
  */
 internal fun modeChoiceBodyRes(agent: AgentKind, choice: ModeChoice): StringResource = when {
     choice.nativeMode != null -> Res.string.cfg_mode_auto_body
@@ -672,7 +624,6 @@ internal fun modeChoiceBodyRes(agent: AgentKind, choice: ModeChoice): StringReso
         PermissionMode.ACCEPT_EDITS -> Res.string.cfg_codex_autonomous_body
         PermissionMode.BYPASS_PERMISSIONS -> Res.string.cfg_codex_full_body
     }
-    agent == AgentKind.KIMI && choice.mode == PermissionMode.PLAN -> Res.string.cfg_mode_plan_body_kimi
     else -> when (choice.mode) {
         PermissionMode.DEFAULT -> Res.string.cfg_mode_default_body
         PermissionMode.ACCEPT_EDITS -> Res.string.cfg_mode_accept_body
@@ -686,9 +637,5 @@ internal fun modeChoiceBodyRes(agent: AgentKind, choice: ModeChoice): StringReso
 private fun modeFootnote(agent: AgentKind): String? = when (agent) {
     AgentKind.CLAUDE -> stringResource(Res.string.cfg_claude_note)
     AgentKind.CODEX -> stringResource(Res.string.cfg_codex_note)
-    AgentKind.KIMI -> stringResource(Res.string.cfg_kimi_note)
-    AgentKind.ZCODE -> null
     AgentKind.AGY -> null
-    AgentKind.DSH -> null // issue #255: the three rows already say everything v1 can promise about dsh
-    AgentKind.OPENCODE -> null
 }

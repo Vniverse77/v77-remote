@@ -89,7 +89,6 @@ internal fun ChatItem.estimatedBytes(): Long = ROW_OVERHEAD + when (this) {
     is ChatItem.QuestionsAnswered -> items.sumOf { (q, a) -> chars(q, a) }
     ChatItem.QuestionsWithdrawn -> 0L
     is ChatItem.QuestionsUnanswered -> chars(text)
-    is ChatItem.OpenCodeQuestion -> chars(questions.toString())
     is ChatItem.TurnEnded -> 0L
 }
 

@@ -717,22 +717,7 @@ class MemoAgentAwarenessTest {
         override fun deleteDir(dir: String) = dev.ccpocket.app.memo.MemoWrite.Durable(Unit)
     }
 
-    @Test
-    fun an_open_the_computer_refuses_fails_the_dispatch_at_once_with_the_reason() = runBlocking<Unit> {
-        val (repo, sent) = harness()
-        repo.firstPromptTimeoutMs = 60_000 // the deadline must not be what ends this
-        val target = MemoTarget("acct-agent", "", "/w/proj", AgentKind.KIMI, project = "proj", newSession = true)
-        var result: MemoEnterResult? = null
-        val entering = scope.launch { result = repo.memoHost.enter(target, "batch-k") }
-        assertEquals(1, sent.filterIsInstance<OpenSession>().size)
-        // what the daemon answers when the agent's CLI is not installed on that computer
-        repo.receiveForTest(dev.ccpocket.protocol.PocketError("agent_unavailable", "kimi CLI not found — is it installed?"))
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        entering.join()
-        assertEquals(dev.ccpocket.app.memo.MemoEnterFailure.AGENT_UNAVAILABLE, assertIs<MemoEnterResult.Failed>(result).reason)
-        assertNull(repo.convoId.value)
-        assertFalse(repo.opening.value)
-    }
+
 
     @Test
     fun the_backend_native_default_mode_is_promised_for_claude_only() {

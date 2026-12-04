@@ -391,7 +391,7 @@
     <string name="help_task_schedule_step_3">Bir gecikme ya da özel saat seç, istersen Her gün tekrarla'yı aç, sonra onayla.</string>
     <string name="help_task_schedule_step_4">Görevi eşleştirilmiş bilgisayar saklar ve çalıştırır, bu yüzden zamanlanan saatte çevrimiçi olmalı.</string>
     <string name="help_task_agent_title">Bir ajan ve model seç</string>
-    <string name="help_task_agent_sub">Oturum başlarken Claude Code, Codex ya da OpenCode seç, sonra desteklenen bir model seç.</string>
+    <string name="help_task_agent_sub">Oturum başlarken Claude Code, Codex ya da Antigravity seç, sonra desteklenen bir model seç.</string>
     <string name="help_task_agent_step_1">Yeni oturum satırında, başlamadan önce geçerli ajan ve mod çipine dokun.</string>
     <string name="help_task_agent_step_2">Ajanı ve çalışma modunu seç, sonra oturumu başlat.</string>
     <string name="help_task_agent_step_3">Modeli değiştirmek için mesaj alanının üstündeki model çipini kullan. Ajan arka ucunu değiştirmek için yeni bir oturum başlat.</string>
@@ -552,13 +552,6 @@
     <string name="af_both">Tümü</string>
     <string name="af_claude_only">Claude</string>
     <string name="af_codex_only">Codex</string>
-    <string name="af_opencode_only">OpenCode</string>
-    <string name="af_zcode_only">ZCode</string>
-    <string name="opencode_mode_short">Tam erişim</string>
-    <string name="opencode_mode_title">Tam erişim (otomatik onaylı)</string>
-    <string name="opencode_mode_note">OpenCode otomatik onayla çalışır: her araç çağrısını (dosya düzenlemeleri, kabuk komutları) CLI'ın kendisi onaylar. Uzaktan onaylar ve izin modları OpenCode oturumlarında geçerli değildir.</string>
-    <string name="opencode_mode_start">Tam erişimle başlat</string>
-    <string name="opencode_models_loading">Modeller opencode'dan yükleniyor…</string>
     <string name="model_models_loading">Modeller %1$s üzerinden yükleniyor…</string>
     <string name="model_models_empty">%1$s hiç model bildirmedi.</string>
     <string name="model_catalog_refreshing">Model listesi güncelleniyor…</string>
@@ -799,8 +792,6 @@
     <string name="question_skip_message">Kullanıcı soruları atladı</string>
     <string name="question_collapse">Soruyu daralt</string>
     <string name="question_expand">Soruyu genişlet</string>
-    <string name="opencode_question_header">OpenCode'un bir sorusu var</string>
-    <string name="opencode_question_readonly">OpenCode oturumlarında yanıtlama henüz desteklenmiyor</string>
     <string name="questions_answered_one">%1$d soru yanıtlandı</string>
     <string name="questions_answered_many">%1$d soru yanıtlandı</string>
     <string name="questions_withdrawn">Claude devam etti — yanıtlara artık gerek yok</string>
@@ -939,9 +930,6 @@
     <string name="limit_autocontinue">Otomatik devam et</string>
     <string name="limit_confirmed">%1$s saatinde devam edilecek</string>
     <string name="limit_undo">Geri al</string>
-    <string name="repair_banner">DeepSeek Harness kurulumu eksik</string>
-    <string name="repair_button">Onar</string>
-    <string name="repair_running">DeepSeek Harness yeniden kuruluyor…</string>
 
     <!-- ── desktop shell (issue #181) ─────────────────────────────── -->
     <!-- generic actions & tokens -->
@@ -978,7 +966,6 @@
     <string name="settings_default_model_sub">Yeni %1$s oturumlarının hangi modelle başlayacağı.</string>
     <string name="settings_option_default">Varsayılan</string>
     <string name="settings_option_cli_default">CLI varsayılanı</string>
-    <string name="settings_opencode_local_default">OpenCode, yerel yapılandırmasındaki varsayılanı kullanır.</string>
     <string name="settings_context_window">Bağlam penceresi</string>
     <string name="settings_context_window_sub">Kullanım durum çubuğundaki %100 işareti. Özel bir modelin gerçek penceresi 200K değilse bunu ayarla — CLI bunu bildiremez.</string>
     <string name="settings_default_mode">Varsayılan izin modu</string>
@@ -1544,7 +1531,6 @@
     <string name="cfg_mode_accept_body">Dosyaları sormadan düzenler. Komut çalıştırmadan önce yine sorar.</string>
     <string name="cfg_mode_plan">Plan</string>
     <string name="cfg_mode_plan_body">Okur ve öneri sunar. Plan modundan çıkana kadar hiçbir şeyi değiştirmez.</string>
-    <string name="cfg_mode_plan_body_kimi">Önce plan yapar. Dosyaları düzenlemez; komut çalıştırmadan önce sorar.</string>
     <string name="cfg_mode_full">Tam erişim</string>
     <string name="cfg_mode_full_body">Hiç sormaz. İlk seferde onay gerekir.</string>
     <string name="cfg_mode_auto">Otomatik</string>
@@ -1555,11 +1541,6 @@
     <string name="cfg_codex_autonomous_body">Sormadan çalışır, yine de çalışma dizinine kısıtlıdır.</string>
     <string name="cfg_codex_full_body">Korumalı alan ve onay yok. İlk seferde onay gerekir.</string>
     <string name="cfg_codex_note">onay × korumalı alan çiftleri CODEX_PRESETS'ten gelir</string>
-    <string name="cfg_kimi_note">Kimi'de düzenlemeleri kabul et karşılığı yok.</string>
-    <string name="cfg_opencode_title">Tamamen otomatik çalışır</string>
-    <string name="cfg_opencode_body">OpenCode onayları desteklemez. Bu dizinde durmadan okur, yazar ve komut çalıştırır; V77 Remote onu izin için durduramaz.</string>
-    <string name="cfg_opencode_body2">Burada seçilecek bir mod yok. Sana sorulmasını istiyorsan başka bir ajan seç.</string>
-    <string name="cfg_opencode_note">Onay istekleri, kuyruk ve güvenli onay ekranı bir OpenCode oturumunda yer almaz.</string>
 
     <!-- ── full-access confirmation (the existing safety step, restyled) ─────── -->
     <string name="cfm_title">Tam erişimle başlatılsın mı?</string>

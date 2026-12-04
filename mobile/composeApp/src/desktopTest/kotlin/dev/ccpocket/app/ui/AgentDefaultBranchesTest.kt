@@ -16,26 +16,7 @@ import kotlin.test.assertEquals
  */
 class AgentDefaultBranchesTest {
 
-    @Test
-    fun availability_matches_the_former_else_true_for_every_backend() {
-        val oldDaemon = emptySet<String>()
-        val currentDaemon = DAEMON_SUPPORTED_AGENT_WIRES.toSet()
-        val expectedOld = mapOf(
-            AgentKind.CLAUDE to true, AgentKind.CODEX to true, AgentKind.OPENCODE to true,
-            AgentKind.KIMI to true, AgentKind.ZCODE to false, AgentKind.DSH to false, AgentKind.AGY to false,
-        )
-        assertEquals(AgentKind.entries.toSet(), expectedOld.keys, "the table must name every backend")
-        for (agent in AgentKind.entries) {
-            assertEquals(expectedOld.getValue(agent), agentAvailableFromDaemon(agent, oldDaemon), "$agent / old daemon")
-            assertEquals(true, agentAvailableFromDaemon(agent, currentDaemon), "$agent / current daemon")
-        }
-    }
 
-    @Test
-    fun fallback_mode_rung_is_unchanged_for_every_backend() {
-        for (agent in AgentKind.entries) {
-            val expected = if (agent == AgentKind.OPENCODE) PermissionMode.BYPASS_PERMISSIONS else PermissionMode.DEFAULT
-            assertEquals(expected, agentDefaultMode(agent), "$agent")
-        }
-    }
+
+
 }

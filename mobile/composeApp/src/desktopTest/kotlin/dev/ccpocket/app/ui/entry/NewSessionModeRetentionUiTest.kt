@@ -129,12 +129,8 @@ class NewSessionModeRetentionUiTest {
 
     @Test fun claudeModelSwitchKeepsPersistedFullAccess() = sameAgentModelSwitchKeeps(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS)
     @Test fun codexModelSwitchKeepsPersistedFullAccess() = sameAgentModelSwitchKeeps(AgentKind.CODEX, PermissionMode.BYPASS_PERMISSIONS)
-    @Test fun kimiModelSwitchKeepsPersistedFullAccess() = sameAgentModelSwitchKeeps(AgentKind.KIMI, PermissionMode.BYPASS_PERMISSIONS)
-    @Test fun dshModelSwitchKeepsPersistedFullAccess() = sameAgentModelSwitchKeeps(AgentKind.DSH, PermissionMode.BYPASS_PERMISSIONS)
-    @Test fun zcodeModelSwitchKeepsPersistedFullAccess() = sameAgentModelSwitchKeeps(AgentKind.ZCODE, PermissionMode.BYPASS_PERMISSIONS)
     // OpenCode has a single BYPASS row, so the MODE half is constant by construction — this only pins that the
     // model pick still travels; it is not evidence about mode retention.
-    @Test fun openCodeModelPickTravelsModeIsConstant() = sameAgentModelSwitchKeeps(AgentKind.OPENCODE, PermissionMode.BYPASS_PERMISSIONS)
 
     @Test
     fun aHandPickedRungSurvivesModelSwitchAndFollowDefault() {
@@ -303,18 +299,7 @@ class NewSessionModeRetentionUiTest {
         assertEquals(listOf(Pick(PermissionMode.BYPASS_PERMISSIONS, AgentKind.CLAUDE, null, "m-alpha")), picks)
     }
 
-    @Test
-    fun cancelThenDoubleStartStillStartsOnce() {
-        val picks = mutableListOf<Pick>()
-        sheet(AgentKind.KIMI, PermissionMode.BYPASS_PERMISSIONS, picks = picks) {
-            start()
-            tap(str(Res.string.cancel))
-            assertEquals(0, picks.size, "cancel starts nothing")
-            start(); tap(str(Res.string.cfm_cta))
-            start() // a second Start after the latch
-        }
-        assertEquals(listOf(Pick(PermissionMode.BYPASS_PERMISSIONS, AgentKind.KIMI, null, null)), picks)
-    }
+
 
     // ══ 跨 Agent：保存的默认沿用（#363），手选按值对旅行 ══════════════════════════════════════════
 
@@ -341,70 +326,18 @@ class NewSessionModeRetentionUiTest {
     }
 
     /** …but only a pair the target really offers: an impossible one falls back to that agent's own default. */
-    @Test
-    fun aSavedRungTheTargetLacksFallsBackToThatAgentsOwnDefault() {
-        val picks = mutableListOf<Pick>()
-        sheet(
-            AgentKind.CLAUDE, PermissionMode.DEFAULT, CLAUDE_PERMISSION_MODE_AUTO,
-            caps = Caps().apply { autoAvailable = true }, picks = picks,
-        ) {
-            assertTrue(present(str(Res.string.cfg_mode_auto)), "Claude opens on its native Auto")
-            tap(agentName(AgentKind.DSH))
-            start()
-            assertFalse(present(str(Res.string.cfm_title)), "dsh's own default needs no confirmation")
-        }
-        assertEquals(
-            listOf(Pick(PermissionMode.DEFAULT, AgentKind.DSH, null, null)), picks,
-            "Claude's native Auto is not a dsh mode — dsh seeds from its own default, not from a wider one",
-        )
-    }
+
 
     /**
      * Contract 2 across agents: a HAND-PICKED rung the target has no row for is kept and gated, never
      * quietly replaced — least of all by the saved default, which here is the widest rung there is.
      */
-    @Test
-    fun aHandPickedRungTheTargetLacksBlocksStartInsteadOfFallingBackToTheSavedDefault() {
-        val picks = mutableListOf<Pick>()
-        sheet(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS, picks = picks) {
-            tap(str(Res.string.cfg_mode_accept))
-            tap(agentName(AgentKind.KIMI))
-            assertTrue(present(str(Res.string.new_session_mode_unavailable)), "Kimi has no Accept edits rung")
-            start(); confirmIfAsked()
-            assertEquals(emptyList(), picks, "the saved Full access must never fill the hole")
-            tap(agentName(AgentKind.CLAUDE))
-            assertFalse(present(str(Res.string.new_session_mode_unavailable)))
-            start()
-        }
-        assertEquals(listOf(Pick(PermissionMode.ACCEPT_EDITS, AgentKind.CLAUDE, null, null)), picks)
-    }
+
 
     /** OpenCode has no ladder to carry anything into: it runs `--auto`, and the sheet states that. */
-    @Test
-    fun openCodeStatesItsOwnModeRatherThanCarryingAHandPickedRung() {
-        val picks = mutableListOf<Pick>()
-        sheet(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS, picks = picks) {
-            tap(str(Res.string.cfg_mode_plan))
-            tap(agentName(AgentKind.OPENCODE))
-            start(); confirmIfAsked()
-        }
-        assertEquals(
-            listOf(Pick(PermissionMode.BYPASS_PERMISSIONS, AgentKind.OPENCODE, null, null)), picks,
-            "a Plan rung must not ride out to a backend that approves everything anyway",
-        )
-    }
 
-    @Test
-    fun aHandPickedRungComesBackAfterADetourThroughOpenCode() {
-        val picks = mutableListOf<Pick>()
-        sheet(AgentKind.CLAUDE, PermissionMode.BYPASS_PERMISSIONS, picks = picks) {
-            tap(str(Res.string.cfg_mode_plan))
-            tap(agentName(AgentKind.OPENCODE))
-            tap(agentName(AgentKind.CLAUDE))
-            start()
-        }
-        assertEquals(listOf(Pick(PermissionMode.PLAN, AgentKind.CLAUDE, null, null)), picks)
-    }
+
+
 
     @Test
     fun switchingBackToTheOpenedAgentRestoresThePersistedDefault() {

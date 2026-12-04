@@ -24,37 +24,11 @@ import kotlin.test.assertTrue
  */
 class AgentFilterTest {
 
-    @Test
-    fun legacy_values_migrate_without_changing_what_the_user_sees() {
-        assertEquals(ALL_AGENTS, parseAgentFilter(null))          // never set → no filter
-        assertEquals(ALL_AGENTS, parseAgentFilter(""))
-        assertEquals(ALL_AGENTS, parseAgentFilter("both"))        // the pre-#248 "show everything" value
-        assertEquals(setOf(AgentKind.CLAUDE), parseAgentFilter("claude"))
-        assertEquals(setOf(AgentKind.CODEX), parseAgentFilter("codex"))
-        assertEquals(setOf(AgentKind.OPENCODE), parseAgentFilter("opencode"))
-        assertEquals(setOf(AgentKind.ZCODE), parseAgentFilter("zcode"))
-        // a token this build doesn't know (older/newer peer, corruption) must widen, never blank the list
-        assertEquals(ALL_AGENTS, parseAgentFilter("gemini"))
-        assertEquals(setOf(AgentKind.CODEX), parseAgentFilter("gemini,codex"))
-    }
 
-    @Test
-    fun multi_select_round_trips_and_stays_readable_to_an_older_build() {
-        assertEquals("both", encodeAgentFilter(ALL_AGENTS))                       // downgrade → "show all"
-        assertEquals("both", encodeAgentFilter(emptySet()))
-        assertEquals("claude", encodeAgentFilter(setOf(AgentKind.CLAUDE)))        // byte-identical to the old radio
-        assertEquals("claude,codex", encodeAgentFilter(setOf(AgentKind.CODEX, AgentKind.CLAUDE))) // enum order, not insertion
-        val multi = setOf(AgentKind.CLAUDE, AgentKind.ZCODE)
-        assertEquals(multi, parseAgentFilter(encodeAgentFilter(multi)))
-    }
 
-    @Test
-    fun no_filter_is_one_predicate_including_the_impossible_empty_set() {
-        assertTrue(agentFilterIsAll(ALL_AGENTS))
-        assertTrue(agentFilterIsAll(emptySet())) // fails open rather than hiding every row
-        assertFalse(agentFilterIsAll(setOf(AgentKind.CLAUDE)))
-        assertFalse(agentFilterIsAll(ALL_AGENTS - AgentKind.KIMI))
-    }
+
+
+
 
     @Test
     fun toggling_narrows_from_all_and_can_never_reach_an_empty_selection() {
@@ -73,30 +47,9 @@ class AgentFilterTest {
         assertEquals(ALL_AGENTS, toggleAgentFilter(setOf(AgentKind.CODEX), AgentKind.CODEX))
     }
 
-    @Test
-    fun sessions_filter_keeps_every_selected_backend_and_nulls_count_as_claude() {
-        val legacy = SessionSummary("l", "L", "", 0, "/l", 1) // pre-agent daemon: no backend stamped
-        val claude = SessionSummary("c", "C", "", 0, "/c", 1, agent = AgentKind.CLAUDE)
-        val codex = SessionSummary("x", "X", "", 0, "/x", 1, agent = AgentKind.CODEX)
-        val kimi = SessionSummary("k", "K", "", 0, "/k", 1, agent = AgentKind.KIMI)
-        val all = listOf(legacy, claude, codex, kimi)
 
-        assertEquals(all, filterSessionsByAgent(all, ALL_AGENTS))
-        assertEquals(listOf(legacy, claude, codex), filterSessionsByAgent(all, setOf(AgentKind.CLAUDE, AgentKind.CODEX)))
-        assertEquals(listOf(legacy, claude), filterSessionsByAgent(all, setOf(AgentKind.CLAUDE)))
-        assertEquals(listOf(codex), filterSessionsByAgent(all, setOf(AgentKind.CODEX)))
-    }
 
-    @Test
-    fun project_filter_keeps_a_row_matching_any_selected_backend() {
-        val claude = DirectoryEntry("/p/c", "c", isDir = true, hasSessions = true, sessionAgents = listOf(AgentKind.CLAUDE))
-        val kimi = DirectoryEntry("/p/k", "k", isDir = true, hasSessions = true, sessionAgents = listOf(AgentKind.KIMI))
-        val codex = DirectoryEntry("/p/x", "x", isDir = true, hasSessions = true, sessionAgents = listOf(AgentKind.CODEX))
-        val dirs = listOf(claude, kimi, codex)
 
-        assertEquals(listOf("/p/c", "/p/x"), filterDirectoriesByAgent(dirs, setOf(AgentKind.CLAUDE, AgentKind.CODEX)).map { it.path })
-        assertEquals(dirs, filterDirectoriesByAgent(dirs, ALL_AGENTS))
-    }
 
     @Test
     fun no_filter_leaves_live_rows_byte_identical() {

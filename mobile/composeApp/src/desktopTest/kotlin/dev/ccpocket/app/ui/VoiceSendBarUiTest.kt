@@ -214,7 +214,6 @@ class VoiceSendBarUiTest {
     fun theAgentNameIsItsProductName() {
         assertEquals("Claude", refinerDisplayName("claude"))
         assertEquals("Codex", refinerDisplayName("codex"))
-        assertEquals("DeepSeek", refinerDisplayName("dsh"))
         assertEquals("future-agent", refinerDisplayName("future-agent"), "an unknown agent is shown as it came")
     }
 

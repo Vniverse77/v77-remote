@@ -41,10 +41,6 @@ open class SeedDesktopModel : DesktopModel {
         DkSession("s1", "~/code/pairlet", "Refactor auth module", running = true, model = "claude-sonnet-5-20250929", group = "g-auth"),
         DkSession("s2", "~/code/pairlet", "Fix stream parser test", running = true, model = "claude-opus-4-8", group = null),
         DkSession("s3", "~/code/pairlet", "Tidy CI workflow", AgentKind.CODEX, pending = 1, group = "g-ci"), // keeps the Codex diff-approval surface exercised
-        // ungrouped on purpose: parked in a group it would push the shared "acme-api" section below
-        // the test viewport (sharedGroupShowsProvenancePillAndExpiry) — here it exercises the
-        // OpenCode badge/row surfaces without reshaping the grouped sections above it
-        DkSession("s4", "~/code/pairlet", "Update docs", AgentKind.OPENCODE),
     )
     private val groupOverride = mutableStateMapOf<String, String?>()
     private val titleOverride = mutableStateMapOf<String, String>() // session rename (issue #158)
@@ -324,13 +320,8 @@ open class SeedDesktopModel : DesktopModel {
     override val chatBranch = "main"
     override val chatModel: String get() = when (selected.agent) {
         AgentKind.CODEX -> "gpt-5.1-codex"
-        AgentKind.OPENCODE -> "auto"
-        AgentKind.ZCODE -> "zai/glm-5"
-        // #333 lifted #255's scope-out: dsh names its model on the wire and the chip is switchable, so the
-        // seed shows a real id like every other backend.
-        AgentKind.DSH -> "deepseek-v4-flash"
         AgentKind.AGY -> "gemini-4-neon-high"
-        AgentKind.CLAUDE, AgentKind.KIMI -> "sonnet"
+        AgentKind.CLAUDE -> "sonnet"
     }
     override val chatMode = PermissionMode.DEFAULT
     override val streaming = true
@@ -368,18 +359,7 @@ open class SeedDesktopModel : DesktopModel {
     // starter (#256) has to be able to preview and test, and a narrowed override can't express it
     override val newSessionDir: String? = "~/code/pairlet"
     override var newSessionSeed: String? by mutableStateOf(null)
-    /** #333: a canned dsh catalogue so the new-session popover's preset row renders without a daemon —
-     *  the same three shipped rows plus one user-authored one the real `agentPreset.list` returns. */
-    override fun agentPresetsForAgent(agent: AgentKind): List<dev.ccpocket.protocol.AgentPresetInfo> =
-        if (agent != AgentKind.DSH) emptyList() else listOf(
-            dev.ccpocket.protocol.AgentPresetInfo("standard", "Standard", "Full coding agent.", recommended = true),
-            dev.ccpocket.protocol.AgentPresetInfo("code", "PTC", "Tools as one TypeScript program."),
-            dev.ccpocket.protocol.AgentPresetInfo("minimal", "Minimal", "bash + str_replace_editor only."),
-            dev.ccpocket.protocol.AgentPresetInfo("mine", "My preset", "Authored locally.", custom = true),
-        )
-
-    override fun modelsForAgent(agent: AgentKind): List<String> =
-        if (agent == AgentKind.DSH) listOf("deepseek-v4-flash", "deepseek-v4-pro") else emptyList()
+    override fun modelsForAgent(agent: AgentKind): List<String> = emptyList()
 
     override fun newSession(
         dir: String,

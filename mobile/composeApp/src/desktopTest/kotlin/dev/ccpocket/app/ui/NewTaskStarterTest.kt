@@ -108,17 +108,7 @@ class NewTaskStarterTest {
 
     /** An agent this daemon never advertised is refused BEFORE anything opens — and, critically, while the
      *  sheet is still on screen holding the picks that caused it. */
-    @Test
-    fun anUnsupportedAgentIsRefusedWithoutOpeningAnything() = withRepo(demo = true) { repo, sent ->
-        repo.daemonSupportedAgents.value = emptySet() // an older daemon: ZCode/DSH are deny-by-omission
 
-        val started = repo.startTaskWithPrompt(DemoData.LIVE_DIR, "try zcode", AgentKind.ZCODE)
-
-        assertFalse(started, "the sheet stays open — startTaskWithPrompt reports it never started")
-        assertTrue(sent.filterIsInstance<OpenSession>().isEmpty(), "nothing reached the wire")
-        assertEquals(PocketRepository.NewTaskError.OPEN_REFUSED, repo.newTaskError.value)
-        assertEquals("try zcode", repo.newTaskDraft.value, "the text the user typed is still theirs")
-    }
 
     @Test
     fun aSessionThatNeverGoesLiveGivesTheDraftBack() = withRepo(demo = false) { repo, sent ->

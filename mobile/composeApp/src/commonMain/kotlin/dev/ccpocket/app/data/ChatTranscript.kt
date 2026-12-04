@@ -248,11 +248,7 @@ class ChatTranscript {
                     messages[i] = card.copy(taskId = card.taskId ?: parent, childCount = card.childCount + 1, lastChild = f.tool)
                 }
             }
-            // OpenCode's question tool renders as a read-only question card, not a raw JSON row (issue
-            // #210); a parse miss (old truncated preview / malformed) falls back to the plain tool card.
-            else -> OpenCodeQuestionParse.parse(f.tool, f.inputPreview)
-                ?.let { messages.add(ChatItem.OpenCodeQuestion(it)) }
-                ?: messages.add(ChatItem.Tool(f.tool, f.inputPreview ?: "", taskId = f.toolUseId))
+            else -> messages.add(ChatItem.Tool(f.tool, f.inputPreview ?: "", taskId = f.toolUseId))
         }
     }
 
@@ -423,7 +419,6 @@ internal fun historyItem(h: HistoryMessage): ChatItem = when (h.role) {
     // raw-JSON tool card (issue #110); ok/output keep a sub-agent card's outcome + report (issue #77);
     // workflowRunId binds a Workflow card to its separately-pushed run (issue #106)
     ChatRole.TOOL -> h.answers?.let { a -> ChatItem.QuestionsAnswered(a.map { it.question to it.answer }) }
-        ?: OpenCodeQuestionParse.parse(h.tool ?: "", h.text)?.let { ChatItem.OpenCodeQuestion(it) }
         // …and one with NO answers is a question that never got one (issue #321). Falling through to
         // the plain tool row below made it read as a live-looking card with nothing to tap; say what
         // it actually is. Every backend's replay names the tool the same way (see the daemon's

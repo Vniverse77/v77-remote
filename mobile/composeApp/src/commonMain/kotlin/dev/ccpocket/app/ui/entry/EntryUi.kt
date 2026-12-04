@@ -133,18 +133,13 @@ fun connRecovery(phase: ConnPhase): ConnRecoveryUi = when (phase) {
 
 // ── new-session configuration ───────────────────────────────────────────────────────────────────
 
-/** Which shape of mode choice an agent has. OpenCode is not a ladder with rows disabled — it has none. */
-enum class ModeChoiceSet { CLAUDE_LADDER, CODEX_PRESETS, KIMI_LADDER, OPENCODE_AUTOMATIC }
+/** Which shape of mode choice an agent has. */
+enum class ModeChoiceSet { CLAUDE_LADDER, CODEX_PRESETS }
 
 fun modeChoiceSet(agent: AgentKind): ModeChoiceSet = when (agent) {
     AgentKind.CLAUDE -> ModeChoiceSet.CLAUDE_LADDER
     AgentKind.CODEX -> ModeChoiceSet.CODEX_PRESETS
-    AgentKind.KIMI -> ModeChoiceSet.KIMI_LADDER
-    AgentKind.ZCODE -> ModeChoiceSet.CLAUDE_LADDER
-    // DSH (issue #255): shares Kimi's shape, and for the same reason — see [agentModeChoices].
-    AgentKind.DSH -> ModeChoiceSet.KIMI_LADDER
     AgentKind.AGY -> ModeChoiceSet.CLAUDE_LADDER
-    AgentKind.OPENCODE -> ModeChoiceSet.OPENCODE_AUTOMATIC
 }
 
 /**
@@ -165,12 +160,6 @@ data class ModeChoice(
  * built-in `CODEX_PRESETS` rows (same order, same modes, pinned by `EntryUiTest`). Derived rather than
  * re-listed here, because two hand-kept copies drifting apart would silently mislabel an approval × sandbox
  * pair — the whole reason the daemon now owns the vocabulary.
- * Kimi: the same ladder minus Accept edits, which has no Kimi equivalent.
- * ZCode: the four shared modes map directly to build / edit / plan / yolo.
- * DSH: Kimi's three rungs. dsh fixes its permission mode at PROCESS LAUNCH — it cannot be changed
- * mid-session — and v1 bridges no approvals, so the ladder must state what the process was started with
- * and nothing finer. Accept edits has no dsh equivalent, same as Kimi.
- * OpenCode: one row, and it is a STATEMENT rather than a choice — the daemon runs it `--auto`.
  */
 fun agentModeChoices(
     agent: AgentKind,
@@ -184,28 +173,15 @@ fun agentModeChoices(
         add(ModeChoice(PermissionMode.BYPASS_PERMISSIONS, danger = true))
         if (autoAvailable) add(ModeChoice(PermissionMode.DEFAULT, nativeMode = CLAUDE_PERMISSION_MODE_AUTO))
     }
-    AgentKind.KIMI, AgentKind.DSH -> listOf(
-        ModeChoice(PermissionMode.DEFAULT),
-        ModeChoice(PermissionMode.PLAN),
-        ModeChoice(PermissionMode.BYPASS_PERMISSIONS, danger = true),
-    )
     // AGY: agy's own modes default / accept-edits / plan. No bypass rung: nothing here is auto-approved for Antigravity.
     AgentKind.AGY -> listOf(
         ModeChoice(PermissionMode.DEFAULT),
         ModeChoice(PermissionMode.ACCEPT_EDITS),
         ModeChoice(PermissionMode.PLAN),
     )
-    AgentKind.ZCODE -> listOf(
-        ModeChoice(PermissionMode.DEFAULT),
-        ModeChoice(PermissionMode.ACCEPT_EDITS),
-        ModeChoice(PermissionMode.PLAN),
-        ModeChoice(PermissionMode.BYPASS_PERMISSIONS, danger = true),
-    )
     // one vocabulary, two renderers: Cautious, Balanced, Autonomous, Full access — or whatever the
     // connected daemon advertises instead
     AgentKind.CODEX -> codexPresetSpecs(codexPresets).map { ModeChoice(it.mode, danger = it.danger) }
-    // BYPASS_PERMISSIONS is not a "choice" here — it is what the CLI already does, stated honestly
-    AgentKind.OPENCODE -> listOf(ModeChoice(PermissionMode.BYPASS_PERMISSIONS))
 }
 
 /**
@@ -213,13 +189,11 @@ fun agentModeChoices(
  *
  * #363 narrowed what "nothing legal" means: a saved default or a hand-picked rung whose exact value pair
  * this agent also offers is carried over (see [carryModeAcrossAgents]) — only a pair it has no row for
- * lands here, because showing one name while the daemon runs another is the failure this guards. OpenCode
- * falls back to the mode it genuinely runs in.
+ * lands here, because showing one name while the daemon runs another is the failure this guards.
  */
 fun agentDefaultMode(agent: AgentKind): PermissionMode = when (agent) {
-    AgentKind.OPENCODE -> PermissionMode.BYPASS_PERMISSIONS
     // exhaustive (no `else`) so a new backend's fallback rung is a decision, not an accident
-    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.KIMI, AgentKind.ZCODE, AgentKind.DSH, AgentKind.AGY -> PermissionMode.DEFAULT
+    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY -> PermissionMode.DEFAULT
 }
 
 /**
@@ -228,11 +202,10 @@ fun agentDefaultMode(agent: AgentKind): PermissionMode = when (agent) {
  * The gate keys on the MODE, never on [ModeChoice.danger] — the same split the mode-switch sheet already
  * makes. `danger` is EMPHASIS and the daemon owns it; a daemon that advertises its bypass row without the
  * flag (or an older/hostile one) would otherwise silently remove the one confirmation standing between a tap
- * and unrestricted filesystem access. OpenCode stays out because there [PermissionMode.BYPASS_PERMISSIONS]
- * is a statement of what the CLI already does, not a choice being made.
+ * and unrestricted filesystem access.
  */
 fun ModeChoice.needsFullAccessConfirm(agent: AgentKind): Boolean =
-    mode == PermissionMode.BYPASS_PERMISSIONS && agent != AgentKind.OPENCODE
+    mode == PermissionMode.BYPASS_PERMISSIONS
 
 /**
  * The selection to open the configuration on for [agent].
@@ -286,7 +259,6 @@ fun carryModeAcrossAgents(
     codexPresets: List<AgentModePreset> = emptyList(),
 ): ModeChoice {
     val choices = agentModeChoices(agent, autoAvailable, codexPresets)
-    if (modeChoiceSet(agent) == ModeChoiceSet.OPENCODE_AUTOMATIC) return choices.first()
     if (picked == null) return seedModeChoice(agent, persisted, persistedNative, autoAvailable, codexPresets)
     return choices.firstOrNull { it.mode == picked.mode && it.nativeMode == picked.nativeMode } ?: picked
 }

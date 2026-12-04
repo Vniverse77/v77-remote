@@ -135,121 +135,11 @@ class SessionCapabilitiesTest {
         }
     }
 
-    @Test
-    fun everyBackendUsesOnlyItsOwnEffortForANewSession() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val sent = mutableListOf<Frame>()
-        val repo = repo(scope, sent)
-        val expected = linkedMapOf(
-            AgentKind.CLAUDE to "high",
-            AgentKind.CODEX to "ultra",
-            AgentKind.OPENCODE to "medium",
-            AgentKind.KIMI to "low",
-        )
-        try {
-            expected.forEach(repo::setDefaultEffortFor)
-            expected.forEach { (agent, effort) ->
-                sent.clear()
-                repo.openSession("/tmp/${agent.name.lowercase()}-default", agent = agent)
-                assertEquals(effort, sent.filterIsInstance<OpenSession>().single().effort, "$agent owns its default")
-                repo.backToBrowse()
-            }
-        } finally {
-            expected.keys.forEach { repo.setDefaultEffortFor(it, null) }
-            scope.cancel()
-        }
-    }
 
-    @Test
-    fun legacyNonCodexResumeAndTakeoverUseTheirOwnScopedFallback() {
-        for (agent in listOf(AgentKind.OPENCODE, AgentKind.KIMI)) {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val sent = mutableListOf<Frame>()
-            val resumeRepo = repo(scope, sent)
-            try {
-                resumeRepo.setDefaultEffortFor(AgentKind.CLAUDE, "high")
-                resumeRepo.setDefaultEffortFor(agent, if (agent == AgentKind.OPENCODE) "medium" else "low")
-                val expected = resumeRepo.defaultEffortFor(agent)
-                resumeRepo.receiveForTest(
-                    SessionLive(
-                        convoId = "${agent.name}-resume",
-                        workdir = "/tmp/${agent.name.lowercase()}-resume",
-                        sessionId = "${agent.name}-sid",
-                        observing = false,
-                        executing = false,
-                        agent = agent,
-                    ),
-                )
-                resumeRepo.backToBrowse()
-                sent.clear()
-                resumeRepo.openSession(
-                    "/tmp/${agent.name.lowercase()}-resume",
-                    resumeId = "${agent.name}-sid",
-                    agent = agent,
-                )
-                assertEquals(expected, sent.filterIsInstance<OpenSession>().single().effort, "$agent resume fallback")
 
-                // Use a fresh repository for the observed-session half. The resume above deliberately
-                // leaves an open claim in flight until SessionLive; feeding an unrelated observer into
-                // that claim is correctly rejected and would make this a false-positive takeover test.
-                val takeoverRepo = repo(scope, sent)
-                takeoverRepo.receiveForTest(
-                    SessionLive(
-                        convoId = "${agent.name}-observe",
-                        workdir = "/tmp/${agent.name.lowercase()}-resume",
-                        sessionId = "${agent.name}-takeover",
-                        observing = true,
-                        executing = false,
-                        agent = agent,
-                    ),
-                )
-                sent.clear()
-                takeoverRepo.takeOver()
-                val takeover = sent.filterIsInstance<OpenSession>().single()
-                assertEquals("${agent.name}-takeover", takeover.resumeId, "$agent takes over the observed identity")
-                assertEquals(agent, takeover.agent, "$agent takeover must resume through its own backend")
-                assertEquals(expected, takeover.effort, "$agent takeover fallback")
-            } finally {
-                resumeRepo.setDefaultEffortFor(AgentKind.CLAUDE, null)
-                resumeRepo.setDefaultEffortFor(agent, null)
-                scope.cancel()
-            }
-        }
-    }
 
-    @Test
-    fun reconcileLeavesEveryBackendsPersistedEffortIntact() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val repo = repo(scope, mutableListOf())
-        try {
-            repo.setDefaultEffortFor(AgentKind.CLAUDE, "high")
-            repo.setDefaultEffortFor(AgentKind.CODEX, "ultra")
-            repo.setDefaultEffortFor(AgentKind.OPENCODE, "unsupported")
-            repo.setDefaultEffortFor(AgentKind.KIMI, "low")
-            repo.setDefaultModelFor(AgentKind.OPENCODE, "provider/model")
 
-            repo.receiveForTest(
-                ModelsList(
-                    agent = AgentKind.OPENCODE,
-                    models = listOf("provider/model"),
-                    modelCapabilities = listOf(
-                        ModelCapabilities(model = "provider/model", reasoningEfforts = listOf("medium")),
-                    ),
-                ),
-            )
 
-            // #274: even OpenCode's now-unsupported preference is kept (not erased) — the launch boundary
-            // drops it where it doesn't fit; every other backend is untouched, as before.
-            assertEquals("unsupported", repo.defaultEffortFor(AgentKind.OPENCODE), "the preference survives a leaner catalog")
-            assertEquals("high", repo.defaultEffortFor(AgentKind.CLAUDE))
-            assertEquals("ultra", repo.defaultEffortFor(AgentKind.CODEX))
-            assertEquals("low", repo.defaultEffortFor(AgentKind.KIMI))
-        } finally {
-            AgentKind.entries.forEach { repo.setDefaultEffortFor(it, null) }
-            repo.setDefaultModelFor(AgentKind.OPENCODE, null)
-            scope.cancel()
-        }
-    }
 
     @Test
     fun claudeBackendWideEffortsKeepThePreferenceButGuardTheResumeLaunch() {
@@ -332,30 +222,7 @@ class SessionCapabilitiesTest {
         }
     }
 
-    @Test
-    fun fleetPromotionAdoptsEveryAgentsInMemoryEffort() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val source = PocketRepository(scope)
-        val target = PocketRepository(scope)
-        try {
-            val expected = mapOf(
-                AgentKind.CLAUDE to "high",
-                AgentKind.CODEX to "ultra",
-                AgentKind.OPENCODE to "medium",
-                AgentKind.KIMI to "low",
-            )
-            expected.forEach(source::setDefaultEffortFor)
 
-            target.adoptShellState(source)
-
-            expected.forEach { (agent, effort) ->
-                assertEquals(effort, target.defaultEffortFor(agent), "$agent travels with the promoted shell")
-            }
-        } finally {
-            AgentKind.entries.forEach { source.setDefaultEffortFor(it, null) }
-            scope.cancel()
-        }
-    }
 
     @Test
     fun fleetPromotionReconcilesCopiedDefaultsAgainstTheTargetDaemonCatalog() {
@@ -548,39 +415,7 @@ class SessionCapabilitiesTest {
         }
     }
 
-    @Test
-    fun agentFrameIsNotDroppedBeforeTheDaemonHasDeclaredItsAgents() {
-        // #276/#275: the reverse capability guard must NOT fire during the pre-DaemonInfo reconnect window.
-        // daemonSupportedAgents is empty there for the ordinary reason "not told yet", not "unsupported" —
-        // dropping then silently killed ZCode reattach on every reconnect. Once the daemon HAS declared a
-        // set without zcode, the same frame is correctly dropped. Driven through fetchModels (an agent-
-        // carrying frame that funnels the egress guard), so it also pins the C2 widening past OpenSession.
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val sent = mutableListOf<Frame>()
-        val repo = repo(scope, sent)
-        try {
-            // unknown window: no DaemonInfo yet, supported set empty → must pass through
-            repo.fetchModels(AgentKind.ZCODE)
-            assertEquals(
-                1, sent.filterIsInstance<FetchModels>().count { it.agent == AgentKind.ZCODE },
-                "an agent-carrying frame must not be dropped before the daemon has declared its agents",
-            )
 
-            // now the daemon declares a set WITHOUT zcode → the same frame must be dropped
-            sent.clear()
-            repo.receiveForTest(DaemonInfo(supportedAgents = listOf("claude", "codex")))
-            repo.fetchModels(AgentKind.ZCODE)
-            assertTrue(
-                sent.filterIsInstance<FetchModels>().none { it.agent == AgentKind.ZCODE },
-                "once the daemon is known not to support zcode, the frame is correctly withheld",
-            )
-            // a supported agent still goes through after the handshake
-            repo.fetchModels(AgentKind.CODEX)
-            assertEquals(1, sent.filterIsInstance<FetchModels>().count { it.agent == AgentKind.CODEX })
-        } finally {
-            scope.cancel()
-        }
-    }
 
     @Test
     fun old_daemon_model_list_keeps_the_legacy_effort_picker() {

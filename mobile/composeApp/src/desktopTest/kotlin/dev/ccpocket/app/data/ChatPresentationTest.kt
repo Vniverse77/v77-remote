@@ -138,7 +138,6 @@ class ChatPresentationTest {
             ChatItem.QuestionsAnswered(listOf("q" to "a")),
             ChatItem.QuestionsWithdrawn,
             ChatItem.QuestionsUnanswered("which?"),
-            ChatItem.OpenCodeQuestion(emptyList()),
             ChatItem.Assistant("prose"),
             ChatItem.User("prompt"),
         )

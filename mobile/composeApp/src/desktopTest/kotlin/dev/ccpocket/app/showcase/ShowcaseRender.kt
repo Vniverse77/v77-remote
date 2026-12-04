@@ -640,7 +640,7 @@ class ShowcaseRender {
             // 07 · Configure · OpenCode: a statement where a ladder would be, not a disabled one
             EntryFrame("configure-opencode") {
                 ConfigureSessionSheet(
-                    workdir = dir, agent = AgentKind.OPENCODE, computer = "alex-macbook",
+                    workdir = dir, agent = AgentKind.AGY, computer = "alex-macbook",
                     onPick = { _, _, _, _, _ -> }, onDismiss = {},
                 )
             },

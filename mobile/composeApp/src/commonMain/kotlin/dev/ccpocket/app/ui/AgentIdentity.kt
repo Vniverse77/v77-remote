@@ -47,22 +47,11 @@ import dev.ccpocket.protocol.AgentKind
  */
 fun agentColor(agent: AgentKind): Color = when (agent) {
     AgentKind.CODEX -> Tok.codex
-    AgentKind.OPENCODE -> Tok.opencode
-    AgentKind.KIMI -> Tok.kimi
-    AgentKind.ZCODE -> Tok.zcode
-    AgentKind.DSH -> Tok.dsh
     AgentKind.AGY -> Tok.agy
     AgentKind.CLAUDE -> Tok.accent
 }
 fun agentName(agent: AgentKind): String = when (agent) {
     AgentKind.CODEX -> "Codex"
-    AgentKind.OPENCODE -> "OpenCode"
-    AgentKind.KIMI -> "Kimi"
-    AgentKind.ZCODE -> "ZCode"
-    // "DeepSeek", not "DeepSeek Harness": these names render in the desktop AgentCard grid, whose
-    // autosize floor (9sp, #178) was already reached by "OpenCode" at 8 chars — a 16-char name bottoms
-    // out and then CLIPS mid-word.
-    AgentKind.DSH -> "DeepSeek"
     AgentKind.AGY -> "Antigravity"
     AgentKind.CLAUDE -> "Claude"
 }
@@ -70,10 +59,6 @@ fun agentName(agent: AgentKind): String = when (agent) {
  *  name-pill ("OpenCode") crowded the session title out. Color still carries the identity. */
 fun agentAbbrev(agent: AgentKind): String = when (agent) {
     AgentKind.CODEX -> "CX"
-    AgentKind.OPENCODE -> "OC"
-    AgentKind.KIMI -> "CC"
-    AgentKind.ZCODE -> "ZC"
-    AgentKind.DSH -> "DS"
     AgentKind.AGY -> "AG"
     AgentKind.CLAUDE -> "CC"
 }
@@ -99,45 +84,6 @@ fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 1
                 val d = Size(13.6f * s, 13.6f * s)
                 drawArc(color, startAngle = -90f, sweepAngle = 90f, useCenter = false, topLeft = box, size = d, style = Stroke(width = w, cap = StrokeCap.Round))
                 drawArc(color, startAngle = 90f, sweepAngle = 90f, useCenter = false, topLeft = box, size = d, style = Stroke(width = w, cap = StrokeCap.Round))
-            }
-            AgentKind.OPENCODE -> {
-                val w = 1.6f * s
-                val innerColor = color.copy(alpha = 0.3f)
-                drawRoundRect(
-                    color = color, topLeft = p(3f, 2f), size = Size(14f * s, 16f * s),
-                    cornerRadius = CornerRadius(1.5f * s, 1.5f * s), style = Stroke(width = w)
-                )
-                drawRoundRect(
-                    color = innerColor, topLeft = p(5f, 10f), size = Size(10f * s, 7f * s),
-                    cornerRadius = CornerRadius(1f * s, 1f * s)
-                )
-            }
-            AgentKind.KIMI -> {
-                val w = 1.6f * s
-                // crescent moon (Moonshot): an outer disc arc with an inner bite arc, both open on the right
-                val box = Offset(3f * s, 2f * s)
-                val d = Size(15f * s, 15f * s)
-                drawArc(color, startAngle = 40f, sweepAngle = 280f, useCenter = false, topLeft = box, size = d, style = Stroke(width = w, cap = StrokeCap.Round))
-                val ibox = Offset(7f * s, 3.5f * s)
-                val id = Size(12f * s, 12f * s)
-                drawArc(color, startAngle = 60f, sweepAngle = 240f, useCenter = false, topLeft = ibox, size = id, style = Stroke(width = w, cap = StrokeCap.Round))
-            }
-            AgentKind.ZCODE -> {
-                val w = 1.7f * s
-                // A quiet geometric Z: recognizable at list-row size without importing a brand asset.
-                drawLine(color, p(4f, 5f), p(16f, 5f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(16f, 5f), p(4f, 15f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(4f, 15f), p(16f, 15f), strokeWidth = w, cap = StrokeCap.Round)
-            }
-            AgentKind.DSH -> {
-                val w = 1.6f * s
-                // A "deep dive" double chevron pointing down (issue #255): reads as descent/depth for DeepSeek,
-                // and its axis is vertical, so it never gets mistaken for Claude's rightward prompt chevron at
-                // list-row size — the only other stroke-only glyph in the set.
-                drawLine(color, p(5f, 5.5f), p(10f, 10.5f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(10f, 10.5f), p(15f, 5.5f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(5f, 10.5f), p(10f, 15.5f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(10f, 15.5f), p(15f, 10.5f), strokeWidth = w, cap = StrokeCap.Round)
             }
             AgentKind.AGY -> {
                 val w = 1.6f * s

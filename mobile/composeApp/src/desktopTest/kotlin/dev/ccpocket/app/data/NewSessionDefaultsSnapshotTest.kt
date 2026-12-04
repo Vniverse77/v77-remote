@@ -76,7 +76,7 @@ class NewSessionDefaultsSnapshotTest {
                 sent.clear()
             }
             repo.setDefaultAutoMode() // Settings flips to Auto mid-flight
-            repo.setDefaultAgent(AgentKind.KIMI)
+            repo.setDefaultAgent(AgentKind.AGY)
             if (retry) assertTrue(repo.retryOpen())
             scheduler.runCurrent()
             val open = sent.filterIsInstance<OpenSession>().single()

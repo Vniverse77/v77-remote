@@ -38,12 +38,7 @@ class ImportSessionsStateTest {
         assertNull(d.cursor)
     }
 
-    @Test
-    fun opening_filters_out_agents_the_first_version_does_not_manage() {
-        val step = reduceImportSessions(ImportSessionsState(), Ev.Open(a, agents = listOf(AgentKind.DSH, AgentKind.CODEX)))
-        assertEquals(listOf(AgentKind.CODEX), step.state.agents)
-        assertEquals(AgentKind.CODEX, step.discover().agent)
-    }
+
 
     @Test
     fun a_page_fills_rows_and_distinguishes_empty_from_partial() {
@@ -106,18 +101,7 @@ class ImportSessionsStateTest {
         assertEquals(fired.state, late.state)
     }
 
-    @Test
-    fun switching_agent_resets_rows_and_searches_that_agent_with_the_current_text() {
-        val s0 = loaded(row("s1"), cursor = "c1")
-        val typed = reduceImportSessions(s0, Ev.QueryTyped("bug")).state
-        val sw = reduceImportSessions(typed, Ev.SelectAgent(AgentKind.CODEX))
-        assertEquals(AgentKind.CODEX, sw.state.agent)
-        assertTrue(sw.state.items.isEmpty())
-        assertNull(sw.state.nextCursor)
-        assertEquals("bug", sw.discover().query)
-        assertEquals(AgentKind.CODEX, sw.discover().agent)
-        assertTrue(reduceImportSessions(sw.state, Ev.SelectAgent(AgentKind.DSH)).effects.isEmpty(), "unmanaged agents cannot be selected")
-    }
+
 
     @Test
     fun load_more_appends_the_next_page_and_dedupes_rows() {

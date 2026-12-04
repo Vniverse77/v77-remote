@@ -457,17 +457,9 @@ class ResetInventoryTest {
             fullAccessConfirmed          K K K K K K K K
             defaultEffort                K K K K K K K K
             defaultCodexEffort           K K K K K K K K
-            defaultOpenCodeEffort        K K K K K K K K
-            defaultKimiEffort            K K K K K K K K
-            defaultZCodeEffort           K K K K K K K K
-            defaultDshEffort             K K K K K K K K
             defaultServiceTier           K K K K K K K K
             defaultModel                 K K K K K K K K
             defaultCodexModel            K K K K K K K K
-            defaultOpenCodeModel         K K K K K K K K
-            defaultKimiModel             K K K K K K K K
-            defaultZCodeModel            K K K K K K K K
-            defaultDshModel              K K K K K K K K
             defaultAgyModel              K K K K K K K K
             contextWindowOverride        K K K K K K K K
             contextWindowOverrides       K K K K K K K K
@@ -787,8 +779,6 @@ class ResetInventoryTest {
             scheduleDeadline             R R K K K K K K
             limitOffer                   R R K R K K K K  # OK-降级
             limitConfirmed               R R K R K K K K  # OK-降级
-            repairOffer                  R R K R K K K K  # OK-降级
-            repairProgress               R R K R K K K K  # OK-降级
             sessionsOpening              R R R K K K K R
             sessionsOpeningJob           R R R K K K K R
             managedFailed                R R K K K K K K
@@ -817,6 +807,8 @@ class ResetInventoryTest {
             memoOpen                     K K K K K K K K
             tmuxSessions                 K K K K K K K K
             tmuxScreens                  K K K K K K K K
+            tmuxSwitchResult             K K K K K K K K
+            tmuxSwitching                K K K K K K K K
             tmuxUnresolved               K K K K K K K K
         """.trimIndent()
 

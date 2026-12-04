@@ -391,7 +391,7 @@
     <string name="help_task_schedule_step_3">Choose a delay or custom time, optionally turn on Repeat daily, then confirm.</string>
     <string name="help_task_schedule_step_4">The paired computer stores and runs the task, so it must be online at the scheduled time.</string>
     <string name="help_task_agent_title">Choose an agent and model</string>
-    <string name="help_task_agent_sub">Pick Claude Code, Codex, or OpenCode at session start, then choose a supported model.</string>
+    <string name="help_task_agent_sub">Pick Claude Code, Codex, or Antigravity at session start, then choose a supported model.</string>
     <string name="help_task_agent_step_1">On the New session row, tap the current agent and mode chip before starting.</string>
     <string name="help_task_agent_step_2">Choose the agent and execution mode, then start the session.</string>
     <string name="help_task_agent_step_3">Use the model chip above the composer to change models. To change the agent backend, start a new session.</string>
@@ -552,13 +552,6 @@
     <string name="af_both">All</string>
     <string name="af_claude_only">Claude</string>
     <string name="af_codex_only">Codex</string>
-    <string name="af_opencode_only">OpenCode</string>
-    <string name="af_zcode_only">ZCode</string>
-    <string name="opencode_mode_short">Full access</string>
-    <string name="opencode_mode_title">Full access (auto-approved)</string>
-    <string name="opencode_mode_note">OpenCode runs with auto-approval: every tool call (file edits, shell commands) is approved by the CLI itself. Remote approvals and permission modes don't apply to OpenCode sessions.</string>
-    <string name="opencode_mode_start">Start with full access</string>
-    <string name="opencode_models_loading">Loading models from opencode…</string>
     <string name="model_models_loading">Loading models from %1$s…</string>
     <string name="model_models_empty">%1$s reported no models.</string>
     <string name="model_catalog_refreshing">Updating model list…</string>
@@ -798,8 +791,6 @@
     <string name="question_skip_message">User skipped the questions</string>
     <string name="question_collapse">Collapse question</string>
     <string name="question_expand">Expand question</string>
-    <string name="opencode_question_header">OpenCode has a question</string>
-    <string name="opencode_question_readonly">Answering isn't supported in OpenCode sessions yet</string>
     <string name="questions_answered_one">Answered %1$d question</string>
     <string name="questions_answered_many">Answered %1$d questions</string>
     <string name="questions_withdrawn">Claude moved on — answers no longer needed</string>
@@ -938,9 +929,6 @@
     <string name="limit_autocontinue">Auto-continue</string>
     <string name="limit_confirmed">Will continue at %1$s</string>
     <string name="limit_undo">Undo</string>
-    <string name="repair_banner">DeepSeek Harness install is incomplete</string>
-    <string name="repair_button">Repair</string>
-    <string name="repair_running">Reinstalling DeepSeek Harness…</string>
 
     <!-- ── desktop shell (issue #181) ─────────────────────────────── -->
     <!-- generic actions & tokens -->
@@ -977,7 +965,6 @@
     <string name="settings_default_model_sub">Which model new %1$s sessions start on.</string>
     <string name="settings_option_default">Default</string>
     <string name="settings_option_cli_default">CLI default</string>
-    <string name="settings_opencode_local_default">OpenCode will use the default from its local configuration.</string>
     <string name="settings_context_window">Context window</string>
     <string name="settings_context_window_sub">The usage statusline's 100% mark. Set this when a custom model's real window isn't 200K — the CLI can't report it.</string>
     <string name="settings_default_mode">Default permission mode</string>
@@ -1542,7 +1529,6 @@
     <string name="cfg_mode_accept_body">Edits files without asking. Still asks before running commands.</string>
     <string name="cfg_mode_plan">Plan</string>
     <string name="cfg_mode_plan_body">Reads and proposes. Changes nothing until you leave Plan.</string>
-    <string name="cfg_mode_plan_body_kimi">Plans first. Won't edit files; asks before running commands.</string>
     <string name="cfg_mode_full">Full access</string>
     <string name="cfg_mode_full_body">Never asks. Confirmation required the first time.</string>
     <string name="cfg_mode_auto">Auto</string>
@@ -1553,11 +1539,6 @@
     <string name="cfg_codex_autonomous_body">Runs without asking, still confined to the workdir.</string>
     <string name="cfg_codex_full_body">No sandbox and no approvals. Confirmation required the first time.</string>
     <string name="cfg_codex_note">approval × sandbox pairs come from CODEX_PRESETS</string>
-    <string name="cfg_kimi_note">Kimi has no accept-edits equivalent.</string>
-    <string name="cfg_opencode_title">Runs fully automatically</string>
-    <string name="cfg_opencode_body">OpenCode does not support approvals. It will read, write and run commands in this directory without pausing, and V77 Remote cannot interrupt it for permission.</string>
-    <string name="cfg_opencode_body2">There is no mode to choose here. Choose a different agent if you want to be asked.</string>
-    <string name="cfg_opencode_note">Approval requests, the queue and the secure approval sheet play no part in an OpenCode session.</string>
 
     <!-- ── full-access confirmation (the existing safety step, restyled) ─────── -->
     <string name="cfm_title">Start with full access?</string>

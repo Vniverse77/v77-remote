@@ -43,28 +43,4 @@ class HumanOnlyAgyResendTest {
             assertTrue(repo.messages.none { it is ChatItem.Sys && it.text == HUMAN_ONLY_NOT_RESENT })
         } finally { scope.cancel() }
     }
-
-    @Test fun agy_repair_done_does_not_resend() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        try {
-            val sent = mutableListOf<Frame>()
-            val repo = repository(scope, sent, AgentKind.AGY)
-            repo.receiveForTest(SessionLive("main", "/w", "sess", agent = AgentKind.AGY, executing = false))
-            assertTrue(repo.sendPrompt("typed once"))
-            repo.receiveForTest(AgentRepairProgress("main", AgentKind.AGY, done = true, ok = true))
-            assertEquals(1, sent.filterIsInstance<SendPrompt>().size)
-        } finally { scope.cancel() }
-    }
-
-    @Test fun claude_repair_done_resends_control() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        try {
-            val sent = mutableListOf<Frame>()
-            val repo = repository(scope, sent, AgentKind.CLAUDE)
-            repo.receiveForTest(SessionLive("main", "/w", "sess", agent = AgentKind.CLAUDE, executing = false))
-            assertTrue(repo.sendPrompt("typed once"))
-            repo.receiveForTest(AgentRepairProgress("main", AgentKind.CLAUDE, done = true, ok = true))
-            assertEquals(2, sent.filterIsInstance<SendPrompt>().size)
-        } finally { scope.cancel() }
-    }
 }

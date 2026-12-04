@@ -103,31 +103,7 @@ class ContextStatusPanelUiTest {
         receiveForTest(live)
     }
 
-    @Test
-    fun sessionInfoForADshSessionWithoutDataSaysSoAndKeepsModelUnknown() = runComposeUiTest {
-        val r = repo(SessionLive("c1", "/w", "sid-1", executing = false, agent = AgentKind.DSH))
-        setContent { PocketTheme { SessionInfoSheet(r, onDismiss = {}) } }
-        waitForIdle()
-        assertPresent(s(Res.string.context_status_no_data))
-        // scoped to the MODEL row. AboutRow's Row adds no semantics, so every row's label/value texts are
-        // siblings under one parent — sibling matching can't isolate a row. The value is the node right after
-        // its label, in order. ("default" may legitimately appear on the Effort row.)
-        val labelNode = onNode(hasText(s(Res.string.label_model))).fetchSemanticsNode()
-        val siblings = labelNode.parent!!.children
-        val valueNode = siblings[siblings.indexOfFirst { it.id == labelNode.id } + 1]
-        assertEquals(
-            s(Res.string.value_unknown),
-            valueNode.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
-            "the model row must read unknown — never Claude's default",
-        )
-    }
 
-    @Test
-    fun sessionInfoMarksAnOverriddenWindow() = runComposeUiTest {
-        val r = repo(SessionLive("c1", "/w", "sid-1", executing = false, model = "deepseek-chat", contextWindow = 128_000, contextUsed = 42_000, agent = AgentKind.DSH))
-        r.setContextWindowOverrideFor("deepseek-chat", 256_000)
-        setContent { PocketTheme { SessionInfoSheet(r, onDismiss = {}) } }
-        waitForIdle()
-        assertPresent(s(Res.string.context_status_window_override))
-    }
+
+
 }

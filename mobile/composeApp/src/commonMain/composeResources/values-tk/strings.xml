@@ -391,7 +391,7 @@
     <string name="help_task_schedule_step_3">Gijikdirmäni ýa-da özbaşdak wagty saýlaň, islense Her gün gaýtala açyň, soňra tassyklaň.</string>
     <string name="help_task_schedule_step_4">Jübütlenen kompýuter tabşyrygy saklaýar we işledýär, şonuň üçin meýilleşdirilen wagtda onlaýn bolmaly.</string>
     <string name="help_task_agent_title">Agent we model saýla</string>
-    <string name="help_task_agent_sub">Sessiýa başlanda Claude Code, Codex ýa-da OpenCode saýlaň, soňra goldanýan modeli saýlaň.</string>
+    <string name="help_task_agent_sub">Sessiýa başlanda Claude Code, Codex ýa-da Antigravity saýlaň, soňra goldanýan modeli saýlaň.</string>
     <string name="help_task_agent_step_1">Täze sessiýa setirinde, başlamazdan öň häzirki agent we režim çipine basyň.</string>
     <string name="help_task_agent_step_2">Agenti we işletmek režimini saýlaň, soňra sessiýany başlaň.</string>
     <string name="help_task_agent_step_3">Modeli üýtgetmek üçin ýazyş meýdanynyň ýokarsyndaky model çipini ulanyň. Agent bekendini üýtgetmek üçin täze sessiýa başlaň.</string>
@@ -552,13 +552,6 @@
     <string name="af_both">Hemmesi</string>
     <string name="af_claude_only">Claude</string>
     <string name="af_codex_only">Codex</string>
-    <string name="af_opencode_only">OpenCode</string>
-    <string name="af_zcode_only">ZCode</string>
-    <string name="opencode_mode_short">Doly girelge</string>
-    <string name="opencode_mode_title">Doly girelge (awto-tassyklanýar)</string>
-    <string name="opencode_mode_note">OpenCode awto-tassyklama bilen işleýär: her gural çagyryşyny (faýl üýtgetmeleri, shell buýruklary) CLI özi tassyklaýar. Uzakdan tassyklamalar we rugsat režimleri OpenCode sessiýalaryna degişli däl.</string>
-    <string name="opencode_mode_start">Doly girelge bilen başla</string>
-    <string name="opencode_models_loading">opencode-dan modeller ýüklenýär…</string>
     <string name="model_models_loading">%1$s-dan modeller ýüklenýär…</string>
     <string name="model_models_empty">%1$s hiç bir model habar bermedi.</string>
     <string name="model_catalog_refreshing">Model sanawy täzelenýär…</string>
@@ -799,8 +792,6 @@
     <string name="question_skip_message">Ulanyjy soraglary geçdi</string>
     <string name="question_collapse">Soragy ýygna</string>
     <string name="question_expand">Soragy aç</string>
-    <string name="opencode_question_header">OpenCode-yň soragy bar</string>
-    <string name="opencode_question_readonly">OpenCode sessiýalarynda jogap bermek entek goldanmaýar</string>
     <string name="questions_answered_one">%1$d soraga jogap berildi</string>
     <string name="questions_answered_many">%1$d soraga jogap berildi</string>
     <string name="questions_withdrawn">Claude dowam etdi — jogaplar indi gerek däl</string>
@@ -939,9 +930,6 @@
     <string name="limit_autocontinue">Awto-dowam et</string>
     <string name="limit_confirmed">%1$s dowam eder</string>
     <string name="limit_undo">Yzyna al</string>
-    <string name="repair_banner">DeepSeek Harness gurnamasy doly däl</string>
-    <string name="repair_button">Düzet</string>
-    <string name="repair_running">DeepSeek Harness täzeden gurulýar…</string>
 
     <!-- ── desktop shell (issue #181) ─────────────────────────────── -->
     <!-- generic actions & tokens -->
@@ -978,7 +966,6 @@
     <string name="settings_default_model_sub">Täze %1$s sessiýalary haýsy model bilen başlaýar.</string>
     <string name="settings_option_default">Adaty</string>
     <string name="settings_option_cli_default">CLI adaty</string>
-    <string name="settings_opencode_local_default">OpenCode ýerli sazlamasyndaky adaty modeli ulanar.</string>
     <string name="settings_context_window">Kontekst penjiresi</string>
     <string name="settings_context_window_sub">Ulanyş status setiriniň 100% belgisi. Özbaşdak modeliň hakyky penjiresi 200K däl bolsa muny belläň — CLI muny habar berip bilenok.</string>
     <string name="settings_default_mode">Adaty rugsat režimi</string>
@@ -1544,7 +1531,6 @@
     <string name="cfg_mode_accept_body">Faýllary soramazdan redaktirleýär. Buýruk işlemezden öň henizem soraýar.</string>
     <string name="cfg_mode_plan">Meýilnama</string>
     <string name="cfg_mode_plan_body">Okaýar we teklip edýär. Meýilnamadan çykýançaňyz hiç zady üýtgetmeýär.</string>
-    <string name="cfg_mode_plan_body_kimi">Ilki meýilnamalaşdyrýar. Faýllary redaktirlemeýär; buýruk işlemezden öň soraýar.</string>
     <string name="cfg_mode_full">Doly elýeterlilik</string>
     <string name="cfg_mode_full_body">Hiç wagt soramaýar. Ilkinji gezek tassyklama gerek.</string>
     <string name="cfg_mode_auto">Awto</string>
@@ -1555,11 +1541,6 @@
     <string name="cfg_codex_autonomous_body">Soramazdan işleýär, ýöne henizem iş bukjasy bilen çäklenýär.</string>
     <string name="cfg_codex_full_body">Sandbox ýok we tassyklama ýok. Ilkinji gezek tassyklama gerek.</string>
     <string name="cfg_codex_note">approval × sandbox jübütleri CODEX_PRESETS-den gelýär</string>
-    <string name="cfg_kimi_note">Kimi-de redaktirlemäni kabul etmäge deň zat ýok.</string>
-    <string name="cfg_opencode_title">Doly awtomatiki işleýär</string>
-    <string name="cfg_opencode_body">OpenCode tassyklamalary goldamaýar. Ol bu bukjada togtamazdan okaýar, ýazýar we buýruk işledýär, V77 Remote bolsa rugsat üçin ony kesip bilmeýär.</string>
-    <string name="cfg_opencode_body2">Bu ýerde saýlanjak režim ýok. Soralmagyny isleseňiz, başga agent saýlaň.</string>
-    <string name="cfg_opencode_note">Tassyklama haýyşlary, nobat we howpsuz tassyklama sahypasy OpenCode sessiýasynda orun tutmaýar.</string>
 
     <!-- ── full-access confirmation (the existing safety step, restyled) ─────── -->
     <string name="cfm_title">Doly elýeterlilik bilen başlansynmy?</string>

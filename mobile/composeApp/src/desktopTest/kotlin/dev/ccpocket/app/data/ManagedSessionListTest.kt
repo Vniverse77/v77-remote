@@ -25,7 +25,7 @@ class ManagedSessionListTest {
     private val legacy = listOf(
         s("outside-new", modified = 9), // an outside terminal's new Claude session — not a member
         s("c2", modified = 5), s("x1", AgentKind.CODEX, modified = 4), s("c1", modified = 3),
-        s("k1", AgentKind.KIMI, modified = 2),
+        s("k1", AgentKind.AGY, modified = 2),
     )
 
     private fun status(agent: AgentKind?, ready: Boolean) =

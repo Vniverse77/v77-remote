@@ -82,9 +82,6 @@ import dev.ccpocket.app.resources.model_section_anthropic
 import dev.ccpocket.app.resources.new_path_start
 import dev.ccpocket.app.resources.new_session_mode_unavailable
 import dev.ccpocket.app.resources.new_session_title
-import dev.ccpocket.app.resources.opencode_mode_note
-import dev.ccpocket.app.resources.opencode_mode_title
-import dev.ccpocket.app.resources.opencode_models_loading
 import dev.ccpocket.app.resources.popover_where
 import dev.ccpocket.app.resources.qa_clear
 import dev.ccpocket.app.resources.qa_clear_armed
@@ -145,13 +142,8 @@ internal val CLAUDE_AUTO_MODE =
 /** Desktop's rendering model for the shared permission contract. */
 internal fun desktopModeChoices(agent: AgentKind, autoAvailable: Boolean = false): List<DkMode> = when (agent) {
     AgentKind.CLAUDE -> CLAUDE_MODES + if (autoAvailable) listOf(CLAUDE_AUTO_MODE) else emptyList()
-    // #333: Kimi and dsh drop Accept edits — neither backend has an equivalent, and the shared
-    // agentModeChoices ladder has said so since #255. The desktop listing all four rungs was a
-    // divergence, not a design: picking "Accept edits" here started the session on plain DEFAULT and the
-    // label lied about it for the session's whole life.
-    AgentKind.KIMI, AgentKind.DSH -> CLAUDE_MODES.filterNot { it.mode == PermissionMode.ACCEPT_EDITS }
     AgentKind.AGY -> CLAUDE_MODES.filterNot { it.mode == PermissionMode.BYPASS_PERMISSIONS }
-    AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.ZCODE -> CLAUDE_MODES
+    AgentKind.CODEX -> CLAUDE_MODES
 }
 
 /**
@@ -251,8 +243,7 @@ fun NewSessionPopover(
         if (!modeTouched) selectedMode = carryModeAcrossAgents(null, agent, defaultMode, defaultPermissionMode, autoAvailable)
     }
     // an answer the ladder no longer offers cannot start: the popover says why and waits for a new pick
-    val modeValid = agent == AgentKind.OPENCODE ||
-        availableModes.any { it.mode == selectedMode.mode && it.nativeMode == selectedMode.nativeMode }
+    val modeValid = availableModes.any { it.mode == selectedMode.mode && it.nativeMode == selectedMode.nativeMode }
     // null = follow the per-agent default. Reset per agent: a Claude alias isn't a model Codex can run.
     var chosenModel by remember(agent) { mutableStateOf<String?>(null) }
     // #333: reset per agent, same as the model — a dsh preset id means nothing to Claude.
@@ -283,7 +274,7 @@ fun NewSessionPopover(
                     onStart(
                         trimmed,
                         agent,
-                        if (agent == AgentKind.OPENCODE) PermissionMode.BYPASS_PERMISSIONS else selected.mode,
+                        selected.mode,
                         selected.nativeMode.takeIf { agent == AgentKind.CLAUDE },
                         chosenModel,
                         chosenPreset?.takeIf { agentPresets.isNotEmpty() },
@@ -338,26 +329,7 @@ fun NewSessionPopover(
                 onRefresh = onRefreshModels?.takeIf { agent == AgentKind.CODEX }?.let { refresh -> { refresh(agent, trimmed) } },
             ) { chosenModel = it }
             PopoverLabel(stringResource(Res.string.label_mode))
-            if (agent == AgentKind.OPENCODE) {
-                // no selectable ladder: opencode has no approval protocol (daemon runs it --auto),
-                // so every mode row here would promise approvals that never come — same honesty
-                // rule as mobile's OpenCodeAutoApproveNotice. The stored mode is BYPASS (the truth).
-                Column(
-                    Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(8.dp))
-                        .background(Tok.warn.copy(alpha = 0.08f))
-                        .border(1.dp, Tok.warn.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.Warning, null, tint = Tok.warn, modifier = Modifier.size(13.dp))
-                        Text(stringResource(Res.string.opencode_mode_title), color = Tok.tx, fontFamily = Dk.ui, fontSize = 12.5.sp, style = tightCenter(12.5.sp), fontWeight = FontWeight.SemiBold)
-                    }
-                    Text(
-                        stringResource(Res.string.opencode_mode_note),
-                        color = Tok.tx2, fontFamily = Dk.ui, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            } else availableModes.forEach { m ->
+            availableModes.forEach { m ->
                 val picked = m.mode == selectedMode.mode && m.nativeMode == selectedMode.nativeMode
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(8.dp))
@@ -396,7 +368,7 @@ fun NewSessionPopover(
                         onStart(
                             trimmed,
                             agent,
-                            if (agent == AgentKind.OPENCODE) PermissionMode.BYPASS_PERMISSIONS else selected.mode,
+                            selected.mode,
                             selected.nativeMode.takeIf { agent == AgentKind.CLAUDE },
                             chosenModel,
                             chosenPreset?.takeIf { agentPresets.isNotEmpty() },
@@ -664,27 +636,10 @@ fun ModelPopover(model: DesktopModel, onDismiss: () -> Unit) {
             // Rows show the upstream display name; the value sent on click is the execution id, unchanged.
             AgentKind.CODEX -> (if (model.modelsKnownFor(AgentKind.CODEX)) model.modelsForAgent(AgentKind.CODEX) else CODEX_MODEL_OPTIONS)
                 .map { model.modelDisplayName(AgentKind.CODEX, it) to it }
-            // daemon truth or nothing — no static catalog (see SessionSheets' OPTIONS note); the
-            // empty state renders below and the custom field still takes a provider/model id
-            AgentKind.OPENCODE -> model.modelsForAgent(AgentKind.OPENCODE).map { it to it }
-            // KIMI (issue #206): daemon-reported aliases only (from `kimi provider list --json`)
-            AgentKind.KIMI -> model.modelsForAgent(AgentKind.KIMI).map { it to it }
-            // ZCode (issue #228): daemon-reported ids only, the same contract as Kimi.
-            AgentKind.ZCODE -> model.modelsForAgent(AgentKind.ZCODE).map { it to it }
-            // DSH (issue #333, lifting #255): daemon-reported ids from dsh's own `llm.models`, the same
-            // contract as Kimi/ZCode. The switch is applied LIVE by the daemon (`session.selectModel`) —
-            // there is no relaunch behind these rows.
-            AgentKind.DSH -> model.modelsForAgent(AgentKind.DSH).map { it to it }
             AgentKind.AGY -> model.modelsForAgent(AgentKind.AGY).map { it to it }
             // Claude keeps its static alias rows (labels + the 1M/200K semantics live in the shared
             // table) — the daemon's list for Claude is config-default + the same aliases anyway.
             AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { (label, alias) -> label to alias }
-        }
-        if (model.chatAgent == AgentKind.OPENCODE && options.isEmpty()) {
-            Text(
-                stringResource(Res.string.opencode_models_loading), color = Tok.muted, fontFamily = Dk.ui, fontSize = 11.5.sp,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
         }
         fun isActive(pick: String) = model.chatModelId.equals(pick, true) || model.chatModel.equals(pick, true)
         // gateway model presets (issue #139): mirrors mobile's ModelPicker off the same shared

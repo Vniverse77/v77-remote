@@ -3460,7 +3460,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     horizontalAlignment = wideColumnAlignment,
                 ) {
                     LimitResetBanner(repo) // usage-limit hit → one-tap "auto-continue after reset" (issue #137)
-                    AgentRepairBanner(repo) // dsh incomplete install → one-tap reinstall
                     BackgroundJobsStrip(repo.backgroundJobs) { showBgJobs = true } // ≥1 running bg task → tap to expand
                     // voice input v2: the send bar's waiting states (correcting, the corrections on show) keep the bar up
                     val capturing = voiceState is VoiceState.Recording || voiceState is VoiceState.Transcribing ||
@@ -4201,7 +4200,6 @@ private fun MessageItem(
         // mistaken for the live card docked above the composer
         is ChatItem.QuestionsUnanswered -> QuestionsUnansweredRow(m.text)
         // OpenCode asked a question — read-only card (no answer channel yet, issue #210)
-        is ChatItem.OpenCodeQuestion -> OpenCodeQuestionCard(m.questions)
         // a live turn's end: quiet ✓ line so "finished" stays visible in the transcript
         is ChatItem.TurnEnded -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Text(
