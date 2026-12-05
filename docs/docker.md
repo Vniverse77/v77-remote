@@ -24,7 +24,7 @@ Images (multi-arch amd64 + arm64): `ghcr.io/vniverse77/v77-remote:<version>` / `
 ## Modes
 
 **Attach mode (profile `attach`).** Your agents already run on the host inside tmux. The container uses
-`network_mode: host`, the same UID/GID, the host's tmux socket directory (`/tmp/tmux-<uid>`) and your home
+`network_mode: host`, `pid: host` (without it sessions show "does not report its conversation" and cannot open as a chat), the same UID/GID, the host's tmux socket directory (`/tmp/tmux-<uid>`) and your home
 directory mounted at the *same path*, so pane working directories and agent transcripts (`~/.claude`,
 `~/.codex`, ...) resolve. Antigravity (agy) is supported in this mode only: it has no non-interactive Linux
 install, so it cannot be installed in the image. If your tmux sockets are elsewhere, set `TMUX_TMPDIR` and
@@ -55,6 +55,8 @@ Then publish the ports on the host's Tailscale IP only, e.g. `ports: ["100.64.0.
 | 8765 | Direct E2E listener (paired devices only) |
 | 8766 | Embedded broker used for pairing and relayed connections |
 | 8799 | Pairing CLI, loopback inside the container (do not publish) |
+
+If you changed the pairing port, pass it to the CLI: `docker exec -it v77-remote v77-remote pair --pair-port 28799`. The code is valid for 120 s.
 
 Daemon flags can be appended to `command:` (for example `["run", "--port", "28765", "--relay-port", "28766"]`).
 

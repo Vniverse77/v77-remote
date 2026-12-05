@@ -14,6 +14,10 @@ if [ "$(id -u)" = "0" ]; then
   exec setpriv --reuid="$PUID" --regid="$PGID" --init-groups "$0" "$@"
 fi
 
+# The JVM takes user.home from /etc/passwd, not $HOME (uid 1000 may already be another user in the image),
+# so agent CLIs in the mounted host home (~/.local/bin/claude, ~/.claude) would not be found.
+export JAVA_OPTS="-Duser.home=$HOME ${JAVA_OPTS:-}"
+
 # Pair the phone: `docker exec -it v77-remote v77-remote pair` (wrapper below re-enters as this user).
 case "${1:-run}" in
   run) shift || true; exec /opt/v77-remote/bin/v77-remote-daemon run "$@" ;;
