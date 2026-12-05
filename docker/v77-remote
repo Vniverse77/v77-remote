@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# CLI wrapper: always runs the daemon CLI as the PUID/PGID user, whoever `docker exec` started it as.
+if [ "$(id -u)" = "0" ]; then
+  exec setpriv --reuid="${PUID:-1000}" --regid="${PGID:-1000}" --init-groups env HOME="${HOME:-/home/v77}" "$0" "$@"
+fi
+exec /opt/v77-remote/bin/v77-remote-daemon "$@"

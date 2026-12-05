@@ -182,6 +182,10 @@ internal class RunCmd(
             "Default: the `v77-remote config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
             "Values: tailscale (default; this computer's Tailscale IP), a 100.x.y.z / *.ts.net address, local (127.0.0.1) or none. 0.0.0.0 is refused; overrides the setting",
     )
+    private val bindOpt by option("--bind", envvar = "V77_REMOTE_BIND",
+        help = "container/NAT setups: address the broker and direct listener bind to (e.g. 0.0.0.0 inside Docker). Requires --advertise-host. Default: the Tailscale IP")
+    private val advertiseHostOpt by option("--advertise-host", envvar = "V77_REMOTE_ADVERTISE_HOST",
+        help = "container/NAT setups: the Tailscale IP or *.ts.net name the phone should dial when this process cannot see a tailscale interface")
     private val pairPort by option("--pair-port", help = "loopback port for the `pair` command").int().default(8799)
     private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
     private val autoUpdate by option(
@@ -256,15 +260,16 @@ internal class RunCmd(
         val identity = Identity.loadOrCreate()
         // Tailscale-only transport: find our tailnet address (waits for tailscaled at boot), then serve the
         // broker on it — never 0.0.0.0, never a hosted relay.
-        val tailIp: String? = dev.ccpocket.daemon.net.TailscaleNet.awaitIpv4(timeoutMs = if (relayOpt == DEFAULT_RELAY) 60_000 else 0)
+        val adv = ContainerNet.resolve(bindOpt, advertiseHostOpt)?.also { echo("container mode: bind=${it.bind} advertise=${it.advertise}") }
+        val tailIp: String? = dev.ccpocket.daemon.net.TailscaleNet.awaitIpv4(timeoutMs = if (relayOpt == DEFAULT_RELAY && adv == null) 60_000 else 0)
         val relay: String = if (relayOpt == DEFAULT_RELAY) {
-            val ip = tailIp ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
+            val ip = tailIp ?: adv?.advertise ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
             val dbFile = java.io.File(Identity.defaultPath().parentFile, "relay.db").also { it.parentFile?.mkdirs() }
             val store = dev.ccpocket.relay.store.SqliteRelayStore(dev.ccpocket.relay.store.Db.open(dbFile.path))
-            runCatching { dev.ccpocket.relay.RelayServer(ip, relayPort, store).start() }.getOrElse {
+            runCatching { dev.ccpocket.relay.RelayServer(adv?.bind ?: ip, relayPort, store).start() }.getOrElse {
                 throw com.github.ajalt.clikt.core.CliktError("could not start the tailnet broker on $ip:$relayPort (${it.message}) — port in use? use --relay-port")
             }
-            "ws://$ip:$relayPort"
+            "ws://${adv?.advertise ?: ip}:$relayPort"
         } else {
             RelayEndpoint.tailnetRefusal(relayOpt)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
             relayOpt
@@ -273,9 +278,9 @@ internal class RunCmd(
         // (local / lan / off), else 127.0.0.1. Read once here — a changed setting needs a restart.
         val direct = DirectConnect.resolveBind(directBindFlag, prefs.directConnect)
         val directBind = when (direct.bind) {
-            DirectConnect.TAILSCALE_BIND -> tailIp ?: dev.ccpocket.daemon.net.TailscaleNet.findIpv4()
+            DirectConnect.TAILSCALE_BIND -> adv?.bind ?: tailIp ?: dev.ccpocket.daemon.net.TailscaleNet.findIpv4()
                 ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
-            "0.0.0.0", "::", "" -> throw com.github.ajalt.clikt.core.CliktError(
+            "0.0.0.0", "::", "" -> if (adv != null && direct.bind == "0.0.0.0") direct.bind else throw com.github.ajalt.clikt.core.CliktError(
                 "refusing to listen on all interfaces: V77 Remote binds only to the Tailscale address. Use --direct-bind tailscale (default), local, or none.")
             DirectConnect.NONE, "127.0.0.1", "localhost", "::1" -> direct.bind
             else -> direct.bind.also { b ->
@@ -286,7 +291,10 @@ internal class RunCmd(
         // the relay. Bind-specific IP → advertise it; 0.0.0.0 → advertise the current LAN IP (recomputed
         // per handshake, so a DHCP move heals itself); none/no usable interface → null (devices clear
         // any stored address and stay on the relay).
-        val directUrl: () -> String? = { DirectConnect.advertisedUrl(directBind, port, ::lanIp) }
+        val directUrl: () -> String? = {
+            adv?.takeIf { directBind != DirectConnect.NONE }?.let { "ws://${it.advertise}:$port/v1/ws" }
+                ?: DirectConnect.advertisedUrl(directBind, port, ::lanIp)
+        }
         var directListening = false // set once the bind below succeeds; reported by `v77-remote status`
         // the OS computer name — advertised in DaemonInfo so a paired client shows "Pandas-MacBook-Pro"
         // as the default binding name instead of a truncated account-id hash (issue #62). A provider

@@ -1,0 +1,54 @@
+# V77 Remote daemon. Pick ONE service: `attach` or `server`.
+#   docker compose -f docker/compose.yml --profile attach up -d
+#   docker compose -f docker/compose.yml --profile server up -d
+# Then pair the phone:  docker exec -it v77-remote v77-remote pair
+#
+# SECURITY: never expose these ports to the internet. Reach the daemon over Tailscale (or a LAN you trust).
+# Every connection still needs a paired phone (pairing code + end-to-end encryption).
+
+x-common: &common
+  image: ghcr.io/vniverse77/v77-remote:latest
+  container_name: v77-remote
+  restart: unless-stopped
+  init: true
+  environment: &env
+    PUID: ${PUID:-1000}          # run `id -u` / `id -g` on the host
+    PGID: ${PGID:-1000}
+    V77_REMOTE_NAME: ${V77_REMOTE_NAME:-My server}   # name shown in the app
+
+services:
+  # a) ATTACH MODE: your agents (Claude Code, Codex, agy) run on the host inside tmux; the container
+  #    lists and drives those sessions. Needs Tailscale running on the HOST (host network sees tailscale0).
+  attach:
+    <<: *common
+    profiles: ["attach"]
+    network_mode: host
+    environment:
+      <<: *env
+      HOME: ${HOST_HOME:?set HOST_HOME to your home directory, e.g. /home/alice}
+      TMUX_TMPDIR: /tmp          # where the host's tmux-<uid>/ socket dir lives
+    volumes:
+      - v77-data:/data
+      - /tmp:/tmp                # host tmux sockets: /tmp/tmux-<uid>/default
+      - ${HOST_HOME}:${HOST_HOME}   # SAME path as on the host, so pane cwd and transcript paths resolve
+
+  # b) SERVER MODE: agents run INSIDE the container (image variant `-agents`: Claude Code + Codex CLI).
+  #    Log in once:  docker exec -it v77-remote claude   (auth is kept in the v77-home volume).
+  server:
+    <<: *common
+    image: ghcr.io/vniverse77/v77-remote:latest-agents
+    profiles: ["server"]
+    # Option 1 (simple, needs Tailscale on the host): network_mode: host
+    network_mode: host
+    # Option 2 (no host Tailscale visibility): remove network_mode, publish ports bound to the host's
+    # Tailscale IP, and tell the daemon what to advertise:
+    #   ports: ["${TS_IP}:8765:8765", "${TS_IP}:8766:8766"]
+    #   environment: { V77_REMOTE_BIND: 0.0.0.0, V77_REMOTE_ADVERTISE_HOST: "${TS_IP}" }
+    volumes:
+      - v77-data:/data
+      - v77-home:/home/v77
+      - ${WORKSPACE:-./workspace}:/workspace
+
+volumes:
+  v77-data:
+  v77-home:

@@ -43,6 +43,11 @@ Install the APK on your phone, open it and scan the QR code that `pair` prints (
 
 If the Pairlet daemon also runs on the same machine, its ports collide with the defaults: run V77 Remote with `run --port 18765 --relay-port 18766 --pair-port 18799` and pass the same `--pair-port` to `pair`.
 
+## Docker
+
+Run the daemon as a container (`docker compose up -d`, then `docker exec -it v77-remote v77-remote pair`).
+See [docs/docker.md](docs/docker.md).
+
 ## Supported agents
 
 V77 Remote supports exactly three agents, each as a per-machine session: Claude Code, OpenAI Codex and Google Antigravity (`agy`, preview). The Pairlet backends for other agents (OpenCode, Kimi, ZCode, DeepSeek) and the Feishu bridge engine were removed.
