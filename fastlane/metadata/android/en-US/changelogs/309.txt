@@ -1,0 +1,1 @@
+Docker image for the daemon (attach to agents on your computer, or run Claude Code and Codex inside the container).

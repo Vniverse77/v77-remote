@@ -1,0 +1,1 @@
+Daemon üçin Docker obrazy (kompýuterdäki agentlere birigýär ýa-da Claude Code we Codex-i konteýneriň içinde işledýär).

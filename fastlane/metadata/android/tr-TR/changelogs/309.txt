@@ -1,0 +1,1 @@
+Daemon için Docker imajı (bilgisayardaki ajanlara bağlanır ya da Claude Code ve Codex'i container içinde çalıştırır).
