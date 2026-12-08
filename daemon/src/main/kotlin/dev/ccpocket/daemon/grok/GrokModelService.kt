@@ -100,9 +100,19 @@ class GrokModelService(
             val errThread = Thread { proc.errorStream.bufferedReader().use { err.append(it.readText().take(MAX_OUT)) } }
             outThread.start(); errThread.start()
             val exited = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-            if (!exited) { proc.destroyForcibly(); proc.waitFor(1, TimeUnit.SECONDS) }
+            if (!exited) killTree(proc)
             outThread.join(500); errThread.join(500)
             return CommandResult(if (exited) proc.exitValue() else -1, out.toString().trim(), err.toString().trim(), !exited)
+        }
+
+        /** A timed-out `grok models` and everything it started (grok spawns its own agent-host / node children,
+         *  which would outlive a parent-only kill), children first. */
+        internal fun killTree(proc: Process) {
+            val handle = proc.toHandle()
+            val children = runCatching { handle.descendants().toList() }.getOrDefault(emptyList())
+            children.asReversed().forEach { runCatching { it.destroyForcibly() } }
+            proc.destroyForcibly()
+            proc.waitFor(1, TimeUnit.SECONDS)
         }
 
         private const val MAX_OUT = 64_000

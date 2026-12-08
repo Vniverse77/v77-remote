@@ -91,6 +91,9 @@ class SessionRegistry(
     // M3 deterministic risk radar (advisory) — daemon-wide so the sequence ledger survives relaunches
     private val riskEngine: dev.ccpocket.daemon.approval.ApprovalRiskEngine? =
         dev.ccpocket.daemon.approval.ApprovalRiskEngine(),
+    // "does a grok process OUTSIDE this daemon hold this session's db open?" (a tmux pane, a terminal). grok has no
+    // single-writer lock across `--no-leader` processes, so such a session is only ever OBSERVED, never resumed.
+    private val grokHeldElsewhere: (sessionId: String) -> Boolean = dev.ccpocket.daemon.grok.GrokLive::heldOutsideDaemon,
 ) {
     private val mutex = Mutex()
     private val log = dev.ccpocket.daemon.util.logger("SessionRegistry")
@@ -467,11 +470,18 @@ class SessionRegistry(
             val policyUnreadable = lookup is dev.ccpocket.daemon.disk.ObservationLookup.Unavailable && !isLiveSession(resume)
             if (policyUnreadable) log.warn("open ${resume.take(8)}… → observation policy unreadable (${(lookup as dev.ccpocket.daemon.disk.ObservationLookup.Unavailable).reason}): read-only until the store file is repaired or removed")
             val binding = (lookup as? dev.ccpocket.daemon.disk.ObservationLookup.Bound)?.binding
-            val readOnly = open.observeOnly || binding?.readOnly == true || policyUnreadable
+            // a grok session another grok process is writing (e.g. the owner's tmux pane): resuming it here would
+            // put two writers on one session.sqlite. This daemon's own grok children do not count (reattach below).
+            val heldByGrok = effectiveAgent == AgentKind.GROK && !isLiveSession(resume) &&
+                runCatching { grokHeldElsewhere(resume) }.getOrDefault(false)
+            if (heldByGrok) log.info("open ${resume.take(8)}… → grok session held by another grok process: observe only")
+            val readOnly = open.observeOnly || binding?.readOnly == true || policyUnreadable || heldByGrok
             if (readOnly) {
-                if (open.takeOver && (binding?.readOnly == true || policyUnreadable)) {
+                if (open.takeOver && (binding?.readOnly == true || policyUnreadable || heldByGrok)) {
                     log.info("open ${resume.take(8)}… → refused: take-over of a read-only bound session")
-                    sink.emit(PocketError(dev.ccpocket.protocol.ObservationErrors.READ_ONLY, controlRefusal(effectiveAgent, open.workdir, resume) ?: "read-only"))
+                    val why = if (heldByGrok) "this Grok session is open in another grok process (e.g. its tmux pane): use that pane, or close it first"
+                        else controlRefusal(effectiveAgent, open.workdir, resume)
+                    sink.emit(PocketError(dev.ccpocket.protocol.ObservationErrors.READ_ONLY, why ?: "read-only"))
                     return ""
                 }
                 if (origin != null) {
@@ -507,7 +517,7 @@ class SessionRegistry(
                     convoId, open.workdir, resume, file, sink, scope,
                     agent = effectiveAgent, sinceSeq = open.lastEventSeq,
                     // the caller's own policy (observeOnly / unreadable store) is fixed; the binding is re-read
-                    readOnly = open.observeOnly || policyUnreadable, binding = binding, observationCapable = peerSupportsObservation,
+                    readOnly = open.observeOnly || policyUnreadable || heldByGrok, binding = binding, observationCapable = peerSupportsObservation,
                     policy = observationPolicy?.let { p -> { p(effectiveAgent, open.workdir, resume) } },
                 )
                 mutex.withLock { observes[convoId] = obs }
