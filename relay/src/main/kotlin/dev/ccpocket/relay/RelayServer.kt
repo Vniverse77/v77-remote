@@ -53,6 +53,7 @@ import dev.ccpocket.relay.pairing.CodeStore
 import dev.ccpocket.relay.pairing.PairingService
 import dev.ccpocket.relay.store.RelayStore
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
@@ -61,6 +62,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.options
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
@@ -146,9 +148,18 @@ class RelayServer(
             }
 
             routing {
-                get("/healthz") { call.respondText("ok") }
+                get("/healthz") {
+                    call.applyTailnetCors(host)
+                    call.respondText("ok")
+                }
+
+                options("/v1/pair/redeem") {
+                    call.applyTailnetCors(host)
+                    call.respond(HttpStatusCode.NoContent)
+                }
 
                 post("/v1/pair/redeem") {
+                    call.applyTailnetCors(host)
                     // an IPv6 caller is counted per /64 — per address it would own 2^64 fresh buckets
                     val ip = rateLimitSubject(call.clientIp())
                     if (!limiter.check("redeem:ip:$ip", 5, 60_000, lockoutOnBreach = true)) {
@@ -180,7 +191,13 @@ class RelayServer(
                     }
                 }
 
+                options("/v1/pair/code") {
+                    call.applyTailnetCors(host)
+                    call.respond(HttpStatusCode.NoContent)
+                }
+
                 post("/v1/pair/code") {
+                    call.applyTailnetCors(host)
                     val ip = rateLimitSubject(call.clientIp()) // IPv6: per /64, as for redeem
                     if (!limiter.check("paircode:ip:$ip", 10, 60_000, lockoutOnBreach = true)) {
                         call.respondError(HttpStatusCode.TooManyRequests, "rate_limited")
@@ -692,6 +709,24 @@ class RelayServer(
         val dev = deviceId?.take(8) ?: "-"
         val hl = if (headless != null) " headless=$headless" else ""
         println("[conn] reason=$reason account=$acct device=$dev ip=$ip$hl")
+    }
+
+    private fun ApplicationCall.applyTailnetCors(serverHost: String) {
+        val origin = request.headers[HttpHeaders.Origin]?.trim() ?: return
+        val scheme = origin.substringBefore("://", missingDelimiterValue = "").lowercase()
+        if (scheme != "http" && scheme != "https") return
+        val authority = origin.substringAfter("://", "")
+        if (authority.isEmpty() || '/' in authority || '?' in authority || '#' in authority) return
+        val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(authority) ?: return
+        val isLoopback = hp.host == "127.0.0.1" || hp.host == "localhost" || hp.host == "::1"
+        val serverIsLoopback = serverHost == "127.0.0.1" || serverHost == "localhost" || serverHost == "::1"
+        val allowed = dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(hp.host) || (serverIsLoopback && isLoopback)
+        if (!allowed) return
+        response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
+        response.headers.append(HttpHeaders.Vary, HttpHeaders.Origin)
+        response.headers.append(HttpHeaders.AccessControlAllowMethods, "GET, POST, OPTIONS")
+        response.headers.append(HttpHeaders.AccessControlAllowHeaders, "Content-Type")
+        response.headers.append(HttpHeaders.AccessControlMaxAge, "600")
     }
 
     private companion object {
