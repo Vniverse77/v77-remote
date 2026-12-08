@@ -51,6 +51,25 @@ class AcpApprovalsTest {
     }
 
     @Test
+    fun `a one-time allow is never upgraded to always`() = runBlocking {
+        val alwaysOnly = Json.parseToJsonElement(
+            """[{"optionId":"aa","kind":"allow_always"},{"optionId":"r1","kind":"reject_once"}]""",
+        ).jsonArray
+        assertNull(AcpApprovals.pickOption(alwaysOnly, allow = true, remember = false))
+        assertEquals("aa", AcpApprovals.pickOption(alwaysOnly, allow = true, remember = true))
+
+        val w = mutableListOf<String>()
+        val approvals = AcpApprovals(AcpRpc { w += it })
+        val ask = approvals.register(JsonPrimitive(9), Json.parseToJsonElement("""{"options":$alwaysOnly}""").jsonObject)
+        assertEquals(AcpApprovals.Answer.ONCE_UNAVAILABLE, approvals.respondDetailed(ask, allow = true, remember = false))
+        assertEquals("""{"jsonrpc":"2.0","id":9,"result":{"outcome":{"outcome":"cancelled"}}}""", w.single())
+        // a decline or a remembered allow on the same shape is an ordinary answer
+        val ask2 = approvals.register(JsonPrimitive(10), Json.parseToJsonElement("""{"options":$alwaysOnly}""").jsonObject)
+        assertEquals(AcpApprovals.Answer.ANSWERED, approvals.respondDetailed(ask2, allow = false, remember = false))
+        assertEquals(AcpApprovals.Answer.STALE, approvals.respondDetailed(ask2, allow = true, remember = true))
+    }
+
+    @Test
     fun `clear forgets the previous process's requests`() = runBlocking {
         val w = mutableListOf<String>()
         val approvals = AcpApprovals(AcpRpc { w += it })

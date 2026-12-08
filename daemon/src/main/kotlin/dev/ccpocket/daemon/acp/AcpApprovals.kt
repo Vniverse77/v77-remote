@@ -26,10 +26,24 @@ class AcpApprovals(private val rpc: AcpRpc) {
         return askId
     }
 
+    /** How [respondDetailed] answered. */
+    enum class Answer {
+        /** One of the agent's options was selected (or `cancelled` because none matched a decline). */
+        ANSWERED,
+        /** Nothing was pending (already answered, or from a previous process). */
+        STALE,
+        /** A one-time allow was asked for but the agent only offered "always allow": the request was CANCELLED,
+         *  never silently upgraded to a permanent grant. The caller tells the person. */
+        ONCE_UNAVAILABLE,
+    }
+
     /** Answer [askId] with the option matching the decision, or `cancelled` when none matches. Returns false
      *  when nothing was pending (already answered, or from a previous process). */
-    suspend fun respond(askId: String, allow: Boolean, remember: Boolean): Boolean {
-        val request = pending.remove(askId) ?: return false
+    suspend fun respond(askId: String, allow: Boolean, remember: Boolean): Boolean =
+        respondDetailed(askId, allow, remember) != Answer.STALE
+
+    suspend fun respondDetailed(askId: String, allow: Boolean, remember: Boolean): Answer {
+        val request = pending.remove(askId) ?: return Answer.STALE
         val optionId = pickOption(request.options, allow, remember)
         val outcome = if (optionId != null) {
             buildJsonObject { put("outcome", "selected"); put("optionId", optionId) }
@@ -37,7 +51,9 @@ class AcpApprovals(private val rpc: AcpRpc) {
             buildJsonObject { put("outcome", "cancelled") } // nothing matched → cancel beats guessing
         }
         rpc.respondResult(request.rpcId, buildJsonObject { put("outcome", outcome) })
-        return true
+        val onlyAlways = optionId == null && allow && !remember &&
+            pickOption(request.options, allow = true, remember = true) != null
+        return if (onlyAlways) Answer.ONCE_UNAVAILABLE else Answer.ANSWERED
     }
 
     /** A fresh process: the previous one's requests can no longer be answered. */
@@ -47,14 +63,16 @@ class AcpApprovals(private val rpc: AcpRpc) {
         fun askIdOf(rpcId: JsonElement): String = (rpcId as? JsonPrimitive)?.contentOrNull ?: rpcId.toString()
 
         /** The option whose `kind` matches the decision. Kinds are allow_once / allow_always / reject_once /
-         *  reject_always (ACP spec); [remember] prefers the `_always` allow. Ids are the agent's own strings. */
+         *  reject_always (ACP spec); [remember] prefers the `_always` allow and falls back to once. A one-time
+         *  allow ([remember] false) NEVER falls back to `allow_always`: a single tap must not become a permanent
+         *  grant (null → the request is cancelled). Ids are the agent's own strings. */
         fun pickOption(options: JsonArray, allow: Boolean, remember: Boolean): String? {
             val byKind = options.mapNotNull { it as? JsonObject }
                 .mapNotNull { o -> o.str("optionId")?.let { (o.str("kind") ?: "") to it } }
             fun of(vararg kinds: String): String? =
                 kinds.firstNotNullOfOrNull { k -> byKind.firstOrNull { it.first == k }?.second }
             return if (allow) {
-                if (remember) of("allow_always", "allow_once") else of("allow_once", "allow_always")
+                if (remember) of("allow_always", "allow_once") else of("allow_once")
             } else {
                 of("reject_once", "reject_always")
             }

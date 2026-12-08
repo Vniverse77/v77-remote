@@ -575,7 +575,14 @@ class AcpClient(
 
     /** Answer a permission request; false when nothing was pending under [askId]. */
     suspend fun respondPermission(askId: String, allow: Boolean, remember: Boolean): Boolean =
-        approvals.respond(askId, allow, remember)
+        when (approvals.respondDetailed(askId, allow, remember)) {
+            AcpApprovals.Answer.STALE -> false
+            AcpApprovals.Answer.ANSWERED -> true
+            AcpApprovals.Answer.ONCE_UNAVAILABLE -> {
+                injectNotice(ONCE_UNAVAILABLE_NOTICE.format(config.productName))
+                true
+            }
+        }
 
     /** A message for the chat that says nothing about the turn (delivered through the pump). */
     suspend fun injectNotice(message: String) {
@@ -585,5 +592,10 @@ class AcpClient(
     companion object {
         /** ACP v1 — what both kimi and dsh answer. */
         const val ACP_PROTOCOL_VERSION = 1
+
+        /** Told to the person when a one-time Allow could not be given (the agent offered only "always"). */
+        const val ONCE_UNAVAILABLE_NOTICE =
+            "%s only offered \"always allow\" for this request, so nothing was approved and the tool did not run. " +
+                "Approve it with \"remember\" if you want to allow it permanently."
     }
 }
