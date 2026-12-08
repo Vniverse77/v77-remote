@@ -140,6 +140,8 @@ internal val CLAUDE_AUTO_MODE =
 internal fun desktopModeChoices(agent: AgentKind, autoAvailable: Boolean = false): List<DkMode> = when (agent) {
     AgentKind.CLAUDE -> CLAUDE_MODES + if (autoAvailable) listOf(CLAUDE_AUTO_MODE) else emptyList()
     AgentKind.AGY -> CLAUDE_MODES.filterNot { it.mode == PermissionMode.BYPASS_PERMISSIONS }
+    // grok: default (Agent) and plan only; nothing is auto-approved
+    AgentKind.GROK -> CLAUDE_MODES.filter { it.mode == PermissionMode.DEFAULT || it.mode == PermissionMode.PLAN }
     AgentKind.CODEX -> CLAUDE_MODES
 }
 
@@ -576,6 +578,7 @@ fun ModelPopover(model: DesktopModel, onDismiss: () -> Unit) {
             AgentKind.CODEX -> (if (model.modelsKnownFor(AgentKind.CODEX)) model.modelsForAgent(AgentKind.CODEX) else CODEX_MODEL_OPTIONS)
                 .map { model.modelDisplayName(AgentKind.CODEX, it) to it }
             AgentKind.AGY -> model.modelsForAgent(AgentKind.AGY).map { it to it }
+            AgentKind.GROK -> model.modelsForAgent(AgentKind.GROK).map { it to it }
             // Claude keeps its static alias rows (labels + the 1M/200K semantics live in the shared
             // table) — the daemon's list for Claude is config-default + the same aliases anyway.
             AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { (label, alias) -> label to alias }

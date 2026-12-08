@@ -536,4 +536,5 @@ private fun modeFootnote(agent: AgentKind): String? = when (agent) {
     AgentKind.CLAUDE -> stringResource(Res.string.cfg_claude_note)
     AgentKind.CODEX -> stringResource(Res.string.cfg_codex_note)
     AgentKind.AGY -> null
+    AgentKind.GROK -> null
 }

@@ -18,6 +18,7 @@ internal fun agentAvailableFromDaemon(agent: AgentKind, supportedAgents: Collect
         AgentKind.CLAUDE, AgentKind.CODEX -> true
         // added after it: deny by omission
         AgentKind.AGY -> AGENT_WIRE_AGY in supportedAgents
+        AgentKind.GROK -> dev.ccpocket.protocol.AGENT_WIRE_GROK in supportedAgents
     }
 
 /** Pure projection shared by the mobile and desktop pickers. */

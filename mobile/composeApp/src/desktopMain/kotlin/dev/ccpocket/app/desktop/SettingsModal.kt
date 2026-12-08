@@ -344,6 +344,7 @@ private fun GeneralPane(model: DesktopModel) {
                 AgentKind.CODEX -> (listOfNotNull(defaultModel) + if (model.modelsKnownFor(defaultAgent)) discovered else CODEX_MODEL_OPTIONS)
                     .distinct().map { id -> model.modelDisplayName(defaultAgent, id).let { if (it == id) codexModelLabel(id) else it } to id }
                 AgentKind.AGY -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
+                AgentKind.GROK -> (listOfNotNull(defaultModel) + discovered).distinct().map { it to it }
             }
             options.forEach { (label, id) ->
                 PrefRow(label, id, selected = defaultModel == id) { model.setDefaultModelFor(defaultAgent, id) }

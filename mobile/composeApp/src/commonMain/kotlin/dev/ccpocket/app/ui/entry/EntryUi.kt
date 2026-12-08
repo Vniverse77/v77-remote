@@ -140,6 +140,7 @@ fun modeChoiceSet(agent: AgentKind): ModeChoiceSet = when (agent) {
     AgentKind.CLAUDE -> ModeChoiceSet.CLAUDE_LADDER
     AgentKind.CODEX -> ModeChoiceSet.CODEX_PRESETS
     AgentKind.AGY -> ModeChoiceSet.CLAUDE_LADDER
+    AgentKind.GROK -> ModeChoiceSet.CLAUDE_LADDER
 }
 
 /**
@@ -179,6 +180,11 @@ fun agentModeChoices(
         ModeChoice(PermissionMode.ACCEPT_EDITS),
         ModeChoice(PermissionMode.PLAN),
     )
+    // GROK: grok's ACP modes are default (Agent) and plan; there is no accept-edits rung and nothing is auto-approved.
+    AgentKind.GROK -> listOf(
+        ModeChoice(PermissionMode.DEFAULT),
+        ModeChoice(PermissionMode.PLAN),
+    )
     // one vocabulary, two renderers: Cautious, Balanced, Autonomous, Full access — or whatever the
     // connected daemon advertises instead
     AgentKind.CODEX -> codexPresetSpecs(codexPresets).map { ModeChoice(it.mode, danger = it.danger) }
@@ -193,7 +199,7 @@ fun agentModeChoices(
  */
 fun agentDefaultMode(agent: AgentKind): PermissionMode = when (agent) {
     // exhaustive (no `else`) so a new backend's fallback rung is a decision, not an accident
-    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY -> PermissionMode.DEFAULT
+    AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY, AgentKind.GROK -> PermissionMode.DEFAULT
 }
 
 /**

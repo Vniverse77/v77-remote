@@ -48,11 +48,13 @@ import dev.ccpocket.protocol.AgentKind
 fun agentColor(agent: AgentKind): Color = when (agent) {
     AgentKind.CODEX -> Tok.codex
     AgentKind.AGY -> Tok.agy
+    AgentKind.GROK -> Tok.grok
     AgentKind.CLAUDE -> Tok.accent
 }
 fun agentName(agent: AgentKind): String = when (agent) {
     AgentKind.CODEX -> "Codex"
     AgentKind.AGY -> "Antigravity"
+    AgentKind.GROK -> "Grok"
     AgentKind.CLAUDE -> "Claude"
 }
 /** A 2-letter code for the compact list-row badge (#211) — keeps the agent legible where the full
@@ -60,6 +62,7 @@ fun agentName(agent: AgentKind): String = when (agent) {
 fun agentAbbrev(agent: AgentKind): String = when (agent) {
     AgentKind.CODEX -> "CX"
     AgentKind.AGY -> "AG"
+    AgentKind.GROK -> "GK"
     AgentKind.CLAUDE -> "CC"
 }
 
@@ -69,7 +72,8 @@ internal fun Color.agentTintBorder(): Color = copy(alpha = 0.42f)
 
 /**
  * A simple monochrome mark per agent, drawn in a 20×20 grid with one stroke colour: Claude = the radiating
- * asterisk burst, Antigravity = a double arch, Codex = a cloud holding a shell prompt.
+ * asterisk burst, Antigravity = a double arch, Codex = a cloud holding a shell prompt, Grok = an open ring cut by a
+ * slash.
  */
 @Composable
 fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 18) {
@@ -109,6 +113,16 @@ fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 1
                     cubicTo(11.6f * s, 10.2f * s, 12.8f * s, 12.4f * s, 12.8f * s, 16.4f * s)
                 }
                 drawPath(inner, color, style = Stroke(width = w, cap = StrokeCap.Round))
+            }
+            AgentKind.GROK -> {
+                val w = 1.7f * s
+                // an open ring (gap to the upper right) and one diagonal slash through it, lower left to upper right
+                drawArc(
+                    color, startAngle = -10f, sweepAngle = 280f, useCenter = false,
+                    topLeft = p(3.4f, 3.4f), size = androidx.compose.ui.geometry.Size(13.2f * s, 13.2f * s),
+                    style = Stroke(width = w, cap = StrokeCap.Round),
+                )
+                drawLine(color, p(4.2f, 16.6f), p(16.8f, 3.6f), strokeWidth = w, cap = StrokeCap.Round)
             }
             AgentKind.CLAUDE -> {
                 val w = 1.8f * s

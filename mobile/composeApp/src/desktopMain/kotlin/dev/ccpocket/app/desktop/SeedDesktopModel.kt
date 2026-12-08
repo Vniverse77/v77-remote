@@ -321,6 +321,7 @@ open class SeedDesktopModel : DesktopModel {
     override val chatModel: String get() = when (selected.agent) {
         AgentKind.CODEX -> "gpt-5.1-codex"
         AgentKind.AGY -> "gemini-4-neon-high"
+        AgentKind.GROK -> "grok-4.7"
         AgentKind.CLAUDE -> "sonnet"
     }
     override val chatMode = PermissionMode.DEFAULT

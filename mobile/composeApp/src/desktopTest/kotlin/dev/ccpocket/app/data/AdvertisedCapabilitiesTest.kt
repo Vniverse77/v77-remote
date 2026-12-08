@@ -32,6 +32,7 @@ internal fun currentDaemonModels(agent: AgentKind): ModelsList = when (agent) {
         ),
     )
     AgentKind.AGY -> ModelsList(agent = agent, models = listOf("m"))
+    AgentKind.GROK -> ModelsList(agent = agent, models = listOf("grok-4.7"))
 }
 
 /** An older daemon: the same list with every capability field absent (decoded to its default). */

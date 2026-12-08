@@ -2276,6 +2276,13 @@
     <string name="tmux_mode_auto_desc">Auto-approve safe actions</string>
     <string name="tmux_mode_bypass">Bypass permissions</string>
     <string name="tmux_mode_bypass_desc">Skip all permission prompts — use with care</string>
+    <string name="tmux_mode_read_only">Read-only</string>
+    <string name="tmux_mode_read_only_desc">Answers questions, makes no edits</string>
+    <string name="tmux_grok_model_note">Change Grok's model at the computer: its /model command also changes the default for every new Grok session.</string>
+    <string name="tmux_new_grok">New Grok session</string>
+    <string name="tmux_new_grok_folder">Folder on this computer</string>
+    <string name="tmux_new_grok_start">Start</string>
+    <string name="tmux_new_grok_hint">Grok runs in tmux in its default mode: it asks before acting.</string>
     <string name="tmux_cmd_compact_desc">Summarize conversation to free context</string>
     <string name="tmux_cmd_clear_desc">Clear conversation history</string>
     <string name="tmux_cmd_status_desc">Show session and connection status</string>

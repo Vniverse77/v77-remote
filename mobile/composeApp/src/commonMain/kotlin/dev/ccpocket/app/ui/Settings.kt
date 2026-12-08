@@ -113,6 +113,7 @@ internal fun settingsDefaultModelOptions(
         AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { it.second }
         AgentKind.CODEX -> discovered ?: CODEX_MODEL_OPTIONS
         AgentKind.AGY -> discovered.orEmpty()
+        AgentKind.GROK -> discovered.orEmpty()
     }
     return (listOf<String?>(null) + listOfNotNull(selected) + available.filter { it.isNotBlank() }).distinct()
 }

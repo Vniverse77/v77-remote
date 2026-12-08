@@ -110,6 +110,11 @@ fun buildTmuxLiveState(
 /** Default ordered mode list when an older daemon does not populate [TmuxAgentState.modes]. */
 fun defaultModesFor(agent: String?, currentMode: String? = null): List<String> = when (agent) {
     "agy" -> listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS)
+    // grok's shift+tab cycle: default (ask first) -> plan -> ask (read-only) -> auto-review -> always-approve
+    "grok" -> buildList {
+        add(TMUX_MODE_ASK); add(TMUX_MODE_PLAN); add(dev.ccpocket.protocol.TMUX_MODE_READ_ONLY); add(TMUX_MODE_AUTO)
+        if (currentMode == TMUX_MODE_BYPASS) add(TMUX_MODE_BYPASS)
+    }
     else -> buildList {
         add(TMUX_MODE_ASK)
         add(TMUX_MODE_ACCEPT_EDITS)

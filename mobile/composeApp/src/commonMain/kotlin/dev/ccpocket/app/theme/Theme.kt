@@ -48,6 +48,7 @@ data class Palette(
     val codex: Color,
     val codexPressed: Color,
     val agy: Color,
+    val grok: Color,
     val ok: Color,
     val warn: Color,
     val danger: Color,
@@ -69,6 +70,7 @@ val DarkPalette = Palette(
     codex = Color(0xFF3FB5AC),         // Codex agent identity — calm teal that sits on the dark palette
     codexPressed = Color(0xFF339B93),  // Codex accent pressed/active (issue #204 — parity with accentPressed)
     agy = Color(0xFF7D95C4),           // AGY (Antigravity) identity: the brand muted blue-grey, monochrome by design
+    grok = Color(0xFFB4BAC4),          // Grok identity: xAI's monochrome, a light graphite on the dark palette
     ok = Color(0xFF4FB477),
     warn = Color(0xFFE0A93B),
     danger = Color(0xFFE5604D),
@@ -91,6 +93,7 @@ val LightPalette = Palette(
     codex = Color(0xFF1C8B82),
     codexPressed = Color(0xFF16706A),  // Codex accent pressed/active (issue #204)
     agy = Color(0xFF4F6794),           // AGY identity, darker for light-mode contrast
+    grok = Color(0xFF3B424D),          // Grok identity, dark graphite for light-mode contrast
     ok = Color(0xFF2E9E5B),
     warn = Color(0xFFB07D1C),
     danger = Color(0xFFC53D2B),
@@ -133,6 +136,7 @@ object Tok {
      *  mean "this is Codex" stay teal even when the global accent is terracotta. */
     val codex: Color get() = current.codex
     val agy: Color get() = current.agy
+    val grok: Color get() = current.grok
     val ok: Color get() = current.ok
     val warn: Color get() = current.warn
     val danger: Color get() = current.danger

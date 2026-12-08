@@ -263,6 +263,14 @@ fun SessionsHomeScreen(
                         }
                     }
 
+                    sections.firstOrNull { it.current && it.status == MachineStatus.ONLINE }
+                        ?.takeIf { repo.supportsAgent(AgentKind.GROK) }
+                        ?.let {
+                            item(key = "start_grok", contentType = "start_grok") {
+                                StartGrokSessionButton(repo, Modifier.padding(top = 8.dp))
+                            }
+                        }
+
                     item(key = "add_computer", contentType = "add_computer") {
                         AddComputerButton(
                             modifier = Modifier.padding(top = 12.dp),
@@ -289,6 +297,7 @@ private fun buildHomeSections(repo: PocketRepository): List<HomeMachineSectionUi
             val live = if (m.current) repo.tmuxStateFor(s.id) ?: s.state else s.state
             val agentKind = when (s.agent) {
                 "agy" -> AgentKind.AGY
+                "grok" -> AgentKind.GROK
                 "codex" -> AgentKind.CODEX
                 else -> AgentKind.CLAUDE
             }

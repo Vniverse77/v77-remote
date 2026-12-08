@@ -616,6 +616,7 @@ private fun ModelRow(m: UsageModel, max: Long) {
     val color = when (m.agent) {
         AgentKind.CODEX -> Tok.codex
         AgentKind.AGY -> Tok.agy
+        AgentKind.GROK -> Tok.grok
         AgentKind.CLAUDE -> Tok.accent
     }
     Column(Modifier.padding(vertical = 9.dp)) {

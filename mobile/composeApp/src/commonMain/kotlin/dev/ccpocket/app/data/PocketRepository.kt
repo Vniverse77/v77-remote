@@ -707,6 +707,8 @@ class PocketRepository(
     /** Every non-Claude backend owns a separate effort value, just like its model. Kept private so old call
      *  sites that bind [defaultEffort] continue to mean Claude until they explicitly become agent-aware. */
     private val defaultCodexEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_CODEX_EFFORT))
+    /** Grok's own effort (`reasoning_effort` low|medium|high|xhigh), scoped like Codex's. */
+    private val defaultGrokEffort = mutableStateOf(loadScopedDefaultEffort(K_DEFAULT_GROK_EFFORT))
 
     /**
      * One-time compatibility migration from the build where every backend read the same effort preference.
@@ -730,6 +732,7 @@ class PocketRepository(
         AgentKind.CLAUDE -> defaultEffort.value
         AgentKind.CODEX -> defaultCodexEffort.value
         AgentKind.AGY -> null
+        AgentKind.GROK -> defaultGrokEffort.value
     }
     /** Default Codex service tier for new sessions (`priority` = Fast); null follows the account default. */
     val defaultServiceTier = mutableStateOf(SecureStore.getString(K_DEFAULT_SERVICE_TIER)?.takeIf { it.isNotEmpty() })
@@ -742,12 +745,14 @@ class PocketRepository(
      *  agent in Settings must not erase the choice the user made for another backend. */
     private val defaultCodexModel = mutableStateOf(SecureStore.getString(K_DEFAULT_CODEX_MODEL)?.takeIf { it.isNotEmpty() })
     private val defaultAgyModel = mutableStateOf(SecureStore.getString(K_DEFAULT_AGY_MODEL)?.takeIf { it.isNotEmpty() })
+    private val defaultGrokModel = mutableStateOf(SecureStore.getString(K_DEFAULT_GROK_MODEL)?.takeIf { it.isNotEmpty() })
 
     fun defaultModelFor(agent: AgentKind): String? = when (agent) {
         // stored verbatim: a bare alias follows the CLI's own resolution, a full id is the user's explicit pin
         AgentKind.CLAUDE -> defaultModel.value
         AgentKind.CODEX -> defaultCodexModel.value
         AgentKind.AGY -> defaultAgyModel.value
+        AgentKind.GROK -> defaultGrokModel.value
     }
 
     /** Persisted context-window override (tokens) used as the usage statusline's denominator, or null to follow
@@ -1249,6 +1254,22 @@ class PocketRepository(
         tmuxLiveStates[id] ?: tmuxScreens[id]?.state ?: tmuxSessions.firstOrNull { it.id == id }?.state
     fun clearTmuxDialogRefusal(id: String) { tmuxDialogRefused.remove(id) }
     fun refreshTmux() = scope.launch { runCatching { send(dev.ccpocket.protocol.ListTmuxSessions) } }
+
+    /** A phone-started tmux session (grok) is on its way: the home screen shows a spinner on its button. */
+    val tmuxStarting = mutableStateOf(false)
+    /** Why the last start failed (daemon text), or null. */
+    val tmuxStartError = mutableStateOf<String?>(null)
+
+    /** Owner only: start [agent] (`grok`) in a new tmux session in [workdir] on this computer. */
+    fun startTmuxSession(agent: String, workdir: String) {
+        if (tmuxStarting.value) return
+        tmuxStarting.value = true
+        tmuxStartError.value = null
+        scope.launch {
+            runCatching { send(dev.ccpocket.protocol.StartTmuxSession(agent, workdir)) }
+                .onFailure { tmuxStarting.value = false; tmuxStartError.value = it.message }
+        }
+    }
     fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
         scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(id, text, key, enter)) } }
@@ -1320,6 +1341,7 @@ class PocketRepository(
         s.state?.let { if (tmuxLiveStates[s.id] != it) tmuxLiveStates[s.id] = it }
         val agent = when (s.agent) {
             "agy" -> AgentKind.AGY
+            "grok" -> AgentKind.GROK
             "codex" -> AgentKind.CODEX
             else -> AgentKind.CLAUDE
         }
@@ -2692,6 +2714,7 @@ class PocketRepository(
             AgentKind.CLAUDE -> error("handled above")
             AgentKind.CODEX -> defaultCodexEffort to K_DEFAULT_CODEX_EFFORT
             AgentKind.AGY -> return // AGY has no separate effort: the level is part of its model id
+            AgentKind.GROK -> defaultGrokEffort to K_DEFAULT_GROK_EFFORT
         }
         if (v == state.value) return
         state.value = v
@@ -2713,6 +2736,7 @@ class PocketRepository(
             AgentKind.CLAUDE -> defaultModel
             AgentKind.CODEX -> defaultCodexModel
             AgentKind.AGY -> defaultAgyModel
+            AgentKind.GROK -> defaultGrokModel
         }
         if (v == state.value) return
         state.value = v
@@ -2722,6 +2746,7 @@ class PocketRepository(
                 AgentKind.CLAUDE -> K_DEFAULT_MODEL
                 AgentKind.CODEX -> K_DEFAULT_CODEX_MODEL
                 AgentKind.AGY -> K_DEFAULT_AGY_MODEL
+                AgentKind.GROK -> K_DEFAULT_GROK_MODEL
             },
             v ?: "",
         )
@@ -3744,7 +3769,7 @@ class PocketRepository(
 
     /** What this build declares to the daemon. One definition, because it is sent from two places. */
     private fun clientCaps() =
-        ClientCaps(supportsAgents = listOf(AGENT_WIRE_AGY), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
+        ClientCaps(supportsAgents = listOf(AGENT_WIRE_AGY, dev.ccpocket.protocol.AGENT_WIRE_GROK), supportsApprovalV2 = true, supportsDiagnostics = true, supportsProjectPins = true, supportsManagedSessions = true, supportsToolOutcomes = true, maxFrameBytes = dev.ccpocket.app.net.RelayE2EConnection.MAX_FRAME_BYTES, supportsVoiceMemo = true, supportsSessionObservationV1 = true,
             // lean history (SLOW-LINK-RESILIENCE §6): both are promises about what the chat UI does, so they
             // follow the UI that is running — see [leanHistory]
             supportsImagePreviews = leanHistory, supportsShortHistoryWindow = leanHistory,
@@ -4183,6 +4208,11 @@ class PocketRepository(
                 }
             }
             is dev.ccpocket.protocol.TmuxStateReply -> {
+                if (tmuxStarting.value && (f.id.isEmpty() || f.id.startsWith("v77-grok:"))) {
+                    tmuxStarting.value = false
+                    tmuxStartError.value = if (f.ok) null else (f.error ?: "could not start the session")
+                    if (f.id.isEmpty()) return
+                }
                 tmuxSwitching.remove(f.id)
                 tmuxSwitchResult[f.id] = f
                 tmuxSwitchSeq[f.id] = (tmuxSwitchSeq[f.id] ?: 0) + 1
@@ -9495,6 +9525,8 @@ class PocketRepository(
         const val K_DEFAULT_MODEL = "default_session_model"   // SecureStore: Claude model id for new sessions ("" = CLI default)
         const val K_DEFAULT_CODEX_MODEL = "default_session_model_codex" // SecureStore: Codex model id for new sessions
         const val K_DEFAULT_AGY_MODEL = "default_session_model_agy" // SecureStore: AGY model id from `agy models`
+        const val K_DEFAULT_GROK_MODEL = "default_session_model_grok" // SecureStore: GROK model id from `grok models`
+        const val K_DEFAULT_GROK_EFFORT = "default_session_effort_grok" // SecureStore: GROK reasoning effort
         private val LEGACY_EFFORT_OPTIONS = listOf("low", "medium", "high", "xhigh", "max")
         const val K_CONTEXT_WINDOW_OVERRIDE = "context_window_override" // SecureStore: LEGACY global statusline denominator in tokens ("" = follow derived window); now the fallback tier under K_CONTEXT_WINDOW_OVERRIDES
         const val K_CONTEXT_WINDOW_OVERRIDES = "context_window_overrides" // SecureStore: TSV modelId\ttokens per line — per-model denominators (issue #169)

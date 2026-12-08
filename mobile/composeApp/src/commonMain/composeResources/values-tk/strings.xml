@@ -2279,6 +2279,13 @@
     <string name="tmux_mode_auto_desc">Howpsuz hereketleri awtomatiki tassykla</string>
     <string name="tmux_mode_bypass">Rugsatlary geçir</string>
     <string name="tmux_mode_bypass_desc">Ähli rugsat soraglaryny geçir — seresap ulanyň</string>
+    <string name="tmux_mode_read_only">Diňe okamak</string>
+    <string name="tmux_mode_read_only_desc">Soraglara jogap berýär, üýtgetme girizmeýär</string>
+    <string name="tmux_grok_model_note">Grok modelini kompýuterde üýtget: /model buýrugy her täze Grok sessiýasynyň deslapky bahasyny hem üýtgedýär.</string>
+    <string name="tmux_new_grok">Täze Grok sessiýasy</string>
+    <string name="tmux_new_grok_folder">Bu kompýuterdäki bukja</string>
+    <string name="tmux_new_grok_start">Başla</string>
+    <string name="tmux_new_grok_hint">Grok tmux-da deslapky tertipde işleýär: bir zat etmezden öň soraýar.</string>
     <string name="tmux_cmd_compact_desc">Kontekst boşatmak üçin söhbeti gysgalt</string>
     <string name="tmux_cmd_clear_desc">Söhbet taryhyny arassala</string>
     <string name="tmux_cmd_status_desc">Sessiýa we birikme ýagdaýyny görkez</string>

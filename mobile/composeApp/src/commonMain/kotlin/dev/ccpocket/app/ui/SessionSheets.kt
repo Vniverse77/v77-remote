@@ -134,7 +134,7 @@ internal enum class ModelCatalogNotice { LOADING, EMPTY, ERROR }
  *  picker must say which of the three states it is in rather than render a bare empty column. ZCode
  *  (#228) and dsh (#333) both read their catalogue off the live backend; Claude/Codex have fallbacks and
  *  OpenCode keeps its own older surface below. */
-private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.AGY)
+private val DYNAMIC_MODEL_CATALOG_AGENTS = setOf(AgentKind.AGY, AgentKind.GROK)
 
 /**
  * Whether typing an arbitrary model id can actually switch [agent] (issue #54's field, gated by #333).
@@ -283,7 +283,7 @@ fun modelLabelForAgent(agent: AgentKind?, model: String?): String {
     if (m.isEmpty()) return ""
     return when (agent ?: AgentKind.CLAUDE) {
         AgentKind.CLAUDE -> modelAlias(m)
-        AgentKind.CODEX, AgentKind.AGY -> m
+        AgentKind.CODEX, AgentKind.AGY, AgentKind.GROK -> m
     }
 }
 
@@ -903,6 +903,10 @@ internal fun modelChoicesFor(agent: AgentKind, daemonModels: List<String>?): Lis
     // list: an invented one would offer models the signed-in Google account cannot run.
     AgentKind.AGY -> (daemonModels ?: emptyList())
         .filter { isModelCompatibleWithAgent(AgentKind.AGY, it) }
+        .map { ModelChoice(it, it, it, "", false) }
+    // GROK: ids straight from `grok models` (grok-4.7, claude-opus-5-5 …); the effort is a separate choice.
+    AgentKind.GROK -> (daemonModels ?: emptyList())
+        .filter { isModelCompatibleWithAgent(AgentKind.GROK, it) }
         .map { ModelChoice(it, it, it, "", false) }
     // window pill derives from the protocol table, so registering a new alias THERE is the only edit
     AgentKind.CLAUDE -> CLAUDE_MODEL_OPTIONS.map { (name, alias) ->

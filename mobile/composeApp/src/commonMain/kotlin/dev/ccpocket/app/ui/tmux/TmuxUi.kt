@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -113,6 +114,7 @@ import dev.ccpocket.app.ui.voicePreviewText
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
 import dev.ccpocket.protocol.TMUX_MODE_ASK
+import dev.ccpocket.protocol.TMUX_MODE_READ_ONLY
 import dev.ccpocket.protocol.TMUX_MODE_AUTO
 import dev.ccpocket.protocol.TMUX_MODE_BYPASS
 import dev.ccpocket.protocol.TMUX_MODE_PLAN
@@ -193,6 +195,7 @@ fun tmuxModeWireLabel(modeId: String?): String? = when (modeId) {
     TMUX_MODE_PLAN -> stringResource(Res.string.tmux_mode_plan)
     TMUX_MODE_AUTO -> stringResource(Res.string.tmux_mode_auto)
     TMUX_MODE_BYPASS -> stringResource(Res.string.tmux_mode_bypass)
+    TMUX_MODE_READ_ONLY -> stringResource(Res.string.tmux_mode_read_only)
     else -> null
 }
 
@@ -202,6 +205,7 @@ fun tmuxModeWireIcon(modeId: String?): ImageVector = when (modeId) {
     TMUX_MODE_PLAN -> Icons.Rounded.Map
     TMUX_MODE_AUTO -> Icons.Rounded.Bolt
     TMUX_MODE_BYPASS -> Icons.Rounded.Warning
+    TMUX_MODE_READ_ONLY -> Icons.Rounded.Visibility
     else -> Icons.Outlined.Shield
 }
 
@@ -230,6 +234,7 @@ private fun tmuxModeWireCopy(modeId: String): Pair<StringResource, StringResourc
     TMUX_MODE_PLAN -> Res.string.tmux_mode_plan to Res.string.tmux_mode_plan_desc
     TMUX_MODE_AUTO -> Res.string.tmux_mode_auto to Res.string.tmux_mode_auto_desc
     TMUX_MODE_BYPASS -> Res.string.tmux_mode_bypass to Res.string.tmux_mode_bypass_desc
+    TMUX_MODE_READ_ONLY -> Res.string.tmux_mode_read_only to Res.string.tmux_mode_read_only_desc
     else -> Res.string.tmux_mode_ask to Res.string.tmux_mode_ask_desc
 }
 
@@ -820,6 +825,16 @@ private fun TmuxModelSheet(
 
             SheetInlineError(tracker.inlineError)
 
+            if (session.agent == "grok") {
+                // the daemon never types grok's /model: it would also change grok's default for every new session
+                Text(
+                    stringResource(Res.string.tmux_grok_model_note),
+                    color = Tok.tx2, fontSize = 14.sp,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+                return@Column
+            }
+
             if (!isAgy) {
                 val activeAlias = claudeModelAlias(state.modelId ?: state.model ?: repo.tmuxModelRaw(session.id))
                 val rows = remember(state.models, state.model) { claudeSheetModels(state.models, state.model) }
@@ -1045,7 +1060,11 @@ private fun TmuxCommandsSheet(
     onRun: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val commands = if (agent == "agy") AGY_COMMANDS else CLAUDE_COMMANDS
+    val commands = when (agent) {
+        "agy" -> AGY_COMMANDS
+        "grok" -> GROK_COMMANDS
+        else -> CLAUDE_COMMANDS
+    }
     PocketSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp)) {
             Text(
@@ -1362,6 +1381,13 @@ private val CLAUDE_COMMANDS = listOf(
     "/context" to Res.string.tmux_cmd_context_desc,
     "/resume" to Res.string.tmux_cmd_resume_desc,
     "/help" to Res.string.tmux_cmd_help_desc,
+)
+
+// grok 2.0.15's own utility commands (from its ACP `availableCommands`); never /always-approve or /dream.
+private val GROK_COMMANDS = listOf(
+    "/compact" to Res.string.tmux_cmd_compact_desc,
+    "/context" to Res.string.tmux_cmd_context_desc,
+    "/session-info" to Res.string.tmux_cmd_status_desc,
 )
 
 // Human-initiated utility commands only (never autonomous runners like /goal, /schedule, /swarm, /teamwork).

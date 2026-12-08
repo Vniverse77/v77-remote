@@ -2279,6 +2279,13 @@
     <string name="tmux_mode_auto_desc">Güvenli işlemleri otomatik onayla</string>
     <string name="tmux_mode_bypass">İzinleri atla</string>
     <string name="tmux_mode_bypass_desc">Tüm izin istemlerini atla — dikkatli kullan</string>
+    <string name="tmux_mode_read_only">Salt okunur</string>
+    <string name="tmux_mode_read_only_desc">Soruları yanıtlar, değişiklik yapmaz</string>
+    <string name="tmux_grok_model_note">Grok modelini bilgisayarda değiştir: /model komutu her yeni Grok oturumunun varsayılanını da değiştirir.</string>
+    <string name="tmux_new_grok">Yeni Grok oturumu</string>
+    <string name="tmux_new_grok_folder">Bu bilgisayardaki klasör</string>
+    <string name="tmux_new_grok_start">Başlat</string>
+    <string name="tmux_new_grok_hint">Grok tmux içinde varsayılan modda çalışır: bir şey yapmadan önce sorar.</string>
     <string name="tmux_cmd_compact_desc">Bağlam açmak için konuşmayı özetle</string>
     <string name="tmux_cmd_clear_desc">Konuşma geçmişini temizle</string>
     <string name="tmux_cmd_status_desc">Oturum ve bağlantı durumunu göster</string>
