@@ -61,6 +61,7 @@ import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.ui.RemoveDeviceDialog
 import dev.ccpocket.app.ui.RenameDeviceDialog
+import dev.ccpocket.app.ui.entryMeasure
 import dev.ccpocket.app.ui.resolve
 import dev.ccpocket.app.ui.session.Hairline
 import org.jetbrains.compose.resources.stringResource
@@ -84,8 +85,9 @@ fun ComputersSurface(
     onSwitch: (PairedDaemon) -> Unit,
     onAdd: () -> Unit,
 ) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
+        Modifier.entryMeasure().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
     ) {
         Spacer(Modifier.height(28.dp))
         EntryTitle(stringResource(Res.string.computers_title), null)
@@ -105,6 +107,7 @@ fun ComputersSurface(
         EntryRouteRow(stringResource(Res.string.computers_add), onClick = onAdd)
         Hairline()
         Spacer(Modifier.height(28.dp))
+    }
     }
 }
 

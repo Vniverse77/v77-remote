@@ -6,8 +6,8 @@ PC with `docker compose up -d`, then pair the phone app with a code.
 Images (multi-arch amd64 + arm64): `ghcr.io/vniverse77/v77-remote:<version>` / `:latest` (attach mode) and
 `:<version>-agents` / `:latest-agents` (Claude Code + Codex CLI included).
 
-> **Security.** Never expose ports 8765/8766 to the internet. Use Tailscale (or a LAN you trust). Every
-> connection also needs a paired phone: pairing code plus end-to-end encryption. The pairing port (8799)
+> **Security.** Never expose ports 8765/8766/18767 to the internet. Use Tailscale (or a LAN you trust). Every
+> connection also needs a paired client: pairing code plus end-to-end encryption. The pairing port (8799)
 > listens on the container's loopback only and is never published.
 
 ## Quickstart
@@ -19,7 +19,7 @@ Images (multi-arch amd64 + arm64): `ghcr.io/vniverse77/v77-remote:<version>` / `
    export PUID=$(id -u) PGID=$(id -g) HOST_HOME=$HOME
    docker compose --profile attach up -d      # or: --profile server
    ```
-3. Pair: `docker exec -it v77-remote v77-remote pair`, then scan the QR code or type the code in the app.
+3. Pair: `docker exec -it v77-remote v77-remote pair`, then scan the QR code or type the code in the phone app or the browser web UI at `http://<tailscale-ip>:18767`.
 
 ## Modes
 
@@ -44,17 +44,23 @@ itself. Without host networking (bridge), give the daemon the address to adverti
 | `V77_REMOTE_ADVERTISE_HOST` | Tailscale IP (100.x.y.z) or `*.ts.net` name the phone dials. Must be a tailnet host. |
 | `V77_REMOTE_BIND` | Interface to bind inside the container, usually `0.0.0.0`. Requires the variable above. |
 | `V77_REMOTE_NAME` | Name shown in the app. |
+| `V77_REMOTE_WEB_PORT` | Port for the bundled browser web UI (default `18767`; set `0` to disable). |
 | `V77_REMOTE_IDENTITY` | Identity file, default `/data/identity.json`. |
 | `PUID` / `PGID` | User the daemon runs as (default 1000). |
 
-Then publish the ports on the host's Tailscale IP only, e.g. `ports: ["100.64.0.5:8765:8765", "100.64.0.5:8766:8766"]`.
+Then publish the ports on the host's Tailscale IP only, e.g. `ports: ["100.64.0.5:8765:8765", "100.64.0.5:8766:8766", "100.64.0.5:18767:18767"]`.
 `pair` prints the advertised host, a code and a `v77remote://` link.
 
 | Port | Use |
 | --- | --- |
 | 8765 | Direct E2E listener (paired devices only) |
 | 8766 | Embedded broker used for pairing and relayed connections |
+| 18767 | Bundled browser web UI (`http://<tailscale-ip>:18767`, disable with `--web-port 0` / `V77_REMOTE_WEB_PORT=0`) |
 | 8799 | Pairing CLI, loopback inside the container (do not publish) |
+
+## Web UI
+
+Open `http://<tailscale-ip>:18767` from any device on your tailnet and pair with the host:port and 6-digit code from `docker exec -it v77-remote v77-remote pair`. End-to-end encryption runs in the browser over plain HTTP without requiring TLS. The browser stores its device identity and pairings in `localStorage` (per browser profile and origin).
 
 If you changed the pairing port, pass it to the CLI: `docker exec -it v77-remote v77-remote pair --pair-port 28799`. The code is valid for 120 s.
 

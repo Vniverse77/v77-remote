@@ -187,10 +187,11 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
                 summary = if (page != null) null else connectedToSummary(repo),
                 onBack = { if (page != null) category = null else onBack() },
             )
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState())
-                    .padding(horizontal = dev.ccpocket.app.theme.Space.gutter).padding(top = 8.dp, bottom = 28.dp),
-            ) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.readableMeasure().fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(horizontal = dev.ccpocket.app.theme.Space.gutter).padding(top = 8.dp, bottom = 28.dp),
+                ) {
                 when (page) {
                     null -> SettingsLanding(
                         repo,
@@ -221,6 +222,7 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
                         onExit = { onBack(); repo.disconnect() },
                     )
                 }
+            }
             }
         }
         AfterDictationSheets(repo, voiceSheet) { voiceSheet = it }
@@ -335,38 +337,43 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
         Text(stringResource(Res.string.text_size_sample), color = Tok.tx, fontSize = 14.sp * repo.fontScale.value)
     }
 
-    SectionLabel(stringResource(Res.string.notifications_section))
-    // (the upstream cloud-push "Notify when a task finishes" switch is gone: there is no FCM/relay push here)
-    // (no cloud push in V77 Remote: the push status row is intentionally not shown)
-    BackgroundNotifySection()
-
-    // The Whisper switch only where a native dictation engine exists to choose against (iOS) — elsewhere whisper is
-    // already the only voice path and the toggle would be a no-op. "After dictation" (voice input v2) on the phone
-    // apps, under it; on Android it is the section's one row.
-    val nativeEngine = NativeDictation.available
-    if (nativeEngine || afterDictation) {
-        SectionLabel(stringResource(Res.string.voice_section))
-        if (nativeEngine) {
-            ToggleRow(
-                label = stringResource(Res.string.voice_use_whisper),
-                sub = stringResource(Res.string.voice_use_whisper_sub),
-                checked = repo.voiceWhisper.value,
-                onChange = { repo.setVoiceWhisper(it) },
-            )
-        }
-        if (afterDictation) {
-            AfterDictationRow(repo.effectiveAfterDictation(), topHairline = !nativeEngine, onClick = onAfterDictation)
-        }
+    if (dev.ccpocket.app.push.BackgroundNotify.platform != null) {
+        SectionLabel(stringResource(Res.string.notifications_section))
+        // (the upstream cloud-push "Notify when a task finishes" switch is gone: there is no FCM/relay push here)
+        // (no cloud push in V77 Remote: the push status row is intentionally not shown)
+        BackgroundNotifySection()
     }
 
-    // Experimental: voice memo → tasks. Off by default; the switch only enables the entry — it records,
-    // uploads and dispatches nothing by itself.
-    SectionLabel(stringResource(Res.string.memo_host_experimental_section))
-    val memoReadiness by repo.memoHost.readiness.collectAsState()
-    dev.ccpocket.app.ui.memo.MemoExperimentalSection(
-        readiness = memoReadiness,
-        onToggle = { repo.setMemoFeature(it) },
-    )
+    val caps = dev.ccpocket.app.platformCapabilities()
+    if (caps.voiceInput) {
+        // The Whisper switch only where a native dictation engine exists to choose against (iOS) — elsewhere whisper is
+        // already the only voice path and the toggle would be a no-op. "After dictation" (voice input v2) on the phone
+        // apps, under it; on Android it is the section's one row.
+        val nativeEngine = NativeDictation.available
+        if (nativeEngine || afterDictation) {
+            SectionLabel(stringResource(Res.string.voice_section))
+            if (nativeEngine) {
+                ToggleRow(
+                    label = stringResource(Res.string.voice_use_whisper),
+                    sub = stringResource(Res.string.voice_use_whisper_sub),
+                    checked = repo.voiceWhisper.value,
+                    onChange = { repo.setVoiceWhisper(it) },
+                )
+            }
+            if (afterDictation) {
+                AfterDictationRow(repo.effectiveAfterDictation(), topHairline = !nativeEngine, onClick = onAfterDictation)
+            }
+        }
+
+        // Experimental: voice memo → tasks. Off by default; the switch only enables the entry — it records,
+        // uploads and dispatches nothing by itself.
+        SectionLabel(stringResource(Res.string.memo_host_experimental_section))
+        val memoReadiness by repo.memoHost.readiness.collectAsState()
+        dev.ccpocket.app.ui.memo.MemoExperimentalSection(
+            readiness = memoReadiness,
+            onToggle = { repo.setMemoFeature(it) },
+        )
+    }
 }
 
 // ══ Agent & session defaults ═══════════════════════════════════════════════════════════════════════
@@ -737,7 +744,7 @@ private fun SecurityPage(repo: PocketRepository) {
     }
 
     // Security (issue #109): the app's own access controls.
-    SecurityGroup(repo.appLock)
+    if (dev.ccpocket.app.platformCapabilities().appLock) SecurityGroup(repo.appLock)
 }
 
 // ══ Support & about ════════════════════════════════════════════════════════════════════════════════
@@ -892,14 +899,14 @@ private fun AppUpdateDialog(status: VersionStatus, onDismiss: () -> Unit) {
             when (route) {
                 AppUpdateRoute.IOS_STORE -> openWebUrl(APP_STORE_URL)
                 AppUpdateRoute.ANDROID_DOWNLOAD -> openWebUrl(RELEASES_URL)
-                AppUpdateRoute.DESKTOP_IN_APP -> Unit
+                AppUpdateRoute.DESKTOP_IN_APP, AppUpdateRoute.WEB -> Unit
             }
         }) { Text(stringResource(when (route) {
             AppUpdateRoute.IOS_STORE -> Res.string.updates_app_ios
             AppUpdateRoute.ANDROID_DOWNLOAD -> Res.string.updates_app_android
-            AppUpdateRoute.DESKTOP_IN_APP -> Res.string.close
+            AppUpdateRoute.DESKTOP_IN_APP, AppUpdateRoute.WEB -> Res.string.close
         })) } },
-        dismissButton = { if (route != AppUpdateRoute.DESKTOP_IN_APP) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { if (route != AppUpdateRoute.DESKTOP_IN_APP && route != AppUpdateRoute.WEB) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -964,7 +971,7 @@ private fun AppUpdateGuidance() {
             ManualLinkRow(stringResource(Res.string.updates_app_android), RELEASES_URL) { openWebUrl(RELEASES_URL) }
         AppUpdateRoute.IOS_STORE ->
             ManualLinkRow(stringResource(Res.string.updates_app_ios), stringResource(Res.string.updates_app_ios_note)) { openWebUrl(APP_STORE_URL) }
-        AppUpdateRoute.DESKTOP_IN_APP -> Text(
+        AppUpdateRoute.DESKTOP_IN_APP, AppUpdateRoute.WEB -> Text(
             stringResource(Res.string.updates_app_desktop),
             color = Tok.tx2, fontSize = 12.5.sp, lineHeight = 18.sp,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

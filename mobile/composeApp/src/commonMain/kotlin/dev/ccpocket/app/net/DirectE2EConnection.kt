@@ -62,8 +62,10 @@ class DirectE2EConnection(
 ) {
     private val client = HttpClient {
         install(WebSockets) {
-            pingIntervalMillis = 20_000
-            maxFrameSize = MAX_FRAME_BYTES // big history replays travel this path too (matches relay cap; see RelayE2EConnection)
+            if (dev.ccpocket.app.platformCapabilities().wsNativePingAndFrameCap) {
+                pingIntervalMillis = 20_000
+                maxFrameSize = MAX_FRAME_BYTES // big history replays travel this path too (matches relay cap; see RelayE2EConnection)
+            }
         }
     }
     private val outbox = ScopedOutbox()

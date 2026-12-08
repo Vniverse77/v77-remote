@@ -150,9 +150,12 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
     // computer yet"), so system back reaches it rather than dropping out of the app.
     else dev.ccpocket.app.SystemBackHandler(enabled = true) { showOnboarding = true }
 
+    val caps = dev.ccpocket.app.platformCapabilities()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
+        Modifier.entryMeasure().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
     ) {
+        if (LocalWideLayout.current) Spacer(Modifier.height(20.dp))
         // the way back to step 1. Not shown while ADDING, where Cancel below already owns the back path and
         // a second one would offer two different retreats from the same screen. The column pads a gutter; the
         // target is pulled back onto the phone's shared 4 dp inset.
@@ -195,13 +198,13 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
             repo, verifying = verifying, failure = failure, complete = complete,
             onTryAgain = { code = ""; repo.clearPairFailure() },
             onRetry = { repo.clearPairFailure(); if (complete) pairNow() },
-            onScan = { scanning = true },
+            onScan = if (caps.qrScanner) ({ scanning = true }) else null,
             onPasteLink = { repo.clearPairFailure(); showPaste = true },
         )
 
         // ── alternatives: peers below one hairline, in the order they are actually reached for ──
         Spacer(Modifier.height(22.dp))
-        EntryRouteRow(stringResource(Res.string.pair_route_scan)) { scanning = true }
+        if (caps.qrScanner) EntryRouteRow(stringResource(Res.string.pair_route_scan)) { scanning = true }
         EntryRouteRow(stringResource(Res.string.pair_route_paste), expanded = showPaste) { showPaste = !showPaste }
         if (showPaste) {
             OutlinedTextField(
@@ -239,6 +242,7 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
         EntryQuietAction(stringResource(Res.string.pair_demo), Modifier.padding(top = Metric.gapXs)) { repo.enterDemo() }
         Spacer(Modifier.height(28.dp))
     }
+    }
 }
 
 /**
@@ -263,8 +267,9 @@ internal fun PairScanRoute(
     // a guess between two, with the platform's own message shown underneath when it gave one.
     var failure by remember { mutableStateOf<String?>(null) }
     var handled by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
+        Modifier.entryMeasure().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
     ) {
         BackTarget(onBack, Modifier.offset(x = 4.dp - Metric.gutter).padding(top = Metric.gapXs))
         EntryTitle(stringResource(Res.string.scan_title), null, Modifier.padding(top = Metric.gapS))
@@ -297,6 +302,7 @@ internal fun PairScanRoute(
         EntryLabel(stringResource(Res.string.pair_on_computer), Modifier.padding(top = 22.dp, bottom = Metric.gapS))
         CopyableCommand(PAIR_COMMAND)
         Spacer(Modifier.height(28.dp))
+    }
     }
 }
 
@@ -492,7 +498,7 @@ private fun PairStatusRegion(
     complete: Boolean,
     onTryAgain: () -> Unit,
     onRetry: () -> Unit,
-    onScan: () -> Unit,
+    onScan: (() -> Unit)?,
     onPasteLink: () -> Unit,
 ) {
     val top = Modifier.padding(top = Metric.gapL)
@@ -543,7 +549,9 @@ private fun PairStatusRegion(
                 top,
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metric.gapS)) {
-                    EntrySecondaryButton(stringResource(Res.string.pair_route_scan), Modifier.weight(1f)) { onScan() }
+                    if (onScan != null) {
+                        EntrySecondaryButton(stringResource(Res.string.pair_route_scan), Modifier.weight(1f)) { onScan() }
+                    }
                     EntrySecondaryButton(stringResource(Res.string.pair_route_paste), Modifier.weight(1f)) { onPasteLink() }
                 }
             }

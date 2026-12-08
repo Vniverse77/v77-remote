@@ -410,14 +410,16 @@ fun TmuxComposer(
                     }
                 }
 
-                val voiceDesc = stringResource(Res.string.tmux_voice_input)
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Tok.raised)
-                        .clickable(role = Role.Button) { repo.startVoice() }
-                        .semantics { contentDescription = voiceDesc },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(MicIcon, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
+                if (dev.ccpocket.app.platformCapabilities().voiceInput) {
+                    val voiceDesc = stringResource(Res.string.tmux_voice_input)
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Tok.raised)
+                            .clickable(role = Role.Button) { repo.startVoice() }
+                            .semantics { contentDescription = voiceDesc },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MicIcon, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
+                    }
                 }
 
                 val canSend = (composer.text.isNotBlank() || hasReady || hasLanded) && !uploadsBusy && !compressing

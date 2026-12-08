@@ -1,8 +1,5 @@
 package dev.ccpocket.protocol.e2e
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.algorithms.SHA256
-
 /**
  * The human-comparable fingerprint of a pairing static key: a phone's or desktop App's DEVICE key, or a
  * daemon's identity E2E key (the "computer" fingerprint). `pairlet devices` prints one per paired device
@@ -29,11 +26,10 @@ import dev.whyoleg.cryptography.algorithms.SHA256
 object PairingFingerprint {
     const val BYTES = 10
     private val DOMAIN = "pairlet/pairing-fingerprint/v1".encodeToByteArray()
-    private val hasher by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
 
     /** The fingerprint of [publicRaw] (the raw key bytes, not base64). */
     fun of(publicRaw: ByteArray): String {
-        val digest = hasher.hashBlocking(DOMAIN + byteArrayOf(0) + publicRaw)
+        val digest = PlatformCrypto.sha256(DOMAIN + byteArrayOf(0) + publicRaw)
         val hex = StringBuilder(BYTES * 2)
         for (i in 0 until BYTES) {
             val v = digest[i].toInt() and 0xff

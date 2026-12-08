@@ -37,4 +37,8 @@ internal suspend fun sendOrDie(block: suspend () -> Unit) {
  * Cancel it in the connect loop's `finally` alongside the writer. Shared by both connection classes.
  */
 internal fun DefaultClientWebSocketSession.launchHeartbeat(): Job =
-    launch { while (true) { delay(PING_INTERVAL_MS); sendOrDie { outgoing.send(WsFrame.Ping(ByteArray(0))) } } }
+    if (dev.ccpocket.app.platformCapabilities().wsNativePingAndFrameCap) {
+        launch { while (true) { delay(PING_INTERVAL_MS); sendOrDie { outgoing.send(WsFrame.Ping(ByteArray(0))) } } }
+    } else {
+        launch { }
+    }

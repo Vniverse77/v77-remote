@@ -396,8 +396,14 @@ fun App(scope: CoroutineScope) {
             // above it; plain full-screen routes reserve it via [NavBarPadded]. Padding the whole tree
             // with systemBars here is what used to stack a dead 34dp band UNDER every screen's own
             // bottom padding on iPhone/gesture-nav phones.
-            Column(
+            val shellModifier = if (LocalWideLayout.current) {
+                Modifier.widthIn(max = SHELL_MEASURE_MAX).fillMaxSize()
+            } else {
                 Modifier.fillMaxSize()
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                shellModifier
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .imePadding()
                     .then(coveredContent),
@@ -443,7 +449,10 @@ fun App(scope: CoroutineScope) {
                                     addingDevice = repo.addingDevice.value,
                                 )
                             ) {
-                                dev.ccpocket.app.ui.entry.EntryLanding.FIRST_RUN_CONNECT -> PairingScreen(repo, firstRun = true)
+                                dev.ccpocket.app.ui.entry.EntryLanding.FIRST_RUN_CONNECT -> PairingScreen(
+                                    repo,
+                                    firstRun = !dev.ccpocket.app.platformCapabilities().skipInstallOnboarding,
+                                )
                                 dev.ccpocket.app.ui.entry.EntryLanding.PAIR -> PairingScreen(repo)
                                 dev.ccpocket.app.ui.entry.EntryLanding.COMPUTERS -> ConnectScreen(repo)
                             }
@@ -484,6 +493,7 @@ fun App(scope: CoroutineScope) {
                         }
                     }
                 }
+            }
             }
             // a permission decision never needs typing — drop the keyboard so the sheet isn't cramped
             val rootFocus = LocalFocusManager.current
@@ -1971,7 +1981,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     },
                     onOpenSheet = { tmuxSheet = it },
-                    modifier = Modifier.readableMeasure(),
+                    modifier = Modifier.align(wideColumnAlignment).readableMeasure(),
                 )
             } else {
                 val hasReady = repo.hasReadyImages()
@@ -2172,9 +2182,13 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     // the ordinary composer offers it in every state it is shown — idle, staged,
                                     // uploading, and mid-turn with nothing typed, which is precisely when you
                                     // want to dictate the message the ribbon above promises to queue.
-                                    trailingAction = {
-                                        val retry = failed != null || stillWaiting
-                                        VoiceActionButton(retry) { if (retry) repo.retryVoice() else repo.startVoice() }
+                                    trailingAction = if (dev.ccpocket.app.platformCapabilities().voiceInput) {
+                                        {
+                                            val retry = failed != null || stillWaiting
+                                            VoiceActionButton(retry) { if (retry) repo.retryVoice() else repo.startVoice() }
+                                        }
+                                    } else {
+                                        null
                                     },
                                 )
                                 // one tap to any other session you're juggling, across projects (issue #165).

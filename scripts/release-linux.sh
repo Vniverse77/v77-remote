@@ -22,13 +22,18 @@ case "$(uname -m)" in
   *)             ARCH="$(uname -m)" ;;
 esac
 
-echo "==> gradle build + jpackage (bundled JRE)"
+echo "==> gradle build web UI + jpackage (bundled JRE)"
 # The repo's gradle.properties pins org.gradle.java.home to the Mac dev box's Homebrew JDK,
 # which doesn't exist on Linux. Override it from JAVA_HOME when set (CI / a Linux user's JDK);
 # fall back to the committed pin when JAVA_HOME is unset (the Mac dev's local convenience).
-./gradlew :daemon:packageDaemon -q -PappVersion="$VERSION" ${JAVA_HOME:+-Dorg.gradle.java.home="$JAVA_HOME"}
+./gradlew :mobile:composeApp:wasmJsBrowserDistribution :daemon:packageDaemon -q -PappVersion="$VERSION" ${JAVA_HOME:+-Dorg.gradle.java.home="$JAVA_HOME"}
 APP="$ROOT/daemon/build/jpackage/v77-remote-daemon"
+WEB_DIST="$ROOT/mobile/composeApp/build/dist/wasmJs/productionExecutable"
 [ -d "$APP" ] || { echo "ERROR: jpackage output not found at $APP"; exit 1; }
+[ -f "$WEB_DIST/index.html" ] || { echo "ERROR: web UI build output not found at $WEB_DIST"; exit 1; }
+rm -rf "$APP/lib/web"
+mkdir -p "$APP/lib/web"
+cp -r "$WEB_DIST/." "$APP/lib/web/"
 
 echo "==> tarball + checksum"
 OUT="v77-remote-daemon-${VERSION}-linux-${ARCH}.tar.gz"

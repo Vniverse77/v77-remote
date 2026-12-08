@@ -1,39 +1,15 @@
-@file:OptIn(DelicateCryptographyApi::class)
-
 package dev.ccpocket.protocol.e2e
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.DelicateCryptographyApi
-import dev.whyoleg.cryptography.algorithms.AES
-import dev.whyoleg.cryptography.algorithms.EC
-import dev.whyoleg.cryptography.algorithms.ECDH
-import dev.whyoleg.cryptography.algorithms.HMAC
-import dev.whyoleg.cryptography.algorithms.SHA256
-
 /**
- * Multiplatform crypto primitives for the end-to-end channel, backed by cryptography-kotlin (JDK on
- * JVM/Android, CryptoKit on iOS). Suite: P-256 ECDH + HKDF(HMAC-SHA256) + AES-256-GCM.
- *
- * (P-256 rather than X25519 only because this is the curve cryptography-kotlin exposes in the version
- * whose Kotlin/Native klib is consumable by the project's Kotlin 2.1.21; the handshake construction is
- * curve-agnostic.)
+ * Multiplatform crypto primitives for the end-to-end channel, backed by cryptography-kotlin on
+ * JVM/Android/iOS and pure-Kotlin P-256 + SHA-256 + AES-256-GCM on wasmJs (so plain HTTP tailnet
+ * browser sessions work without WebCrypto subtle). Suite: P-256 ECDH + HKDF(HMAC-SHA256) + AES-256-GCM.
  */
 object E2ECrypto {
-    private val provider = CryptographyProvider.Default
-    private val ecdh get() = provider.get(ECDH)
-    private val aes get() = provider.get(AES.GCM)
-    private val hmac get() = provider.get(HMAC)
-
     /** P-256 keypair as raw bytes: private = 32-byte scalar, public = 65-byte uncompressed point. */
     class KeyPair(val privateRaw: ByteArray, val publicRaw: ByteArray)
 
-    fun generateKeyPair(): KeyPair {
-        val kp = ecdh.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
-        return KeyPair(
-            privateRaw = kp.privateKey.encodeToByteArrayBlocking(EC.PrivateKey.Format.RAW),
-            publicRaw = kp.publicKey.encodeToByteArrayBlocking(EC.PublicKey.Format.RAW),
-        )
-    }
+    fun generateKeyPair(): KeyPair = PlatformCrypto.generateKeyPair()
 
     /** A raw uncompressed P-256 point is 65 bytes: the `0x04` prefix plus two 32-byte coordinates. */
     const val PUBLIC_KEY_SIZE = 65
@@ -62,11 +38,8 @@ object E2ECrypto {
     }
 
     /** ECDH: raw 32-byte shared secret from our private key and the peer's public key. */
-    fun agree(privateRaw: ByteArray, peerPublicRaw: ByteArray): ByteArray {
-        val priv = ecdh.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.RAW, privateRaw)
-        val pub = ecdh.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.RAW, peerPublicRaw)
-        return priv.sharedSecretGenerator().generateSharedSecretToByteArrayBlocking(pub)
-    }
+    fun agree(privateRaw: ByteArray, peerPublicRaw: ByteArray): ByteArray =
+        PlatformCrypto.agree(privateRaw, peerPublicRaw)
 
     /** HKDF-SHA256 (RFC 5869) built on HMAC, to avoid the value-class output-size API. */
     fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
@@ -84,15 +57,12 @@ object E2ECrypto {
 
     /** AES-256-GCM seal. [nonce] is 12 bytes; returns ciphertext‖tag. */
     fun seal(key: ByteArray, nonce: ByteArray, plaintext: ByteArray, aad: ByteArray): ByteArray =
-        gcm(key).encryptWithIvBlocking(nonce, plaintext, aad)
+        PlatformCrypto.aesGcmSeal(key, nonce, plaintext, aad)
 
     /** AES-256-GCM open. Returns null on any authentication/format failure. */
     fun open(key: ByteArray, nonce: ByteArray, ciphertext: ByteArray, aad: ByteArray): ByteArray? =
-        runCatching { gcm(key).decryptWithIvBlocking(nonce, ciphertext, aad) }.getOrNull()
-
-    private fun gcm(key: ByteArray) =
-        aes.keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key).cipher()
+        PlatformCrypto.aesGcmOpen(key, nonce, ciphertext, aad)
 
     private fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray =
-        hmac.keyDecoder(SHA256).decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, key).signatureGenerator().generateSignatureBlocking(data)
+        PlatformCrypto.hmacSha256(key, data)
 }

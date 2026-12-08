@@ -51,9 +51,30 @@ kotlin {
             isStatic = true
         }
     }
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs {
+        outputModuleName.set("v77-remote-web")
+        browser {
+            commonWebpackConfig {
+                outputFileName = "v77-remote-web.js"
+            }
+            testTask { enabled = false }
+        }
+        binaries.executable()
+    }
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         val desktopMain by getting
+        val nonWasmMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.highlights) // syntax highlighting for chat code blocks (no wasmJs artifact at 1.0.0)
+            }
+        }
+        androidMain.get().dependsOn(nonWasmMain)
+        desktopMain.dependsOn(nonWasmMain)
+        iosMain.get().dependsOn(nonWasmMain)
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -68,7 +89,9 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.websockets)
-            implementation(libs.highlights) // syntax highlighting for chat code blocks (issue #51); Android consumes its jvm variant
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)

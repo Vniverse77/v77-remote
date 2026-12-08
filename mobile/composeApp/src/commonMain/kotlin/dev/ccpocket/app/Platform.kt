@@ -23,9 +23,20 @@ expect fun supportPlatformLabel(): String
  * point at its listing), and [ANDROID_DOWNLOAD] reuses the existing release page rather than opening a
  * second distribution channel. The desktop app has its own in-app updater (Settings ▸ About).
  */
-enum class AppUpdateRoute { ANDROID_DOWNLOAD, IOS_STORE, DESKTOP_IN_APP }
+enum class AppUpdateRoute { ANDROID_DOWNLOAD, IOS_STORE, DESKTOP_IN_APP, WEB }
 
 expect fun appUpdateRoute(): AppUpdateRoute
+
+/** Platform feature gates so browser/web builds cleanly hide unsupported native entries. */
+data class PlatformCapabilities(
+    val qrScanner: Boolean = true,
+    val voiceInput: Boolean = true,
+    val appLock: Boolean = true,
+    val skipInstallOnboarding: Boolean = false,
+    val wsNativePingAndFrameCap: Boolean = true,
+)
+
+expect fun platformCapabilities(): PlatformCapabilities
 
 /**
  * Preview/recording mode for producing App Store preview videos (see marketing/preview). When on, the

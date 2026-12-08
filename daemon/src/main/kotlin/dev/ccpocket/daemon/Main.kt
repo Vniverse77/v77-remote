@@ -28,8 +28,11 @@ import dev.ccpocket.daemon.relay.LoopbackPair
 import dev.ccpocket.daemon.relay.LoopbackStatus
 import dev.ccpocket.daemon.relay.PairLoopback
 import dev.ccpocket.daemon.relay.RelayClient
+import dev.ccpocket.daemon.server.DEFAULT_WEB_PORT
 import dev.ccpocket.daemon.server.DaemonServer
 import dev.ccpocket.daemon.server.LanE2E
+import dev.ccpocket.daemon.server.WebUiAssets
+import dev.ccpocket.daemon.server.WebUiServer
 import dev.ccpocket.daemon.service.ServiceInstaller
 import dev.ccpocket.daemon.util.QrTerminal
 import dev.ccpocket.protocol.PocketJson
@@ -187,6 +190,11 @@ internal class RunCmd(
     private val advertiseHostOpt by option("--advertise-host", envvar = "V77_REMOTE_ADVERTISE_HOST",
         help = "container/NAT setups: the Tailscale IP or *.ts.net name the phone should dial when this process cannot see a tailscale interface")
     private val pairPort by option("--pair-port", help = "loopback port for the `pair` command").int().default(8799)
+    private val webPort by option(
+        "--web-port",
+        envvar = "V77_REMOTE_WEB_PORT",
+        help = "port for the bundled browser web UI (default $DEFAULT_WEB_PORT; 0 disables)",
+    ).int().default(DEFAULT_WEB_PORT)
     private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
     private val autoUpdate by option(
         "--auto-update",
@@ -197,6 +205,7 @@ internal class RunCmd(
 
     override fun run() {
         // Before the single-instance check, so a refused `--local` never probes or takes over a running daemon.
+        if (webPort !in 0..65535) throw com.github.ajalt.clikt.core.CliktError("--web-port must be between 0 and 65535")
         if (removedLocal) throw com.github.ajalt.clikt.core.CliktError(
             "`run --local` (unencrypted LAN mode) has been removed: it had no pairing, no authentication and no encryption.\n" +
                 "Use `v77-remote run` (relay mode) and pair with `v77-remote pair`. Paired devices on the same network still connect " +
@@ -345,6 +354,23 @@ internal class RunCmd(
                         dev.ccpocket.observability.Stage.CONNECT, dev.ccpocket.observability.ErrorCode.UNAVAILABLE, it,
                         dev.ccpocket.observability.SafeMetrics(resultQuality = dev.ccpocket.observability.ResultQuality.FALLBACK))
                     echo("direct listener failed to bind $directBind:$port (${it.message}) — relay only") }
+        }
+        if (webPort == 0) {
+            echo("web UI: disabled (--web-port 0)")
+        } else {
+            val webBind = adv?.bind ?: tailIp ?: dev.ccpocket.daemon.net.TailscaleNet.findIpv4()
+            val webHost = adv?.advertise ?: webBind
+            val webDir = WebUiAssets.resolveWebDir()
+            when {
+                webDir == null -> echo("web UI: static files not found in lib/web — disabled")
+                webBind == null -> echo("web UI: no Tailscale address — disabled")
+                else -> {
+                    val startWeb = { WebUiServer(webBind, webPort, webDir).start() }
+                    runCatching { if (tookOver) SingleInstance.retryBind(bind = startWeb) else startWeb() }
+                        .onSuccess { echo("web UI on http://$webHost:$webPort (bind=$webBind)") }
+                        .onFailure { echo("web UI failed to bind $webBind:$webPort (${it.message}) — continuing without web UI") }
+                }
+            }
         }
         // Windows: if we're not yet registered as a logon background service, self-install so closing this
         // window no longer takes the daemon offline (issue #16). No-op on macOS/Linux and when already set up.

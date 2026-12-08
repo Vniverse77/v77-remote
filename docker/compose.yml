@@ -14,6 +14,7 @@ x-common: &common
     PUID: ${PUID:-1000}          # run `id -u` / `id -g` on the host
     PGID: ${PGID:-1000}
     V77_REMOTE_NAME: ${V77_REMOTE_NAME:-My server}   # name shown in the app
+    V77_REMOTE_WEB_PORT: ${V77_REMOTE_WEB_PORT:-18767} # web UI port (0 disables)
 
 services:
   # a) ATTACH MODE: your agents (Claude Code, Codex, agy) run on the host inside tmux; the container
@@ -42,7 +43,7 @@ services:
     network_mode: host
     # Option 2 (no host Tailscale visibility): remove network_mode, publish ports bound to the host's
     # Tailscale IP, and tell the daemon what to advertise:
-    #   ports: ["${TS_IP}:8765:8765", "${TS_IP}:8766:8766"]
+    #   ports: ["${TS_IP}:8765:8765", "${TS_IP}:8766:8766", "${TS_IP}:18767:18767"]
     #   environment: { V77_REMOTE_BIND: 0.0.0.0, V77_REMOTE_ADVERTISE_HOST: "${TS_IP}" }
     volumes:
       - v77-data:/data
