@@ -44,11 +44,16 @@ enum class AgentKind {
     @SerialName("claude") CLAUDE,
     @SerialName("codex") CODEX,
     @SerialName("agy") AGY,
+    @SerialName("grok") GROK,
 }
 
 /** Google Antigravity CLI (`agy acp`). Same post-baseline contract as the others above. HUMAN-ONLY: the daemon never
  * sends an agy prompt that a person did not type (no queue, redelivery, schedule or retry). */
 const val AGENT_WIRE_AGY = "agy"
+
+/** xAI Grok Build CLI (`grok agent stdio`, ACP v1). Post-baseline like [AGENT_WIRE_AGY]: a client that does not list it
+ *  in [ClientCaps.supportsAgents] never receives a GROK row. */
+const val AGENT_WIRE_GROK = "grok"
 
 /** Agent backends this daemon build knows how to route. Unlike [ClientCaps] (app -> daemon), this
  * list is advertised in [DaemonInfo] so a newer app never sends a post-baseline enum value to an
@@ -58,6 +63,7 @@ val DAEMON_SUPPORTED_AGENT_WIRES = listOf(
     "claude",
     "codex",
     AGENT_WIRE_AGY,
+    AGENT_WIRE_GROK,
 )
 
 /** Last-resort Codex presets when the daemon cannot read Codex's own model cache. The normal picker is
@@ -85,6 +91,8 @@ fun isModelCompatibleWithAgent(agent: AgentKind, model: String?): Boolean {
         AgentKind.CODEX -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
         // AGY: ids come from `agy models` (e.g. gemini-4-neon-high, claude-sonnet-5-5-low); only Claude aliases are meaningless.
         AgentKind.AGY -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
+        // GROK: ids come from `grok models` / the ACP model list (grok-4.7, claude-opus-5-5, gpt-6.2-sol, ...).
+        AgentKind.GROK -> m.lowercase() !in CLAUDE_MODEL_ALIAS_IDS
         AgentKind.CLAUDE -> true // gateway users run arbitrary ids, slashed OpenRouter-style included
     }
 }

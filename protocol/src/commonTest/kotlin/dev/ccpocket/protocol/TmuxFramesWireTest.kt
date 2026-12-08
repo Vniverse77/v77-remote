@@ -35,4 +35,14 @@ class TmuxFramesWireTest {
         val w: ToDaemon = WatchTmuxDialogs
         assertEquals(w, json.decodeFromString<ToDaemon>(json.encodeToString(ToDaemon.serializer(), w)))
     }
+
+    @Test fun grokStartFrameAndAgentKindHavePinnedWireNames() {
+        val start: ToDaemon = StartTmuxSession(agent = "grok", workdir = "~/project")
+        val wire = json.encodeToString(ToDaemon.serializer(), start)
+        assertEquals(start, json.decodeFromString<ToDaemon>(wire))
+        assertEquals(true, wire.contains("pocket/tmux.start"))
+        assertEquals("\"grok\"", json.encodeToString(AgentKind.serializer(), AgentKind.GROK))
+        assertEquals(true, AGENT_WIRE_GROK in DAEMON_SUPPORTED_AGENT_WIRES)
+        assertEquals("read_only", TMUX_MODE_READ_ONLY)
+    }
 }

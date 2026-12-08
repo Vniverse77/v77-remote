@@ -24,7 +24,7 @@ data class TmuxSession(
     val label: String,
     val socket: String,
     val session: String,
-    /** `claude`, `agy` or null when the socket is not a known agent session. */
+    /** `claude`, `agy`, `grok` or null when the socket is not a known agent session. */
     val agent: String? = null,
     /** Another terminal is attached to it right now. */
     val attached: Boolean = false,
@@ -45,6 +45,8 @@ const val TMUX_MODE_ACCEPT_EDITS = "accept_edits"
 const val TMUX_MODE_PLAN = "plan"
 const val TMUX_MODE_AUTO = "auto"
 const val TMUX_MODE_BYPASS = "bypass"
+/** Grok's read-only "Ask" mode (answers questions, makes no edits). Not the same as [TMUX_MODE_ASK] (= ask before acting). */
+const val TMUX_MODE_READ_ONLY = "read_only"
 
 /**
  * What the daemon could read off an agent pane (footer / header) and its transcript. Every field is null/false
@@ -173,6 +175,16 @@ data class SetTmuxMode(val id: String, val mode: String) : ToDaemon
 @Serializable
 @SerialName("pocket/tmux.choose")
 data class ChooseTmuxOption(val id: String, val index: Int) : ToDaemon
+
+/**
+ * phone -> daemon, owner only: start a new agent session inside tmux on this computer (today only [agent] `grok`).
+ * The daemon runs the agent on its own tmux socket (`tmux -L v77-<agent>`) in [workdir], never with a bypass /
+ * always-approve flag. Reply: one [TmuxStateReply] whose [TmuxStateReply.id] is the new session's id; the session
+ * then shows up in [TmuxSessions] like the always-on ones.
+ */
+@Serializable
+@SerialName("pocket/tmux.start")
+data class StartTmuxSession(val agent: String, val workdir: String) : ToDaemon
 
 /** daemon -> phone: result of [SetTmuxModel] / [SetTmuxMode] with the re-read state. [ok]=false carries [error]. */
 @Serializable
