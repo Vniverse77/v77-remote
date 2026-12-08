@@ -984,8 +984,8 @@ class SerializationRoundTripTest {
     }
 
     @Test
-    fun agent_kinds_are_exactly_claude_codex_agy_and_pin_wire_names() {
-        assertEquals(listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY), AgentKind.entries)
+    fun agent_kinds_are_exactly_claude_codex_agy_grok_and_pin_wire_names() {
+        assertEquals(listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY, AgentKind.GROK), AgentKind.entries)
         assertEquals("agy", AGENT_WIRE_AGY)
         assertTrue(AGENT_WIRE_AGY in DAEMON_SUPPORTED_AGENT_WIRES)
 
