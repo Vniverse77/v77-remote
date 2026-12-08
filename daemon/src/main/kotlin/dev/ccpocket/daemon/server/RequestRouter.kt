@@ -620,8 +620,8 @@ class RequestRouter(
             // starts an agent (grok) in its own tmux session; never with an auto-approve flag
             is dev.ccpocket.protocol.StartTmuxSession -> if (isOwner(origin)) scope.launch {
                 val wd = dirs.validateOrCreateWorkdir(frame.workdir)
-                if (wd == null) sink.emit(dev.ccpocket.protocol.TmuxStateReply("", false, "not a readable directory: ${frame.workdir}"))
-                else sink.emit(tmux.start(frame.agent, wd.toString()))
+                if (wd == null) sink.emit(dev.ccpocket.protocol.TmuxStateReply("", false, "not a readable directory: ${frame.workdir}", requestId = frame.requestId))
+                else sink.emit(tmux.start(frame.agent, wd.toString()).copy(requestId = frame.requestId))
             }
             is dev.ccpocket.protocol.SendTmux -> if (isOwner(origin)) scope.launch {
                 val err = tmux.send(frame)
@@ -835,7 +835,8 @@ class RequestRouter(
                 when {
                     wd == null -> sink.emit(PocketError("bad_workdir", "not a readable directory: ${frame.workdir}"))
                     // AGY is human-only: a bridge / remote-execution / shared origin is not a person typing.
-                    origin != null && frame.agent == AgentKind.AGY ->
+                    // GROK follows the same human-only rule in V77 Remote.
+                    origin != null && (frame.agent == AgentKind.AGY || frame.agent == AgentKind.GROK) ->
                         sink.emit(PocketError("share_forbidden", "${frame.agent} sessions are not available over shared/bridge access yet"))
                     else -> {
                         dirs.noteRecent(wd.toString())

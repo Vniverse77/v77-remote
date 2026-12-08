@@ -2858,7 +2858,7 @@ class Conversation(
                 // Google policy: a prompt the dead process never consumed is NOT re-sent by the daemon. Drop it and say so;
                 // the human decides whether to send it again.
                 if (hasUnconsumedPrompts()) {
-                    sink.emit(AssistantChunk(convoId, seq.getAndIncrement(), StreamPiece.Text(HUMAN_ONLY_LOST_NOTICE)))
+                    sink.emit(AssistantChunk(convoId, seq.getAndIncrement(), StreamPiece.Text(humanOnlyLostNotice(backend.kind))))
                 }
                 clearPromptLedger()
             }
@@ -3176,7 +3176,7 @@ class Conversation(
             (turnWork.executing || hasUnconsumedPrompts())
         ) {
             promptId?.let { synchronized(seenPromptIds) { seenPromptIds.remove(it) } }
-            sink.emit(PocketError("turn_busy", HUMAN_ONLY_BUSY_MESSAGE, convoId))
+            sink.emit(PocketError("turn_busy", humanOnlyBusyMessage(backend.kind), convoId))
             return null
         }
         // approval design M2 §5.4 / §18.1 P1-4: EVERY top-level user prompt begins a new task — the
@@ -3935,6 +3935,13 @@ class Conversation(
             "Antigravity takes one message at a time and only from you. Wait for the current reply to finish, then send it again."
         const val HUMAN_ONLY_LOST_NOTICE =
             "Antigravity stopped before it took your last message. It was NOT re-sent automatically; send it again if you still want it."
+        /** The product named in the human-only refusals: agy keeps its exact wording, grok gets its own name. */
+        internal fun humanOnlyBusyMessage(kind: dev.ccpocket.protocol.AgentKind): String =
+            if (kind == dev.ccpocket.protocol.AgentKind.GROK) HUMAN_ONLY_BUSY_MESSAGE.replace("Antigravity", "Grok") else HUMAN_ONLY_BUSY_MESSAGE
+
+        internal fun humanOnlyLostNotice(kind: dev.ccpocket.protocol.AgentKind): String =
+            if (kind == dev.ccpocket.protocol.AgentKind.GROK) HUMAN_ONLY_LOST_NOTICE.replace("Antigravity", "Grok") else HUMAN_ONLY_LOST_NOTICE
+
         const val FORK_NOTICE = "⑂ This session is held by another running claude (`claude agents`), " +
             "so your message continues in a forked copy.\n\n"
 

@@ -184,7 +184,12 @@ data class ChooseTmuxOption(val id: String, val index: Int) : ToDaemon
  */
 @Serializable
 @SerialName("pocket/tmux.start")
-data class StartTmuxSession(val agent: String, val workdir: String) : ToDaemon
+data class StartTmuxSession(
+    val agent: String,
+    val workdir: String,
+    /** Echoed in the reply's [TmuxStateReply.requestId] so the phone matches its own start (even a failed one). */
+    val requestId: String? = null,
+) : ToDaemon
 
 /** daemon -> phone: result of [SetTmuxModel] / [SetTmuxMode] with the re-read state. [ok]=false carries [error]. */
 @Serializable
@@ -194,6 +199,8 @@ data class TmuxStateReply(
     val ok: Boolean,
     val error: String? = null,
     val state: TmuxAgentState? = null,
+    /** The [StartTmuxSession.requestId] this reply answers; null for every other request (and older daemons). */
+    val requestId: String? = null,
 ) : ToPhone
 
 /**

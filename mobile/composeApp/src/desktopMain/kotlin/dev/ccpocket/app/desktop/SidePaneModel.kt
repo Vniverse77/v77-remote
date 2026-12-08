@@ -76,7 +76,7 @@ class SidePaneModel(
     // ChatPane renders these verbatim, so a column now shows "not delivered" / "no response — resend" /
     // "queued" exactly as the focused chat, and resendStalled re-drives THIS pane's prompt, not the focused one.
     override val sendUndelivered: Boolean get() = pane.sendStalled.value
-    override val turnStalled: Boolean get() = pane.turnStalled.value && pane.agent != dev.ccpocket.protocol.AgentKind.AGY
+    override val turnStalled: Boolean get() = pane.turnStalled.value && pane.agent != dev.ccpocket.protocol.AgentKind.AGY && pane.agent != dev.ccpocket.protocol.AgentKind.GROK
     override val turnQueued: Boolean get() = pane.turnQueued.value
     override fun resendStalled() = base.resendSideStalled(pane)
     override val sessionDegraded: Boolean get() = false

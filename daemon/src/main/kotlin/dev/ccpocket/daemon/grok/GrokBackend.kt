@@ -11,6 +11,7 @@ import dev.ccpocket.daemon.agent.AgentBackend
 import dev.ccpocket.daemon.agent.AgentEvent
 import dev.ccpocket.daemon.agent.AgentIo
 import dev.ccpocket.daemon.agent.AgentProcessMode
+import dev.ccpocket.daemon.agent.AgentPromptDelivery
 import dev.ccpocket.daemon.agent.AgentSpec
 import dev.ccpocket.daemon.agent.ToolNameMapper
 import dev.ccpocket.daemon.disk.ReplaySlice
@@ -82,6 +83,7 @@ class GrokBackend(
             handshakeTimeoutMs = handshakeTimeoutMs,
             handshakeHint = { "no answer to `initialize` within ${handshakeTimeoutMs / 1000}s — check that `grok agent stdio` works in a terminal. ${GrokLauncher.LOGIN_HINT}" },
             describeError = ::describeError,
+            allowQueueing = false, // HUMAN-ONLY: one prompt at a time, nothing parked
         ),
         log,
         object : AcpClient.Host {
@@ -124,6 +126,11 @@ class GrokBackend(
 
     override val kind: AgentKind = AgentKind.GROK
     override val processMode: AgentProcessMode get() = AgentProcessMode.LONG_RUNNING
+
+    /** Same rule as agy: only a prompt a person typed, once — no queue, redelivery, schedule, retry or bridge.
+     *  Not a vendor policy for xAI (none is known); chosen so an always-on agent with tool access never runs a
+     *  prompt nobody typed. */
+    override val promptDelivery: AgentPromptDelivery get() = AgentPromptDelivery.HUMAN_ONLY
 
     override fun processBuilder(spec: AgentSpec): ProcessBuilder = GrokLauncher.processBuilder(exe(), spec)
 

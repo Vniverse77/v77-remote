@@ -170,7 +170,7 @@ class RequestRouterOpenSessionTest {
         // the code a bridge  has always received here — it carries the retired
         // folder-share name, but adapters key on it, so it stays exactly as it was
         val root = Files.createTempDirectory("ccp-open-bridge")
-        for (agent in listOf(AgentKind.AGY)) {
+        for (agent in listOf(AgentKind.AGY, AgentKind.GROK)) {
             val emitted = java.util.concurrent.CopyOnWriteArrayList<Frame>()
             router(CoroutineScope(Dispatchers.Default))
                 .handle(OpenSession(root.toString(), agent = agent), { emitted += it }, origin = "feishu:g")

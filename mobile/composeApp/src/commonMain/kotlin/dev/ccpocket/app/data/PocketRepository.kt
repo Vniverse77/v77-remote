@@ -1260,15 +1260,37 @@ class PocketRepository(
     /** Why the last start failed (daemon text), or null. */
     val tmuxStartError = mutableStateOf<String?>(null)
 
+    /** The request id of the start in flight; its reply is matched on it (never on a session-name guess). */
+    private var tmuxStartRequest: String? = null
+
     /** Owner only: start [agent] (`grok`) in a new tmux session in [workdir] on this computer. */
     fun startTmuxSession(agent: String, workdir: String) {
         if (tmuxStarting.value) return
+        val requestId = "start-" + kotlin.random.Random.nextLong().toULong().toString(16)
+        tmuxStartRequest = requestId
         tmuxStarting.value = true
         tmuxStartError.value = null
         scope.launch {
-            runCatching { send(dev.ccpocket.protocol.StartTmuxSession(agent, workdir)) }
-                .onFailure { tmuxStarting.value = false; tmuxStartError.value = it.message }
+            runCatching { send(dev.ccpocket.protocol.StartTmuxSession(agent, workdir, requestId)) }
+                .onFailure { endTmuxStart(requestId, it.message ?: "could not reach the computer") }
+            // an answer that never comes (dropped connection, older daemon) must not leave the button spinning
+            delay(TMUX_START_TIMEOUT_MS)
+            endTmuxStart(requestId, "no answer from the computer; pull to refresh to see whether the session started")
         }
+    }
+
+    /** Ends the start [requestId] (no-op when another start, or none, is in flight). */
+    private fun endTmuxStart(requestId: String, error: String?) {
+        if (tmuxStartRequest != requestId) return
+        tmuxStartRequest = null
+        tmuxStarting.value = false
+        tmuxStartError.value = error
+    }
+
+    /** A new connection: whatever start was in flight can no longer be answered on it. */
+    private fun resetTmuxStart() {
+        tmuxStartRequest = null
+        tmuxStarting.value = false
     }
     fun readTmux(id: String, history: Int = 200) = scope.launch { runCatching { send(dev.ccpocket.protocol.ReadTmux(id, history)) } }
     fun sendTmux(id: String, text: String? = null, key: String? = null, enter: Boolean = false) =
@@ -1941,7 +1963,7 @@ class PocketRepository(
     private var promptRetry: PromptRetry? = null
     /** Google policy: the Antigravity CLI (agy) must only ever receive prompts the human typed. Every AUTOMATIC
      *  resend/replay site (SessionGone recovery, post-repair re-drive) and the stall-resend cue is off for it. */
-    fun isHumanOnly(agent: AgentKind?): Boolean = agent == AgentKind.AGY
+    fun isHumanOnly(agent: AgentKind?): Boolean = agent == AgentKind.AGY || agent == AgentKind.GROK // grok: same rule in V77
     /** The focused session is human-only: no automatic or cued re-send of a stored prompt. */
     val focusedHumanOnly: Boolean get() = isHumanOnly(sessionAgent.value)
     private var promptResendArmed = false // set by SessionGone: the next matching SessionLive resends promptRetry
@@ -2987,6 +3009,7 @@ class PocketRepository(
         // During retirement directAttemptInFlight is still false: enqueueing here used to strand the
         // reattach frames in the relay outbox even when the new direct connection succeeded (#404).
         fun queueInitialFrames() {
+            resetTmuxStart() // a start sent on the previous connection is never answered on this one
             scope.launch {
                 send(clientCaps())
                 send(ListDirectories())
@@ -3304,6 +3327,7 @@ class PocketRepository(
         gatewayBaseUrl.value = null // per-daemon truth (issue #139): the next machine re-announces via DaemonInfo
         bridgeControl.value = null  // per-daemon truth too — the next daemon re-advertises via DaemonInfo (issue #91)
         daemonSupportedAgents.value = emptySet() // reverse agent capability: no stale ZCode across machines
+        resetTmuxStart()
         daemonAgentsKnown = false // #276: back to "not told yet" — the guard must not deny during reconnect
         daemonUsageAgentFilter.value = false // ditto (issue #258): the next machine re-advertises its own
         // #360: the managed list is per link + computer. Pending replies resolve as disconnected, accepted lists are
@@ -4208,9 +4232,9 @@ class PocketRepository(
                 }
             }
             is dev.ccpocket.protocol.TmuxStateReply -> {
-                if (tmuxStarting.value && (f.id.isEmpty() || f.id.startsWith("v77-grok:"))) {
-                    tmuxStarting.value = false
-                    tmuxStartError.value = if (f.ok) null else (f.error ?: "could not start the session")
+                val startId = f.requestId
+                if (startId != null) {
+                    endTmuxStart(startId, if (f.ok) null else (f.error ?: "could not start the session"))
                     if (f.id.isEmpty()) return
                 }
                 tmuxSwitching.remove(f.id)
@@ -4754,7 +4778,7 @@ class PocketRepository(
                 // usage-limit hit with a parsed reset moment (issue #137): light the one-tap
                 // "auto-continue after reset" banner. Null (ordinary error / old daemon) = no offer.
                 // AGY is human-only (Google policy): never offer an auto-continue/scheduled resend for it
-                if (f.error != null && sessionAgent.value != AgentKind.AGY) {
+                if (f.error != null && !isHumanOnly(sessionAgent.value)) {
                     f.usageLimitResetAt?.let {
                         limitOffer.value = LimitOffer(f.convoId, sessionKey.value ?: currentSessionId, workdir.value ?: "", it)
                     }
@@ -9525,6 +9549,8 @@ class PocketRepository(
         const val K_DEFAULT_MODEL = "default_session_model"   // SecureStore: Claude model id for new sessions ("" = CLI default)
         const val K_DEFAULT_CODEX_MODEL = "default_session_model_codex" // SecureStore: Codex model id for new sessions
         const val K_DEFAULT_AGY_MODEL = "default_session_model_agy" // SecureStore: AGY model id from `agy models`
+        /** How long the "New Grok session" button waits for the daemon before giving up. */
+        const val TMUX_START_TIMEOUT_MS = 20_000L
         const val K_DEFAULT_GROK_MODEL = "default_session_model_grok" // SecureStore: GROK model id from `grok models`
         const val K_DEFAULT_GROK_EFFORT = "default_session_effort_grok" // SecureStore: GROK reasoning effort
         private val LEGACY_EFFORT_OPTIONS = listOf("low", "medium", "high", "xhigh", "max")
