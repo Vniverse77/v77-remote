@@ -41,7 +41,7 @@ jobs:
         run: |
           ./gradlew --no-daemon -PappVersion="${TAG#v}" \
             :protocol:jvmTest :daemon:test \
-            :mobile:androidApp:assembleDebug :daemon:packageDaemon
+            :mobile:androidApp:assembleDebug :daemon:packageDaemon :mobile:composeApp:wasmJsBrowserDistribution
 
       - name: Package assets
         env:
@@ -54,6 +54,10 @@ jobs:
           # Self-contained jpackage image (bundled runtime, no system Java needed).
           name="v77-remote-daemon-${TAG}-linux-x86_64"
           cp -a daemon/build/jpackage/v77-remote-daemon "stage/${name}"
+          # Web UI served by the daemon on :18767 (same layout as scripts/release-linux.sh).
+          web=mobile/composeApp/build/dist/wasmJs/productionExecutable
+          test -f "$web/index.html"
+          mkdir -p "stage/${name}/lib/web" && cp -r "$web/." "stage/${name}/lib/web/"
           ln -s v77-remote-daemon "stage/${name}/bin/v77-remote"
           tar -czf "dist/${name}.tar.gz" -C stage "${name}"
           (cd dist && sha256sum ./*.apk ./*.tar.gz > SHA256SUMS)
