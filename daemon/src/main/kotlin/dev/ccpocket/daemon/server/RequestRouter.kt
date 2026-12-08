@@ -141,6 +141,7 @@ class RequestRouter(
     private val codexModels: CodexModelService = CodexModelService(),
     private val claudeModels: ClaudeModelService = ClaudeModelService(),
     private val agyModels: dev.ccpocket.daemon.agy.AgyModelService = dev.ccpocket.daemon.agy.AgyModelService(),
+    private val grokModels: dev.ccpocket.daemon.grok.GrokModelService = dev.ccpocket.daemon.grok.GrokModelService(),
     // the daemon-wide pending-approval ledger (approval design M1): the single verdict routing point;
     // defaulted so router tests that never touch approvals need no wiring
     private val approvals: dev.ccpocket.daemon.approval.ApprovalCoordinator =
@@ -254,6 +255,9 @@ class RequestRouter(
         /** The client decodes AgentKind.AGY (Google Antigravity, human-only). */
         @Volatile var supportsAgy: Boolean = false
 
+        /** The client decodes AgentKind.GROK (xAI Grok Build). */
+        @Volatile var supportsGrok: Boolean = false
+
         /** §18.2 P2-3: the client decodes the approval-V2 frame types. The INGRESS sinks consult this to
          *  drop [AuthorizedActionRecorded]/[PermissionRiskUpdated] for undeclared peers — old clients
          *  would drop the unknown types anyway, but gating keeps the wire quiet and the contract real. */
@@ -323,6 +327,7 @@ class RequestRouter(
          *  client understands; OPENCODE/KIMI are post-baseline additions each guarded by its own cap. */
         fun allows(agent: AgentKind): Boolean = when (agent) {
             AgentKind.AGY -> supportsAgy
+            AgentKind.GROK -> supportsGrok
             AgentKind.CLAUDE, AgentKind.CODEX -> true
         }
     }
@@ -530,6 +535,7 @@ class RequestRouter(
             // corrected by the client's next fetch.
             is ClientCaps -> {
                 caps?.supportsAgy = AGENT_WIRE_AGY in frame.supportsAgents // gates AGY rows
+                caps?.supportsGrok = dev.ccpocket.protocol.AGENT_WIRE_GROK in frame.supportsAgents // gates GROK rows
                 caps?.supportsDiagnostics = frame.supportsDiagnostics
                 caps?.supportsApprovalV2 = frame.supportsApprovalV2 // P2-3: gates the V2 approval frames
                 caps?.supportsProjectPins = frame.supportsProjectPins // #362: gates pocket/pins.state
@@ -611,6 +617,12 @@ class RequestRouter(
             is dev.ccpocket.protocol.SetTmuxModel -> if (isOwner(origin)) scope.launch { sink.emit(tmux.setModel(frame)) }
             is dev.ccpocket.protocol.SetTmuxMode -> if (isOwner(origin)) scope.launch { sink.emit(tmux.setMode(frame)) }
             is dev.ccpocket.protocol.ChooseTmuxOption -> if (isOwner(origin)) scope.launch { sink.emit(tmux.choose(frame)) }
+            // starts an agent (grok) in its own tmux session; never with an auto-approve flag
+            is dev.ccpocket.protocol.StartTmuxSession -> if (isOwner(origin)) scope.launch {
+                val wd = dirs.validateOrCreateWorkdir(frame.workdir)
+                if (wd == null) sink.emit(dev.ccpocket.protocol.TmuxStateReply("", false, "not a readable directory: ${frame.workdir}"))
+                else sink.emit(tmux.start(frame.agent, wd.toString()))
+            }
             is dev.ccpocket.protocol.SendTmux -> if (isOwner(origin)) scope.launch {
                 val err = tmux.send(frame)
                 // give the program a moment to redraw, then answer with the new screen
@@ -837,6 +849,7 @@ class RequestRouter(
                             origin,
                             // null caps (legacy ingress / bridges) = undeclared, same as everywhere else here
                             peerSupportsAgy = caps?.supportsAgy == true,
+                            peerSupportsGrok = caps?.supportsGrok == true,
                             bridgeAllowedCommands = bridgeAllowedCommands,
                             bridgeContextPreamble = bridgeContextPreamble, // #242, bridge opens only
 
@@ -1050,6 +1063,7 @@ class RequestRouter(
                     AgentKind.CODEX -> error("handled above")
                     AgentKind.CLAUDE -> claudeModels.fetch(frame.workdir)
                     AgentKind.AGY -> agyModels.fetch(frame.forceRefresh)
+                    AgentKind.GROK -> grokModels.fetch(frame.forceRefresh)
                 })
             }
 

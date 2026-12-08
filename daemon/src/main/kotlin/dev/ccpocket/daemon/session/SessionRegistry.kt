@@ -398,6 +398,8 @@ class SessionRegistry(
         // read-only observation: the peer declared ClientCaps.supportsSessionObservationV1, so a read-only view
         // announces its binding + progress snapshot (an undeclared peer gets `observing` + notice only)
         peerSupportsObservation: Boolean = false,
+        // the peer decodes AgentKind.GROK (ClientCaps); same reattach gate as [peerSupportsAgy]
+        peerSupportsGrok: Boolean = true,
     ): String {
         // S8: whatever this open claims (the resume id's cold open) is released however it ends
         val openClaim = OpenClaim()
@@ -405,7 +407,7 @@ class SessionRegistry(
             return openClaimed(
                 openClaim, open, sink, origin, pathScope,
                 peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass, headless,
-                announcedWorkdir, askOriginLabel, peerSupportsObservation,
+                announcedWorkdir, askOriginLabel, peerSupportsObservation, peerSupportsGrok,
             )
         } finally {
             val resume = open.resumeId
@@ -433,6 +435,7 @@ class SessionRegistry(
         announcedWorkdir: String?,
         askOriginLabel: String?,
         peerSupportsObservation: Boolean = false,
+        peerSupportsGrok: Boolean = true,
     ): String {
         val resume = open.resumeId
         // A resume id is the durable backend identity. Older Apps did not send `agent`, and a newer App
@@ -479,7 +482,11 @@ class SessionRegistry(
                 // Antigravity keeps its conversation in SQLite: read-only observe may tail it, but it has no
                 // transcriptPath (that would admit it to the take-over probes), so it is resolved here
                 val file = transcriptResolver(effectiveAgent, open.workdir, resume)
-                    ?: if (effectiveAgent == AgentKind.AGY) dev.ccpocket.daemon.agy.AgyTranscript.dbPath(resume) else null
+                    ?: when (effectiveAgent) {
+                        AgentKind.AGY -> dev.ccpocket.daemon.agy.AgyTranscript.dbPath(resume)
+                        AgentKind.GROK -> dev.ccpocket.daemon.grok.GrokTranscript.dbPath(resume)
+                        else -> null
+                    }
                 if (file == null || !file.exists()) {
                     log.info("open ${resume.take(8)}… → refused: observe-only but no readable native record")
                     sink.emit(PocketError(dev.ccpocket.protocol.ObservationErrors.OBSERVE_UNAVAILABLE, "no readable record for this session on this computer — nothing was created"))
@@ -526,7 +533,7 @@ class SessionRegistry(
                 // that reports itself open while every push vanishes. Refuse with something readable
                 // instead — and refuse HERE, so any future path that hands such a client an opencode
                 // session id is covered too.
-                if (attach.kind == AgentKind.AGY && !peerSupportsAgy) {
+                if ((attach.kind == AgentKind.AGY && !peerSupportsAgy) || (attach.kind == AgentKind.GROK && !peerSupportsGrok)) {
                     log.info("open ${resume.take(8)}… → refused: ${attach.kind} session, peer never declared support")
                     sink.emit(PocketError("agent_unavailable", "update the app to open ${attach.kind} sessions"))
                     return ""
@@ -588,7 +595,7 @@ class SessionRegistry(
                     is OpenStep.Live -> return openClaimed(
                         openClaim, open, sink, origin, pathScope,
                         peerSupportsAgy, bridgeAllowedCommands, bridgeContextPreamble, ownerBypass,
-                        headless, announcedWorkdir, askOriginLabel, peerSupportsObservation,
+                        headless, announcedWorkdir, askOriginLabel, peerSupportsObservation, peerSupportsGrok,
                     )
                     is OpenStep.Claimed -> openClaim.done = step.done
                 }

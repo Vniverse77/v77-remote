@@ -5,6 +5,7 @@ import dev.ccpocket.protocol.TMUX_MODE_ASK
 import dev.ccpocket.protocol.TMUX_MODE_AUTO
 import dev.ccpocket.protocol.TMUX_MODE_BYPASS
 import dev.ccpocket.protocol.TMUX_MODE_PLAN
+import dev.ccpocket.protocol.TMUX_MODE_READ_ONLY
 import dev.ccpocket.protocol.TmuxAgentState
 import dev.ccpocket.protocol.TmuxDialog
 import dev.ccpocket.protocol.TmuxDialogOption
@@ -18,6 +19,10 @@ import dev.ccpocket.protocol.TmuxDialogOption
  *  - claude footer (last line): `⏵⏵ bypass permissions on`, `⏵⏵ auto mode on`, `⏸ manual mode on`,
  *    `⏵⏵ accept edits on`, `⏸ plan mode on`; effort at the top right: `◐ medium · /effort`; mid-turn the footer
  *    gains `esc to interrupt`.
+ *  - grok (2.0.15, 2026-12-08) footer is the input box's bottom border: `╰──── Grok 4.7 (high) · plan ─╯`; no mode
+ *    label = its default "Agent" mode; shift+tab cycles default -> plan -> ask -> auto-review -> always-approve.
+ *    Mid-turn the spinner row ends in `[stop]` and the hint line shows `Ctrl+c:cancel`; context is `17k / 256k`
+ *    on the status row above. Dialogs have no cursor glyph but a hotkey column (`Yes, proceed      y`).
  *  - dialogs: agy `Switch Model` (+ `Keyboard: ... esc Go Back|Clear search`), claude `Select model` / `Effort`
  *    (`... Esc to cancel`), generic `Enter to confirm`, `↑/↓ Navigate`.
  */
@@ -57,6 +62,9 @@ object PaneParser {
         return when (agent) {
             "agy" -> parseAgy(nonEmpty, dialog)
             "claude" -> parseClaude(nonEmpty, dialog)
+            // grok echoes typed prompts as `❯ text`: the generic numbered-row fallback would read a prompt that starts
+            // with "1." as a dialog, so for grok only a dialog with a real keyboard footer is taken from it
+            "grok" -> parseGrok(nonEmpty, grokDialog(nonEmpty) ?: dialog?.takeIf { nonEmpty.takeLast(30).any { l -> DIALOG_FOOTER.containsMatchIn(l) } })
             else -> if (dialog != null) TmuxAgentState(dialog = dialog, busy = false) else null
         }
     }
@@ -80,6 +88,121 @@ object PaneParser {
             model = model, effort = effort, mode = if (model == null) null else mode,
             modes = listOf(TMUX_MODE_AUTO, TMUX_MODE_PLAN, TMUX_MODE_ASK, TMUX_MODE_ACCEPT_EDITS),
             busy = busy, dialog = dialog,
+        )
+    }
+
+    // ── grok ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    private val GROK_FOOTER = Regex("""^\s*╰─+\s(.+?)\s─+╯\s*$""")
+    private val GROK_STATUS = Regex("""^(.+?)(?:\s+\((low|medium|high|xhigh|max)\))?(?:\s+·\s+(plan|ask|auto-review|always-approve))?$""")
+    private val GROK_BUSY = Regex("""(\[stop]\s*$|\bCtrl\+c:cancel\b)""")
+    private val GROK_CONTEXT = Regex("""(\d+(?:\.\d+)?)([kKmM]?)\s*/\s*(\d+(?:\.\d+)?)([kKmM])\b""")
+    /** A dialog row with a one-key shortcut in its right column: `Yes, proceed                 y`. */
+    private val GROK_HOTKEY_ROW = Regex("""^\s{2,}(\S.*?\S)\s{3,}([a-z0-9])$""")
+    /** A list row with grok's cursor, outside the input box (`    ❯ Auto       Balanced …`). */
+    private val GROK_CURSOR_ROW = Regex("""^(\s{2,})❯ (\S.*)$""")
+
+    /** Shift+tab cycle of grok, as `TMUX_MODE_*` ids. always-approve is listed only while it is live. */
+    fun grokModes(current: String?): List<String> = buildList {
+        add(TMUX_MODE_ASK); add(TMUX_MODE_PLAN); add(TMUX_MODE_READ_ONLY); add(TMUX_MODE_AUTO)
+        if (current == TMUX_MODE_BYPASS) add(TMUX_MODE_BYPASS)
+    }
+
+    fun grokMode(label: String?): String = when (label) {
+        "plan" -> TMUX_MODE_PLAN
+        "ask" -> TMUX_MODE_READ_ONLY
+        "auto-review" -> TMUX_MODE_AUTO
+        "always-approve" -> TMUX_MODE_BYPASS
+        else -> TMUX_MODE_ASK
+    }
+
+    private fun parseGrok(lines: List<String>, dialog: TmuxDialog?): TmuxAgentState {
+        val footer = lines.asReversed().take(6).firstNotNullOfOrNull { GROK_FOOTER.matchEntire(it)?.groupValues?.get(1)?.trim() }
+        var model: String? = null
+        var effort: String? = null
+        var mode: String? = null
+        footer?.let { f -> GROK_STATUS.matchEntire(f)?.let { m ->
+            model = m.groupValues[1].trim().takeIf { it.isNotEmpty() }
+            effort = m.groupValues[2].takeIf { it.isNotEmpty() }
+            mode = grokMode(m.groupValues[3].takeIf { it.isNotEmpty() })
+        } }
+        val busy = lines.takeLast(6).any { GROK_BUSY.containsMatchIn(it) }
+        var tokens: Long? = null
+        var window: Long? = null
+        lines.take(4).firstNotNullOfOrNull { GROK_CONTEXT.find(it) }?.let { m ->
+            tokens = scaled(m.groupValues[1], m.groupValues[2])
+            window = scaled(m.groupValues[3], m.groupValues[4])
+        }
+        val percent = if (tokens != null && window != null && window!! > 0) ((tokens!! * 100) / window!!).toInt().coerceIn(0, 100) else null
+        return TmuxAgentState(
+            model = model, effort = effort, mode = mode, modes = grokModes(mode),
+            busy = busy && dialog == null, dialog = dialog,
+            contextTokens = tokens, contextWindow = window, contextPercent = percent,
+        )
+    }
+
+    private fun scaled(n: String, unit: String): Long? {
+        val v = n.toDoubleOrNull() ?: return null
+        return when (unit.lowercase()) { "k" -> v * 1_000; "m" -> v * 1_000_000; else -> v }.toLong()
+    }
+
+    /** One grok hotkey dialog row: the label and its key. */
+    data class HotkeyRow(val label: String, val key: String)
+
+    /** The hotkey rows of grok's open dialog (`Yes, proceed  y` / `No, quit  n`), or empty when none is open. */
+    fun grokHotkeyRows(lines: List<String>): List<HotkeyRow> {
+        val tail = lines.map { it.trimEnd() }.filter { it.isNotBlank() }.takeLast(30)
+        val last = tail.indexOfLast { GROK_HOTKEY_ROW.matches(it) }
+        if (last < 0) return emptyList()
+        var first = last
+        while (first > 0 && GROK_HOTKEY_ROW.matches(tail[first - 1])) first--
+        if (last - first + 1 < 2) return emptyList()
+        return (first..last).map { GROK_HOTKEY_ROW.matchEntire(tail[it])!!.let { m -> HotkeyRow(m.groupValues[1].trim(), m.groupValues[2]) } }
+    }
+
+    /** grok's own dialogs: a hotkey list (trust folder, confirmations) or a cursor list above the input box. */
+    fun grokDialog(lines: List<String>): TmuxDialog? {
+        val tail = lines.map { it.trimEnd() }.filter { it.isNotBlank() }.takeLast(30)
+        val hot = grokHotkeyRows(tail)
+        if (hot.isNotEmpty()) {
+            val firstRow = tail.indexOfFirst { GROK_HOTKEY_ROW.matchEntire(it)?.groupValues?.get(1)?.trim() == hot.first().label }
+            val above = tail.subList(maxOf(0, firstRow - 6), maxOf(0, firstRow)).map { it.trim() }
+            val question = above.lastOrNull { it.endsWith("?") }
+            val detail = above.filter { it != question && it.any(Char::isLetterOrDigit) && it.none { c -> c in "⣀⣿⠀" } }
+                .joinToString("\n").takeIf { it.isNotBlank() }?.take(600)
+            return TmuxDialog(
+                kind = "selection", title = question ?: hot.first().label,
+                lines = (above + hot.map { "${it.label}  [${it.key}]" }).filter { it.isNotBlank() }.take(24),
+                question = question, detail = detail,
+                options = hot.mapIndexed { i, r -> TmuxDialogOption(i, r.label, "key: ${r.key}") },
+            )
+        }
+        // a picker list (e.g. `/model` without arguments): rows at one indent, the cursor row marked `❯`, above the box
+        val c = tail.indexOfLast { GROK_CURSOR_ROW.matches(it) && !it.trimStart().startsWith("│") }
+        if (c < 0) return null
+        val indent = GROK_CURSOR_ROW.matchEntire(tail[c])!!.groupValues[1].length
+        val rowText = { l: String -> if (l.length > indent + 2 && l.take(indent + 2).isBlank() && !l[indent + 2].isWhitespace() && !l.trimStart().startsWith("│") && !l.trimStart().startsWith("─") && !l.trimStart().startsWith("╭")) l.substring(indent + 2) else null }
+        var a = c
+        while (a > 0 && rowText(tail[a - 1]) != null) a--
+        var z = c
+        while (z + 1 < tail.size && rowText(tail[z + 1]) != null) z++
+        val rows = (a..z).map { i -> if (i == c) GROK_CURSOR_ROW.matchEntire(tail[i])!!.groupValues[2] else rowText(tail[i])!! }
+        if (rows.size < 2) return null
+        // the picker is framed by `────` rules above and below; a typed prompt in the history (`❯ text`) is not
+        val ruled = { i: Int -> tail.getOrNull(i)?.trim()?.let { t -> t.length >= 6 && t.count { it == '─' } * 10 >= t.length * 8 } == true }
+        if (!ruled(a - 1) || !ruled(z + 1)) return null
+        if (rows.all { it.startsWith("/") }) return null // slash-command completion while typing, not a modal
+        val options = rows.mapIndexed { i, r ->
+            val cols = r.split(Regex("""\s{2,}"""), limit = 2)
+            val label = cols[0].trim()
+            TmuxDialogOption(i, label.replace("(current)", "").trim(), cols.getOrNull(1)?.trim(), selected = a + i == c, current = "(current)" in label)
+        }
+        val picker = options.any { o -> Regex("""^(Auto|Grok|Claude|GPT|Gemini|Composer)\b""").containsMatchIn(o.label) }
+        return TmuxDialog(
+            kind = if (picker) "model_picker" else "selection",
+            title = if (picker) "Model" else null,
+            lines = rows.map { it.trim() }.take(24),
+            options = options,
         )
     }
 

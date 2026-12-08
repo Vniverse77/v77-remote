@@ -52,6 +52,9 @@ class DaemonCore(
      *  the quota reader use — a catalog read off a different codex install would describe another account. */
     codexModels: CodexModelService = CodexModelService(codexBin = codexBin),
     agyModels: dev.ccpocket.daemon.agy.AgyModelService = dev.ccpocket.daemon.agy.AgyModelService(),
+    grokModels: dev.ccpocket.daemon.grok.GrokModelService = dev.ccpocket.daemon.grok.GrokModelService(),
+    /** The owner's --grok-bin: the tmux attach starts phone-requested grok sessions with the same binary. */
+    grokBin: String? = null,
     /** Project-pin sync (issue #362). The file store reads lazily — an embedded core that never receives a pin
      *  request never touches ~/.cc-pocket — and tests hand in a temp-file or in-memory store instead. */
     projectPinStore: dev.ccpocket.daemon.pins.ProjectPinStore =
@@ -248,6 +251,8 @@ class DaemonCore(
         // model list must be the host the client is showing, with that layer's own credential (#167 ②).
         codexModels = codexModels,
         agyModels = agyModels,
+        grokModels = grokModels,
+        tmux = dev.ccpocket.daemon.tmux.TmuxService(grokBin = grokBin),
         claudeModels = ClaudeModelService(claudeConfigDir, presetEnv = { runCatching { presetStore.activeEnv() }.getOrNull() }),
         approvals = approvals,
         grants = grants,

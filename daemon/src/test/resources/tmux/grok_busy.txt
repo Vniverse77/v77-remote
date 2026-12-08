@@ -1,0 +1,45 @@
+
+  ~/project                                                                                                             0 / 256k │ [Dashboard]
+
+     Switched to Grok 4.6 (medium effort)
+
+
+     ❯ Run the shell command `ls` here and tell me the output in one line.                                                                          12:51 PM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ⠴ Waiting for response… 6.0s                                                                                                                    6.0s [stop]
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ❯                                                                                                                                                        │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── Grok 4.6 (medium) ─╯
+
+  Shift+Tab:mode  │  Ctrl+c:cancel  │  Ctrl+x:shortcuts                                                                                              [unified]
+

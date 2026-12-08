@@ -98,10 +98,15 @@ fun daemonHostName(): String? {
  * boot with claude missing (and vice versa) — but with NEITHER resolvable the daemon has nothing to drive,
  * so refuse to start with an actionable message. Null = at least one agent found, start normally.
  */
-internal fun missingAgentsMessage(claudeExe: java.nio.file.Path?, codexExe: java.nio.file.Path?, agyExe: java.nio.file.Path? = null): String? =
-    if (claudeExe == null && codexExe == null && agyExe == null) {
-        "none of claude, codex, or agy was found — install a supported agent CLI, " +
-            "or point the daemon at one with --claude-bin / --codex-bin / --agy-bin."
+internal fun missingAgentsMessage(
+    claudeExe: java.nio.file.Path?,
+    codexExe: java.nio.file.Path?,
+    agyExe: java.nio.file.Path? = null,
+    grokExe: java.nio.file.Path? = null,
+): String? =
+    if (claudeExe == null && codexExe == null && agyExe == null && grokExe == null) {
+        "none of claude, codex, agy, or grok was found — install a supported agent CLI, " +
+            "or point the daemon at one with --claude-bin / --codex-bin / --agy-bin / --grok-bin."
     } else {
         null
     }
@@ -170,6 +175,7 @@ internal class RunCmd(
     private val claudeBin by option("--claude-bin", help = "claude executable (default: auto-detect the installed Claude Code)")
     private val codexBin by option("--codex-bin", help = "codex executable (default: auto-detect the installed Codex CLI)")
     private val agyBin by option("--agy-bin", help = "agy executable (default: auto-detect the installed Google Antigravity CLI)")
+    private val grokBin by option("--grok-bin", help = "grok executable (default: auto-detect the installed xAI Grok Build CLI)")
     private val relayOpt by option("--relay", help = "broker base URL. Default `tailnet`: the daemon serves its own broker on its Tailscale address. A custom URL must be a Tailscale host (100.x.y.z or *.ts.net)").default(DEFAULT_RELAY)
     private val relayPort by option("--relay-port", help = "port of the embedded tailnet broker (bound to the Tailscale IP only)").int().default(DEFAULT_RELAY_PORT)
     // Removed options, kept hidden so an old command line gets an explanation instead of clikt's
@@ -231,7 +237,9 @@ internal class RunCmd(
         val codexExe = runCatching { CodexLauncher.resolveExecutable(codexBin) }.getOrNull()
         val agyExe = runCatching { dev.ccpocket.daemon.agy.AgyLauncher.resolveExecutable(agyBin) }.getOrNull()
         if (agyExe == null) echo("agy (Google Antigravity CLI) not found: the Antigravity agent will be unavailable. Install it and run `agy` once to log in.")
-        missingAgentsMessage(exe, codexExe, agyExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
+        val grokExe = runCatching { dev.ccpocket.daemon.grok.GrokLauncher.resolveExecutable(grokBin) }.getOrNull()
+        if (grokExe == null) echo("grok (xAI Grok Build CLI) not found: the Grok agent will be unavailable. Install it and run `grok` once to log in.")
+        missingAgentsMessage(exe, codexExe, agyExe, grokExe)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
         // credential isolation (issue #69, opt-in via `config --isolated-claude-auth on` or the env
         // toggle): the daemon's claude gets its own CLAUDE_CONFIG_DIR — its OAuth token refreshes can't
         // log out a terminal claude sharing the machine. History/settings stay shared (symlinks).
@@ -252,6 +260,7 @@ internal class RunCmd(
                 AgentKind.CLAUDE to AgentBackendFactory { ClaudeBackend(claudeBin, claudeHome, presetStore::activeEnv) }, // resolves the binary lazily on first launch
                 AgentKind.CODEX to AgentBackendFactory { CodexBackend(codexBin, codexModels) }, // resolves the binary lazily on first launch
                 AgentKind.AGY to AgentBackendFactory { dev.ccpocket.daemon.agy.AgyBackend(agyBin) }, // human-only; resolves the binary lazily
+                AgentKind.GROK to AgentBackendFactory { dev.ccpocket.daemon.grok.GrokBackend(grokBin) }, // resolves the binary lazily
             ),
             prefs = prefs,
             claudeConfigDir = claudeHome,
@@ -261,6 +270,8 @@ internal class RunCmd(
             voiceMemoWorkRoot = dev.ccpocket.daemon.memo.MemoWorkDir.defaultRoot(),
             presetStore = presetStore,
             agyModels = dev.ccpocket.daemon.agy.AgyModelService(agyBin),
+            grokModels = dev.ccpocket.daemon.grok.GrokModelService(grokBin),
+            grokBin = grokBin,
         )
         if (claudeHome != null) {
             echo("claude credential isolation: ON — daemon login store: $claudeHome")
@@ -327,7 +338,7 @@ internal class RunCmd(
         // credentials are cleared by the credential registry the relay client builds next (BridgeRegistry).
         RetiredPeerLinks.clear(Identity.defaultPath().parentFile)
         val relayClient = RelayClient(relay, identity, core, lanUrl = directUrl, hostname = hostName, gatewayBaseUrl = gatewayUrl)
-        echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — agy=${agyExe ?: "(not found)"} — relay=$relay")
+        echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — agy=${agyExe ?: "(not found)"} — grok=${grokExe ?: "(not found)"} — relay=$relay")
         echo("account id: ${identity.accountId}")
         echo("(run `v77-remote pair` in another terminal to add a phone)")
         // E2E-gated direct listener beside the relay: paired devices on this machine/LAN connect

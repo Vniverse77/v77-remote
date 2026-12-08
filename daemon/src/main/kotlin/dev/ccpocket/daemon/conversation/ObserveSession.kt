@@ -262,6 +262,7 @@ class ObserveSession(
                 AgentKind.CODEX -> CodexReader()
                 AgentKind.CLAUDE -> ClaudeReader()
                 AgentKind.AGY -> AgyReader()
+                AgentKind.GROK -> GrokReader()
                 else -> InertReader // no per-session file → never admitted to observe (SessionRegistry)
             }
         }
@@ -336,6 +337,30 @@ class ObserveSession(
         private var titleMemo: String? = null
         override fun title(file: Path, workdir: String, sessionId: String): String? {
             if (titleMemo == null) titleMemo = runCatching { dev.ccpocket.daemon.agy.AgyTranscript.title(file) }.getOrNull()
+            return titleMemo
+        }
+    }
+
+    /** Grok's content-addressed session store: the manifest's root blob id is the fingerprint; an unchanged root is
+     *  an empty delta, a changed one re-reads the newest window (the message list is small: one blob per message). */
+    private class GrokReader : Reader {
+        private var last: String? = null
+        private var lastSeq: Long? = null
+        override val retryRead: Boolean get() = true // the live db changes through its WAL, not the main file's mtime
+        override fun slice(file: Path, sinceSeq: Long?): dev.ccpocket.daemon.disk.ReplaySlice {
+            val fp = dev.ccpocket.daemon.grok.GrokTranscript.fingerprint(file)
+            if (fp != null && fp == last) {
+                return dev.ccpocket.daemon.disk.ReplaySlice(emptyList(), lastSeq = sinceSeq ?: lastSeq, delta = true)
+            }
+            val full = dev.ccpocket.daemon.grok.GrokTranscript.read(file, maxRows = 80)
+            if (full.quality != "unavailable") { last = fp; lastSeq = full.lastSeq }
+            return full
+        }
+        override fun page(file: Path, beforeSeq: Long, limit: Int) = dev.ccpocket.daemon.grok.GrokTranscript.page(file, beforeSeq, limit)
+        override fun state(file: Path) = ObservedState(null, null, null)
+        private var titleMemo: String? = null
+        override fun title(file: Path, workdir: String, sessionId: String): String? {
+            if (titleMemo == null) titleMemo = runCatching { dev.ccpocket.daemon.grok.GrokTranscript.title(file) }.getOrNull()
             return titleMemo
         }
     }

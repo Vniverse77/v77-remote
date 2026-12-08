@@ -490,6 +490,7 @@ object SessionFilesService {
             AgentKind.CLAUDE -> claudeScan(file, ::touch, ::record)
             AgentKind.CODEX -> codexScan(file, ::touch, ::record)
             AgentKind.AGY -> { /* MVP: no on-disk transcript is read for Antigravity */ }
+            AgentKind.GROK -> { /* MVP: grok tool edits are not mapped to file changes yet */ }
         }
         return seen
     }
@@ -512,6 +513,7 @@ object SessionFilesService {
                 AgentKind.CLAUDE -> ProjectPaths.dirForUnder(roots.claudeProjects(), workdir).resolve("$sessionId.jsonl")
                 AgentKind.CODEX -> CodexPaths.findSession(sessionId, roots.codexSessions())
                 AgentKind.AGY -> null // MVP: no file preview for Antigravity
+                AgentKind.GROK -> null // MVP: no file preview for Grok
             }?.takeIf { it.exists() }
         }.getOrNull() ?: return null
         // Bind the pair: the in-tree read lane is rooted at the CLIENT's workdir, so that workdir must be the

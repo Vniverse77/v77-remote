@@ -94,6 +94,7 @@ class SessionRegistryAgentCapsTest {
             OpenSession(workdir = dir.toString(), resumeId = convoId, agent = agent),
             sink,
             peerSupportsAgy = declare,
+            peerSupportsGrok = declare,
         )
     }
 
@@ -126,7 +127,7 @@ class SessionRegistryAgentCapsTest {
      */
     @Test
     fun the_gate_covers_every_post_baseline_agent_and_spares_the_baseline() = withRegistry { registry, dir, frames ->
-        for (agent in listOf(AgentKind.AGY)) {
+        for (agent in listOf(AgentKind.AGY, AgentKind.GROK)) {
             val result = reattachAs(registry, dir, frames, agent, declare = false)
             assertEquals("", result, "$agent must be refused for an undeclared peer")
             assertEquals("agent_unavailable", errorsIn(frames).single().code, "$agent")

@@ -33,6 +33,10 @@ class TmuxService(
     private val claudeProjects: () -> Path = dev.ccpocket.daemon.disk.ProjectPaths::projectsRoot,
     /** Claude's user settings file (only its `effortLevel` is read; tests point it at a temp file). */
     private val claudeSettings: () -> Path = { Path.of(System.getenv("CLAUDE_CONFIG_DIR") ?: (System.getProperty("user.home") + "/.claude"), "settings.json") },
+    /** The owner's --grok-bin, for sessions the phone starts ([start]). */
+    private val grokBin: String? = null,
+    /** grok's home (`~/.grok`); tests point it at a temp dir. */
+    private val grokHome: () -> Path = dev.ccpocket.daemon.grok.GrokTranscript::grokHome,
 ) {
     /** One switch/typing operation per session at a time, so a model switch never interleaves with typed text. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -156,11 +160,15 @@ class TmuxService(
             val argv = runCatching { Files.readAllBytes(Path.of("/proc/${h.pid()}/cmdline")).toString(Charsets.UTF_8).split(Char(0)).filter { it.isNotEmpty() } }
                 .getOrDefault(emptyList())
             val name = (argv.firstOrNull() ?: h.info().command().orElse("")).substringAfterLast('/')
-            if (name != "claude" && name != "agy" && name != "codex") return@forEach
+            if (name != "claude" && name != "agy" && name != "codex" && name != "grok") return@forEach
             val args = argv.drop(1)
             val cwd = runCatching { Files.readSymbolicLink(Path.of("/proc/${h.pid()}/cwd")).toString() }.getOrNull()
             val startMs = h.info().startInstant().map { it.toEpochMilli() }.orElse(0L)
-            val id = parseConversationId(args) ?: when (name) {
+            val id = if (name == "grok") {
+                // `--resume` may name a title rather than an id: only a session uuid is trusted from argv
+                parseConversationId(args)?.takeIf { dev.ccpocket.daemon.grok.GrokTranscript.isSessionId(it) }
+                    ?: inferGrokSession(grokHome(), h, cwd, startMs)
+            } else parseConversationId(args) ?: when (name) {
                 "agy" -> inferAgyConversation(agyConversationsDir(), h.pid(), startMs)
                 "claude" -> inferClaudeSession(claudeProjects(), cwd, h.pid(), startMs)
                 else -> null
@@ -244,6 +252,9 @@ class TmuxService(
                 when (target.live.agent) {
                     "agy" -> switchAgy(req, target)
                     "claude" -> switchClaude(req, target)
+                    // grok's `/model <id> <effort>` also rewrites its global default (~/.grok/config.toml [models]),
+                    // so it is never typed on the owner's behalf; switch in the pane itself.
+                    "grok" -> GROK_MODEL_REFUSAL
                     else -> "model switching is only supported for claude and agy panes"
                 }
             }.getOrElse { "switch failed: ${it.message}" }
@@ -276,6 +287,16 @@ class TmuxService(
     private fun chooseLocked(index: Int, target: Target): String? {
         val agent = target.live.agent
         val before = capture(target)
+        if (agent == "grok") {
+            // grok's dialogs show no cursor: each row has a one-key shortcut, pressed directly
+            val rows = PaneParser.grokHotkeyRows(before.lines())
+            if (rows.isNotEmpty()) {
+                val row = rows.getOrNull(index) ?: return "option ${index + 1} does not exist"
+                literal(target, row.key)
+                waitFor(target, 3500) { it != before } ?: return "the dialog did not react to the choice"
+                return null
+            }
+        }
         val options = PaneParser.parse(agent, before)?.dialog?.options.orEmpty()
         if (options.isEmpty()) return "no numbered dialog is open"
         if (index !in options.indices) return "option ${index + 1} does not exist"
@@ -443,7 +464,7 @@ class TmuxService(
 
     private fun cycleMode(mode: String, target: Target): String? {
         val agent = target.live.agent
-        if (agent != "claude" && agent != "agy") return "mode switching is only supported for claude and agy panes"
+        if (agent != "claude" && agent != "agy" && agent != "grok") return "mode switching is only supported for claude, agy and grok panes"
         val first = PaneParser.parse(agent, capture(target)) ?: return "pane is empty"
         if (first.dialog != null) return DIALOG_OPEN
         val start = first.mode ?: return "the pane shows no mode"
@@ -461,6 +482,26 @@ class TmuxService(
             seen.add(cur)
         }
         return "mode \"$mode\" not reached (cycle: ${seen.joinToString(" > ")})"
+    }
+
+    /**
+     * Start [agent] (only `grok` today) in a new detached tmux session on its own socket, in [workdir]. Never with an
+     * auto-approve flag. Answers once tmux reports the session, with the pane state read a moment later.
+     */
+    suspend fun start(agent: String, workdir: String): TmuxStateReply = withContext(Dispatchers.IO) {
+        if (agent != "grok") return@withContext TmuxStateReply("", false, "starting a tmux session is only supported for grok")
+        val exe = runCatching { dev.ccpocket.daemon.grok.GrokLauncher.resolveExecutable(grokBin) }.getOrElse {
+            return@withContext TmuxStateReply("", false, dev.ccpocket.daemon.grok.GrokLauncher.NOT_FOUND)
+        }
+        val socket = dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET
+        val existing = run(listOf(tmux, "-L", socket, "list-sessions", "-F", "#{session_name}"))?.lines()?.toSet().orEmpty()
+        val name = generateSequence(1) { it + 1 }.map { "grok-$it" }.first { it !in existing }
+        run(dev.ccpocket.daemon.grok.GrokLauncher.tmuxStartArgs(tmux, exe, name, workdir))
+            ?: return@withContext TmuxStateReply("", false, "tmux could not start the grok session")
+        val id = "$socket:$name"
+        Thread.sleep(1_500)
+        val target = resolve(id) ?: return@withContext TmuxStateReply(id, false, "the grok session exited right after it started")
+        TmuxStateReply(id, true, null, captureState(target))
     }
 
     internal data class Target(val socket: String, val pane: String, val live: TmuxSession)
@@ -485,15 +526,22 @@ class TmuxService(
         /** The refusal [send] returns while the agent shows a dialog; the phone keys on this exact text. */
         const val DIALOG_OPEN = "agent is showing a dialog"
 
+        /** The refusal [setModel] answers for a grok pane. */
+        const val GROK_MODEL_REFUSAL =
+            "model switching is not offered for grok panes: grok's /model also changes its default for every new session"
+
         fun agentOf(socket: String): String? = when (socket) {
             "claude" -> "claude"
             "agy" -> "agy"
+            "grok", dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET -> "grok"
             else -> null
         }
 
         fun labelOf(socket: String, session: String): String = when (socket) {
             "claude" -> "Claude RC"
             "agy" -> "Antigravity RC"
+            "grok" -> "Grok RC"
+            dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET -> "Grok · $session"
             else -> if (socket == "default") "tmux · $session" else "tmux · $socket/$session"
         }
 
@@ -550,7 +598,30 @@ class TmuxService(
             return null
         }
 
-        private fun order(socket: String) = when (socket) { "claude" -> 0; "agy" -> 1; else -> 2 }
+        private fun order(socket: String) = when (socket) {
+            "claude" -> 0; "agy" -> 1; "grok" -> 2; dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET -> 3; else -> 4
+        }
+
+        private val GROK_DB = Regex("""/agent-host/sessions/([0-9a-fA-F-]{36})/session\.sqlite$""")
+
+        /**
+         * grok started without a session id: the `session.sqlite` the grok process (or one of its own children; grok
+         * re-executes itself) holds open, else the newest session of its cwd updated since it started. A grok that
+         * has not been sent a prompt yet has no session: null.
+         */
+        internal fun inferGrokSession(home: Path, h: ProcessHandle, cwd: String?, startMs: Long): String? {
+            val sessions = dev.ccpocket.daemon.grok.GrokTranscript.sessionsDir(home)
+            val held = (sequenceOf(h) + h.descendants().toList().asSequence()).flatMap { p ->
+                runCatching {
+                    Files.list(Path.of("/proc/${p.pid()}/fd")).use { s -> s.toList() }
+                        .mapNotNull { runCatching { Files.readSymbolicLink(it) }.getOrNull() }
+                }.getOrDefault(emptyList()).asSequence()
+            }.filter { it.startsWith(sessions) }.mapNotNull { GROK_DB.find(it.toString())?.groupValues?.get(1) }.toSet()
+            if (held.size == 1) return held.first()
+            cwd ?: return held.firstOrNull()
+            return dev.ccpocket.daemon.grok.GrokTranscript.newestFor(cwd, if (startMs > 0) startMs - START_SLACK_MS else 0L, home)
+                ?: held.firstOrNull()
+        }
 
         /** `$TMUX_TMPDIR/tmux-<uid>` (tmux's own rule; `/tmp` when unset). */
         fun defaultSocketDir(): Path? {

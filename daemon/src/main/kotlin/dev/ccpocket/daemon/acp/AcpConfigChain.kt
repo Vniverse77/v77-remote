@@ -70,6 +70,9 @@ class AcpConfigChain(
         /** Send as `session/set_model {sessionId, modelId}` instead of `session/set_config_option` (agy: the model
          *  id carries its own effort, and set_model is what moves both; it answers `{}`, no read-back). */
         val viaSetModel: Boolean = false,
+        /** Send as `session/set_mode {sessionId, modeId}` (grok: its modes are ACP session modes, not a config
+         *  option; it answers without a read-back). */
+        val viaSetMode: Boolean = false,
     )
 
     /** The backend-specific half. Everything runs on the parse pump. */
@@ -188,6 +191,13 @@ class AcpConfigChain(
             client.rpc.send(id, "session/set_model", buildJsonObject {
                 put("sessionId", sid)
                 put("modelId", write.value)
+            })
+            return
+        }
+        if (write.viaSetMode) {
+            client.rpc.send(id, "session/set_mode", buildJsonObject {
+                put("sessionId", sid)
+                put("modeId", write.value)
             })
             return
         }
