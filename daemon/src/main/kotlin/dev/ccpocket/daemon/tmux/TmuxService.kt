@@ -41,6 +41,9 @@ class TmuxService(
     /** One switch/typing operation per session at a time, so a model switch never interleaves with typed text. */
     private val locks = ConcurrentHashMap<String, Mutex>()
 
+    /** Serializes [start]: choosing the next free `grok-N` and creating it must not interleave. */
+    private val startLock = Mutex()
+
     /** Sessions where THIS daemon opened an agy picker and has not closed it yet: the only picker we auto-escape. */
     internal val ownPickers: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -464,7 +467,8 @@ class TmuxService(
 
     private fun cycleMode(mode: String, target: Target): String? {
         val agent = target.live.agent
-        if (agent != "claude" && agent != "agy" && agent != "grok") return "mode switching is only supported for claude, agy and grok panes"
+        if (agent == "grok") return cycleGrokMode(mode, target)
+        if (agent != "claude" && agent != "agy") return "mode switching is only supported for claude, agy and grok panes"
         val first = PaneParser.parse(agent, capture(target)) ?: return "pane is empty"
         if (first.dialog != null) return DIALOG_OPEN
         val start = first.mode ?: return "the pane shows no mode"
@@ -494,14 +498,51 @@ class TmuxService(
             return@withContext TmuxStateReply("", false, dev.ccpocket.daemon.grok.GrokLauncher.NOT_FOUND)
         }
         val socket = dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET
-        val existing = run(listOf(tmux, "-L", socket, "list-sessions", "-F", "#{session_name}"))?.lines()?.toSet().orEmpty()
-        val name = generateSequence(1) { it + 1 }.map { "grok-$it" }.first { it !in existing }
-        run(dev.ccpocket.daemon.grok.GrokLauncher.tmuxStartArgs(tmux, exe, name, workdir))
-            ?: return@withContext TmuxStateReply("", false, "tmux could not start the grok session")
+        // picking grok-N and creating it is one step: two starts at once must not race for the same name, and
+        // tmux itself refuses a duplicate name (new-session fails), so a clash with an outside start retries
+        val name = startLock.withLock {
+            var created: String? = null
+            for (attempt in 0 until 5) {
+                val existing = run(listOf(tmux, "-L", socket, "list-sessions", "-F", "#{session_name}"))?.lines()?.toSet().orEmpty()
+                val candidate = nextGrokSessionName(existing)
+                if (run(dev.ccpocket.daemon.grok.GrokLauncher.tmuxStartArgs(tmux, exe, candidate, workdir)) != null) { created = candidate; break }
+                if (run(listOf(tmux, "-L", socket, "has-session", "-t", "=$candidate")) == null) break // failed for another reason
+            }
+            created
+        } ?: return@withContext TmuxStateReply("", false, "tmux could not start the grok session")
         val id = "$socket:$name"
         Thread.sleep(1_500)
         val target = resolve(id) ?: return@withContext TmuxStateReply(id, false, "the grok session exited right after it started")
         TmuxStateReply(id, true, null, captureState(target))
+    }
+
+    /**
+     * grok mode change, safe by construction: [grokModeSteps] never lands on or passes through always-approve, and
+     * every step is verified on a fresh capture. Refused while grok is busy or shows a dialog. If the pane ever reads
+     * always-approve the walk stops at once with [GROK_BYPASS_ALARM] (nothing more is typed).
+     */
+    private fun cycleGrokMode(mode: String, target: Target): String? {
+        if (!GROK_PHONE_MODE_SWITCH) return "mode switching for grok panes is turned off in this daemon"
+        if (mode == TMUX_MODE_BYPASS) return GROK_BYPASS_REFUSAL
+        val first = PaneParser.parse("grok", capture(target)) ?: return "pane is empty"
+        if (first.dialog != null) return DIALOG_OPEN
+        if (first.busy) return "grok is busy — wait for the turn to finish"
+        val start = first.mode ?: return "the pane shows no mode"
+        val steps = grokModeSteps(start, mode) ?: return "mode \"$mode\" cannot be set on a grok pane from the phone"
+        var expected = start
+        for (step in steps) {
+            expected = grokModeAfter(expected, step)
+            when (step) {
+                GrokModeStep.ShiftTab -> keys(target, "BTab")
+                is GrokModeStep.Command -> { keys(target, "-l", step.text); Thread.sleep(250); keys(target, "Enter") }
+            }
+            val now = waitFor(target, 2500) { s -> PaneParser.parse("grok", s)?.mode == expected }
+                ?.let { PaneParser.parse("grok", it)?.mode }
+                ?: PaneParser.parse("grok", capture(target))?.mode
+            if (now == TMUX_MODE_BYPASS) return GROK_BYPASS_ALARM
+            if (now != expected) return "mode switch not confirmed: the pane shows ${now ?: "no mode"}, expected $expected"
+        }
+        return null
     }
 
     internal data class Target(val socket: String, val pane: String, val live: TmuxSession)
@@ -525,6 +566,10 @@ class TmuxService(
 
         /** The refusal [send] returns while the agent shows a dialog; the phone keys on this exact text. */
         const val DIALOG_OPEN = "agent is showing a dialog"
+
+        /** The first `grok-N` (N from 1) that is not in [existing]. */
+        internal fun nextGrokSessionName(existing: Set<String>): String =
+            generateSequence(1) { it + 1 }.map { "grok-$it" }.first { it !in existing }
 
         /** The refusal [setModel] answers for a grok pane. */
         const val GROK_MODEL_REFUSAL =
@@ -602,8 +647,6 @@ class TmuxService(
             "claude" -> 0; "agy" -> 1; "grok" -> 2; dev.ccpocket.daemon.grok.GrokLauncher.TMUX_SOCKET -> 3; else -> 4
         }
 
-        private val GROK_DB = Regex("""/agent-host/sessions/([0-9a-fA-F-]{36})/session\.sqlite$""")
-
         /**
          * grok started without a session id: the `session.sqlite` the grok process (or one of its own children; grok
          * re-executes itself) holds open, else the newest session of its cwd updated since it started. A grok that
@@ -611,12 +654,9 @@ class TmuxService(
          */
         internal fun inferGrokSession(home: Path, h: ProcessHandle, cwd: String?, startMs: Long): String? {
             val sessions = dev.ccpocket.daemon.grok.GrokTranscript.sessionsDir(home)
-            val held = (sequenceOf(h) + h.descendants().toList().asSequence()).flatMap { p ->
-                runCatching {
-                    Files.list(Path.of("/proc/${p.pid()}/fd")).use { s -> s.toList() }
-                        .mapNotNull { runCatching { Files.readSymbolicLink(it) }.getOrNull() }
-                }.getOrDefault(emptyList()).asSequence()
-            }.filter { it.startsWith(sessions) }.mapNotNull { GROK_DB.find(it.toString())?.groupValues?.get(1) }.toSet()
+            val pids = (sequenceOf(h) + h.descendants().toList().asSequence()).map { it.pid() }
+            // only sessions of THIS grok home count
+            val held = dev.ccpocket.daemon.grok.GrokLive.sessionsHeldBy(pids).filter { Files.isDirectory(sessions.resolve(it)) }.toSet()
             if (held.size == 1) return held.first()
             cwd ?: return held.firstOrNull()
             return dev.ccpocket.daemon.grok.GrokTranscript.newestFor(cwd, if (startMs > 0) startMs - START_SLACK_MS else 0L, home)
