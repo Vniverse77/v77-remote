@@ -3,6 +3,8 @@
 
 FROM --platform=$BUILDPLATFORM eclipse-temurin:17-jdk AS build
 WORKDIR /src
+# Node (downloaded by Gradle for the Kotlin/Wasm web bundle) needs libatomic, which the JDK image lacks.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 COPY . .
 # The JVM distribution and Compose/Wasm web bundle are architecture independent, so both are built once on the build platform.
 RUN ./gradlew --no-daemon --max-workers=2 :daemon:installDist :mobile:composeApp:wasmJsBrowserDistribution -x test \
