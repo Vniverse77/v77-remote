@@ -67,6 +67,12 @@ val READABLE_MEASURE_MAX = 720.dp
 /** Modals stay a modal's width instead of stretching a 6-button row across a 1366pt iPad. */
 val SHEET_MEASURE_MAX = 560.dp
 
+/** Outer shell width cap on wide desktop/browser viewports so the two-pane app stays centered and balanced. */
+val SHELL_MEASURE_MAX = 1360.dp
+
+/** Entry flows (pairing, computers picker, onboarding) stay focused instead of stretching full-width. */
+val ENTRY_MEASURE_MAX = 540.dp
+
 /**
  * What the app is running on — the half of the two-pane decision a width cannot answer (#378). It comes
  * from the platform ([platformLayoutDeviceClass]), never from the window's height, which a keyboard shrinks.
@@ -212,6 +218,11 @@ internal fun Modifier.readableMeasure(max: Dp = READABLE_MEASURE_MAX): Modifier 
 /** …the same cap for modal shells: a sheet is a sheet, not a 1366pt-wide button row. */
 @Composable
 internal fun Modifier.sheetMeasure(max: Dp = SHEET_MEASURE_MAX): Modifier =
+    if (LocalWideLayout.current) this.widthIn(max = max) else this
+
+/** Cap for focused entry screens (pair, onboarding, computers) on wide screens. */
+@Composable
+internal fun Modifier.entryMeasure(max: Dp = ENTRY_MEASURE_MAX): Modifier =
     if (LocalWideLayout.current) this.widthIn(max = max) else this
 
 /** Column/LazyColumn alignment that centres capped children when wide and changes nothing when not. */

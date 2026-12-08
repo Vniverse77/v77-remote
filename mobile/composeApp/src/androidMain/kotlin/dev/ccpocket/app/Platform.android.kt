@@ -21,4 +21,6 @@ actual fun isPreviewMode(): Boolean = false
 
 actual fun appUpdateRoute(): AppUpdateRoute = AppUpdateRoute.ANDROID_DOWNLOAD
 
+actual fun platformCapabilities(): PlatformCapabilities = PlatformCapabilities()
+
 actual fun supportsLeanHistory(): Boolean = true

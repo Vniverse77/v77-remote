@@ -360,7 +360,8 @@ fun dirRowKeys(rows: List<DirRow>): List<String> {
             is DirRow.Header -> { section = row.label; "h:" + row.label }
             is DirRow.Dir -> "d:" + section + ":" + row.entry.path + ":" + (if (row.direct) row.entry.activeSessionId.orEmpty() else "")
         }
-        val n = seen.merge(base, 1, Int::plus)!!
+        val n = (seen[base] ?: 0) + 1
+        seen[base] = n
         if (n == 1) base else "$base#$n"
     }
 }

@@ -48,7 +48,8 @@ internal enum class AfterDictationSheet { CHOICE, DISCLOSURE }
 /** The phone apps host the voice input v2 send bar; the desktop app's chat does not (review §11 A6), so nothing there
  *  offers "Correct and send". The desktop app has its own settings — [SettingsScreen] renders on the desktop JVM only
  *  in tests, where this keeps the row off like on any desktop. */
-internal fun hostsVoiceSendBar(): Boolean = appUpdateRoute() != AppUpdateRoute.DESKTOP_IN_APP
+internal fun hostsVoiceSendBar(): Boolean =
+    appUpdateRoute() != AppUpdateRoute.DESKTOP_IN_APP && dev.ccpocket.app.platformCapabilities().voiceInput
 
 /** [hostsVoiceSendBar] as Settings reads it — a local, so the desktop JVM tests can render a phone's General page. */
 internal val LocalHostsVoiceSendBar = staticCompositionLocalOf { hostsVoiceSendBar() }

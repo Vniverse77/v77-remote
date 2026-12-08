@@ -153,7 +153,8 @@ fun OnboardingScreen(
     // overlay, so its fade never changes the content height.
     val headInset = if (onBack != null) 44.dp + Metric.gapS else 0.dp
 
-    Column(Modifier.fillMaxSize().background(Tok.base)) {
+    Box(Modifier.fillMaxSize().background(Tok.base), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.entryMeasure().fillMaxSize().background(Tok.base)) {
       Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll)
@@ -246,6 +247,7 @@ fun OnboardingScreen(
                 Modifier.padding(horizontal = Metric.gutter).padding(top = Metric.gapS, bottom = Metric.gap),
             ) { cta(CTA_PAIR_NOW); onPairNow() }
         }
+    }
     }
 }
 

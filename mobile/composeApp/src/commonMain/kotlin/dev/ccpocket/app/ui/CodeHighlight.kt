@@ -1,17 +1,9 @@
 package dev.ccpocket.app.ui
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import dev.ccpocket.app.theme.Tok
-import dev.snipme.highlights.Highlights
-import dev.snipme.highlights.model.BoldHighlight
-import dev.snipme.highlights.model.ColorHighlight
-import dev.snipme.highlights.model.SyntaxLanguage
-import dev.snipme.highlights.model.SyntaxTheme
 
 /**
  * Syntax highlighting for fenced code blocks in the transcript (issue #51).
@@ -38,84 +30,18 @@ fun highlightCodeOrNull(code: String, lang: String?): AnnotatedString? {
     if (lang.isNullOrBlank() || code.isBlank() || code.length > HIGHLIGHT_MAX_CHARS) return null
     val key = lang.trim().lowercase()
     fallbackSpec(key)?.let { spec -> return runCatching { fallbackHighlight(code, spec) }.getOrNull() }
-    val language = libraryLanguage(key) ?: return null
-    // runCatching: the analyzer sees half-streamed code (unterminated strings/comments) constantly;
-    // any parse hiccup must degrade to plain text, never take the transcript down.
-    return runCatching {
-        val spans = Highlights.Builder()
-            .code(code)
-            .language(language)
-            .theme(pocketSyntaxTheme())
-            .build()
-            .getHighlights()
-        buildAnnotatedString {
-            append(code)
-            for (h in spans) {
-                val start = h.location.start.coerceIn(0, code.length)
-                val end = h.location.end.coerceIn(start, code.length)
-                if (start >= end) continue
-                when (h) {
-                    is ColorHighlight -> addStyle(SpanStyle(color = Color(0xFF000000.toInt() or h.rgb)), start, end)
-                    is BoldHighlight -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, end)
-                }
-            }
-        }
-    }.getOrNull()
+    return libraryHighlight(code, key)
 }
+
+internal expect fun libraryHighlight(code: String, key: String): AnnotatedString?
 
 /** Highlight [code] as [lang]; unknown/absent languages come back as the plain single-color string. */
 fun highlightCode(code: String, lang: String?): AnnotatedString =
     highlightCodeOrNull(code, lang) ?: AnnotatedString(code)
 
-// ── colors ─────────────────────────────────────────────────────────────────────────────
-
-private fun rgb(c: Color) = c.toArgb() and 0xFFFFFF
-
-/** The library theme derived from [Tok] so tokens sit inside the app palette:
- *  keywords = accent (like inline code), strings = ok/green, literals = warn/amber, comments = muted,
- *  annotations = info/blue; punctuation & operators stay body-colored so blocks don't turn confetti.
- *  A function (not a cached val) so light/dark switches recolor: callers already remember(code, lang),
- *  so this is only rebuilt when a block's code/lang changes — cheap. (#63) */
-private fun pocketSyntaxTheme() = SyntaxTheme(
-    key = if (Tok.current.dark) "pocket-dark" else "pocket-light",
-    code = rgb(Tok.tx2),
-    keyword = rgb(Tok.accent),
-    string = rgb(Tok.ok),
-    literal = rgb(Tok.warn),
-    comment = rgb(Tok.muted),
-    metadata = rgb(Tok.info),
-    multilineComment = rgb(Tok.muted),
-    punctuation = rgb(Tok.tx2),
-    mark = rgb(Tok.tx2),
-)
-
-// ── language routing ───────────────────────────────────────────────────────────────────
-
-/** Fence-info / extension aliases → library grammar. Keep in sync with [fallbackSpec] (checked first). */
-private fun libraryLanguage(key: String): SyntaxLanguage? = when (key) {
-    "c", "h" -> SyntaxLanguage.C
-    "cpp", "c++", "cc", "cxx", "hpp", "objc", "objective-c", "m" -> SyntaxLanguage.CPP
-    "dart" -> SyntaxLanguage.DART
-    "java" -> SyntaxLanguage.JAVA
-    "kotlin", "kt", "kts" -> SyntaxLanguage.KOTLIN
-    "rust", "rs" -> SyntaxLanguage.RUST
-    "csharp", "cs", "c#" -> SyntaxLanguage.CSHARP
-    "coffeescript", "coffee" -> SyntaxLanguage.COFFEESCRIPT
-    "javascript", "js", "jsx", "mjs", "cjs" -> SyntaxLanguage.JAVASCRIPT
-    "perl", "pl" -> SyntaxLanguage.PERL
-    "python", "py", "python3" -> SyntaxLanguage.PYTHON
-    "ruby", "rb" -> SyntaxLanguage.RUBY
-    "shell", "sh", "bash", "zsh", "shellscript", "console" -> SyntaxLanguage.SHELL
-    "swift" -> SyntaxLanguage.SWIFT
-    "typescript", "ts", "tsx" -> SyntaxLanguage.TYPESCRIPT
-    "go", "golang" -> SyntaxLanguage.GO
-    "php" -> SyntaxLanguage.PHP
-    else -> null
-}
-
 // ── fallback tokenizer (languages the library lacks) ───────────────────────────────────
 
-private class FallbackSpec(
+internal class FallbackSpec(
     keywords: Set<String>,
     val caseInsensitive: Boolean,
     val lineComments: List<String>,
@@ -169,7 +95,7 @@ private fun fallbackSpec(key: String): FallbackSpec? = when (key) {
 }
 
 /** One linear pass, four token classes: comments (muted) > strings (ok) > numbers (warn) > keywords (accent). */
-private fun fallbackHighlight(code: String, spec: FallbackSpec): AnnotatedString = buildAnnotatedString {
+internal fun fallbackHighlight(code: String, spec: FallbackSpec): AnnotatedString = buildAnnotatedString {
     append(code)
     val n = code.length
     var i = 0
