@@ -1,0 +1,1 @@
+Web UI: open V77 Remote in a browser at http://<tailscale-ip>:18767 (served by the daemon and the Docker image).

@@ -1,0 +1,1 @@
+Web interfeýsi: V77 Remote brauzerde http://<tailscale-ip>:18767 salgysynda açylýar (daemon we Docker obrazy hödürleýär).

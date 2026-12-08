@@ -1,0 +1,1 @@
+Web arayüzü: V77 Remote tarayıcıda http://<tailscale-ip>:18767 adresinde açılır (daemon ve Docker imajı sunar).
