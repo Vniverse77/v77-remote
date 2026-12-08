@@ -157,6 +157,8 @@ object PaneParser {
         var first = last
         while (first > 0 && GROK_HOTKEY_ROW.matches(tail[first - 1])) first--
         if (last - first + 1 < 2) return emptyList()
+        // a modal replaces grok's input box; rows ABOVE an input box are chat output (a file table, a listing)
+        if (tail.drop(last + 1).any { l -> l.trimStart().let { it.startsWith("╭") || it.startsWith("╰") || it.startsWith("│ ❯") } }) return emptyList()
         return (first..last).map { GROK_HOTKEY_ROW.matchEntire(tail[it])!!.let { m -> HotkeyRow(m.groupValues[1].trim(), m.groupValues[2]) } }
     }
 

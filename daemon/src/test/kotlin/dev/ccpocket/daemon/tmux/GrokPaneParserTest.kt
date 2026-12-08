@@ -68,6 +68,15 @@ class GrokPaneParserTest {
         assertTrue(PaneParser.grokHotkeyRows(fixture("grok_idle").lines()).isEmpty())
     }
 
+    @Test fun rowsEndingInOneCharacterAboveTheInputBoxAreChatNotADialog() {
+        // a file table in a reply ("README.md    4") looks like hotkey rows; the input box below it says it is output
+        val pane = fixture("grok_file_table")
+        assertTrue(PaneParser.grokHotkeyRows(pane.lines()).isEmpty())
+        val s = PaneParser.parse("grok", pane)!!
+        assertNull(s.dialog)
+        assertEquals("Grok 4.6", s.model)
+    }
+
     @Test fun socketsAndLabels() {
         assertEquals("grok", TmuxService.agentOf("grok"))
         assertEquals("grok", TmuxService.agentOf("v77-grok"))
