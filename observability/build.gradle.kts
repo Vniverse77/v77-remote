@@ -15,6 +15,13 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            testTask { enabled = false }
+        }
+        nodejs()
+    }
     applyDefaultHierarchyTemplate()
     sourceSets {
         commonMain.dependencies {

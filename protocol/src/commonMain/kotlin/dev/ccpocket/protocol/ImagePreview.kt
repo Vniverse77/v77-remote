@@ -1,7 +1,6 @@
 package dev.ccpocket.protocol
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.algorithms.SHA256
+import dev.ccpocket.protocol.e2e.PlatformCrypto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -21,8 +20,6 @@ object ImageRefs {
     /** Shortest/longest ref a daemon will look up — anything else is not something it ever issued. */
     private val shape = Regex("^[A-Za-z0-9_-]{$LENGTH}$")
 
-    private val hasher by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
-
     /**
      * The identity of one picture: the leading [LENGTH] base64url characters of the SHA-256 of its BYTES (the
      * decoded image, not its base64 text, so line wrapping or padding cannot change it). The daemon stamps it
@@ -30,7 +27,7 @@ object ImageRefs {
      * the photo I just sent" without fetching.
      */
     fun of(bytes: ByteArray): String {
-        val digest = hasher.hashBlocking(bytes)
+        val digest = PlatformCrypto.sha256(bytes)
         val out = StringBuilder(LENGTH)
         var i = 0
         // base64url, unpadded, emitted three bytes at a time — only the first LENGTH characters are needed

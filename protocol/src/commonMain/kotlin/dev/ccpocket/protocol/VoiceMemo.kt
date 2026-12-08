@@ -1,7 +1,6 @@
 package dev.ccpocket.protocol
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.algorithms.SHA256
+import dev.ccpocket.protocol.e2e.PlatformCrypto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -362,8 +361,6 @@ object VoiceMemoIds {
 }
 
 object VoiceMemoHash {
-    private val hasher by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
-
     fun sha256Hex(bytes: ByteArray): String =
-        hasher.hashBlocking(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        PlatformCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
