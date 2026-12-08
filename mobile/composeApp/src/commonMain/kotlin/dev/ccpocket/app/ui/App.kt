@@ -1981,7 +1981,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     },
                     onOpenSheet = { tmuxSheet = it },
-                    modifier = Modifier.readableMeasure(),
+                    modifier = Modifier.align(wideColumnAlignment).readableMeasure(),
                 )
             } else {
                 val hasReady = repo.hasReadyImages()

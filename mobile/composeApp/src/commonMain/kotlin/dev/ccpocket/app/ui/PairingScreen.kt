@@ -155,6 +155,7 @@ fun PairingScreen(repo: PocketRepository, firstRun: Boolean = false) {
     Column(
         Modifier.entryMeasure().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Metric.gutter),
     ) {
+        if (LocalWideLayout.current) Spacer(Modifier.height(20.dp))
         // the way back to step 1. Not shown while ADDING, where Cancel below already owns the back path and
         // a second one would offer two different retreats from the same screen. The column pads a gutter; the
         // target is pulled back onto the phone's shared 4 dp inset.

@@ -57,10 +57,12 @@ class RelayE2EConnection {
     // keepalive AND triggers a fast close (no pong → connect() returns → the repo's backoff reconnects).
     private val client = HttpClient {
         install(WebSockets) {
-            pingIntervalMillis = 20_000
-            // the ceiling the app also DECLARES to the daemon (ClientCaps.maxFrameBytes): on iOS it only takes effect
-            // from Ktor 3.3.2 (KTOR-6963) — WireFrameCapGuardTest pins that dependency
-            maxFrameSize = MAX_FRAME_BYTES // accept big frames forwarded from the daemon, e.g. long transcript history replays (matches relay cap)
+            if (dev.ccpocket.app.platformCapabilities().wsNativePingAndFrameCap) {
+                pingIntervalMillis = 20_000
+                // the ceiling the app also DECLARES to the daemon (ClientCaps.maxFrameBytes): on iOS it only takes effect
+                // from Ktor 3.3.2 (KTOR-6963) — WireFrameCapGuardTest pins that dependency
+                maxFrameSize = MAX_FRAME_BYTES // accept big frames forwarded from the daemon, e.g. long transcript history replays (matches relay cap)
+            }
         }
     }
     private val outbox = ScopedOutbox()

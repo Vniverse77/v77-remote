@@ -33,6 +33,7 @@ data class PlatformCapabilities(
     val voiceInput: Boolean = true,
     val appLock: Boolean = true,
     val skipInstallOnboarding: Boolean = false,
+    val wsNativePingAndFrameCap: Boolean = true,
 )
 
 expect fun platformCapabilities(): PlatformCapabilities
