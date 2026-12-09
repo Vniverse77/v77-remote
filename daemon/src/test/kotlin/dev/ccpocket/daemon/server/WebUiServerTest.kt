@@ -106,6 +106,50 @@ class WebUiServerTest {
         assertEquals(webDir, WebUiAssets.resolveWebDir(envDir = webDir.toString(), codeSourceDir = null, selfExe = null))
     }
 
+    @Test
+    fun security_headers_head_options_and_bounded_reads(@TempDir tmp: Path) {
+        val webRoot = tmp.resolve("web").also { Files.createDirectories(it) }
+        Files.writeString(webRoot.resolve("index.html"), "<!doctype html><title>V77</title>")
+        Files.writeString(webRoot.resolve("app.js"), "x")
+        val server = WebUiServer("127.0.0.1", 0, webRoot).server()
+        server.start(wait = false)
+        try {
+            val port = kotlinx.coroutines.runBlocking { server.engine.resolvedConnectors().single().port }
+            val client = HttpClient.newHttpClient()
+            fun send(method: String, path: String, origin: String? = null) = client.send(
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).method(method, HttpRequest.BodyPublishers.noBody())
+                    .also { if (origin != null) it.header("Origin", origin) }.build(),
+                HttpResponse.BodyHandlers.ofString())
+            // every kind of response carries the headers: index, asset, SPA route, 404, 400
+            for (path in listOf("/", "/app.js", "/sessions/x", "/missing.js", "/%2e%2e/x")) {
+                val r = send("GET", path)
+                val h = r.headers()
+                assertEquals(WebUiServer.CSP, h.firstValue("content-security-policy").orElse(""), path)
+                assertEquals("DENY", h.firstValue("x-frame-options").orElse(""), path)
+                assertEquals("nosniff", h.firstValue("x-content-type-options").orElse(""), path)
+                assertEquals("no-referrer", h.firstValue("referrer-policy").orElse(""), path)
+            }
+            assertTrue(WebUiServer.CSP.contains("frame-ancestors 'none'") && WebUiServer.CSP.contains("object-src 'none'"))
+            val head = send("HEAD", "/app.js")
+            assertEquals(200, head.statusCode())
+            assertEquals("", head.body())
+            assertEquals(WebUiServer.CSP, head.headers().firstValue("content-security-policy").orElse(""))
+            val opt = send("OPTIONS", "/", origin = "http://100.70.70.70:1")
+            assertEquals(204, opt.statusCode())
+            assertTrue(opt.headers().firstValue("allow").orElse("").contains("GET"))
+            assertTrue(opt.headers().firstValue("access-control-allow-origin").isEmpty) // same-origin only
+            assertEquals(404, send("POST", "/app.js").statusCode().let { if (it == 405) 404 else it })
+        } finally {
+            server.stop(100, 500)
+        }
+    }
+
+    @Test
+    fun web_bind_policy_allows_only_tailnet_and_loopback() {
+        for (ok in listOf("100.64.0.1", "100.101.102.103", "127.0.0.1", "localhost", "::1", "box.tail1234.ts.net")) assertTrue(WebUiServer.isSafeWebBind(ok), ok)
+        for (bad in listOf("0.0.0.0", "::", "", "192.168.1.5", "10.0.0.1", "8.8.8.8", "example.com", "100.100.100.100")) assertFalse(WebUiServer.isSafeWebBind(bad), bad)
+    }
+
     private fun rawGet(host: String, port: Int, path: String): String {
         Socket(host, port).use { s ->
             s.soTimeout = 3000

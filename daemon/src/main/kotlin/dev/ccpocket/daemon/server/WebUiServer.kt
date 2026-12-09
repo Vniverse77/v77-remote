@@ -13,6 +13,8 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
+import io.ktor.server.routing.head
+import io.ktor.server.routing.options
 import io.ktor.server.routing.routing
 import java.net.URLDecoder
 import java.nio.file.Files
@@ -74,12 +76,30 @@ class WebUiServer(
         routing {
             get("/") { servePath(call, "/") }
             get("/{...}") { servePath(call, call.request.uri) }
+            // HEAD: same status and headers as GET (Ktor drops the body on the wire).
+            head("/") { servePath(call, "/") }
+            head("/{...}") { servePath(call, call.request.uri) }
+            // OPTIONS: no CORS on purpose. The web UI is same-origin; a cross-origin page gets no allow-origin.
+            options("/") { optionsReply(call) }
+            options("/{...}") { optionsReply(call) }
         }
     }
 
-    private suspend fun servePath(call: ApplicationCall, rawUri: String) {
+    private suspend fun optionsReply(call: ApplicationCall) {
+        applySecurityHeaders(call)
+        call.response.header(HttpHeaders.Allow, "GET, HEAD, OPTIONS")
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    private fun applySecurityHeaders(call: ApplicationCall) {
+        call.response.header("Content-Security-Policy", CSP)
+        call.response.header("X-Frame-Options", "DENY")
         call.response.header("X-Content-Type-Options", "nosniff")
         call.response.header("Referrer-Policy", "no-referrer")
+    }
+
+    private suspend fun servePath(call: ApplicationCall, rawUri: String) {
+        applySecurityHeaders(call)
 
         val rawPath = rawUri.substringBefore('?').substringBefore('#')
         if (containsTraversal(rawPath)) {
@@ -143,17 +163,49 @@ class WebUiServer(
             return
         }
         call.response.header(HttpHeaders.CacheControl, "no-cache")
-        call.respondBytes(Files.readAllBytes(real), contentTypeFor("index.html"))
+        respondBounded(call, real, contentTypeFor("index.html"))
     }
 
     private suspend fun serveFile(call: ApplicationCall, file: Path) {
         val name = file.fileName.toString()
         val cache = if (name == "index.html") "no-cache" else "public, max-age=3600"
         call.response.header(HttpHeaders.CacheControl, cache)
-        call.respondBytes(Files.readAllBytes(file), contentTypeFor(name))
+        respondBounded(call, file, contentTypeFor(name))
+    }
+
+    /** Reads at most [MAX_STATIC_BYTES]: a file that grew or was swapped after the size check is refused, not slurped. */
+    private suspend fun respondBounded(call: ApplicationCall, file: Path, type: ContentType) {
+        val bytes = runCatching {
+            if (Files.size(file) > MAX_STATIC_BYTES) null
+            else Files.newInputStream(file).use { it.readNBytes(MAX_STATIC_BYTES.toInt() + 1) }
+                .takeIf { it.size <= MAX_STATIC_BYTES }
+        }.getOrNull()
+        if (bytes == null) call.respond(HttpStatusCode.PayloadTooLarge, "file too large")
+        else call.respondBytes(bytes, type)
     }
 
     companion object {
+        /** Largest static file served (the wasm bundle is far below this). */
+        internal const val MAX_STATIC_BYTES = 128L * 1024 * 1024
+
+        /**
+         * Content-Security-Policy for every response. `connect-src` stays wide (ws/wss/http/https) because the
+         * browser app dials the daemon's broker on another port and any tailnet host the user pairs with.
+         */
+        const val CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " +
+            "connect-src 'self' ws: wss: http: https:; img-src 'self' data: blob:; " +
+            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+        /**
+         * Is [bind] acceptable for the browser UI? Tailnet (100.64/10) or loopback only. 0.0.0.0, ::, LAN and
+         * public addresses need `--force-web-bind`.
+         */
+        fun isSafeWebBind(bind: String): Boolean {
+            val b = bind.trim().removePrefix("[").removeSuffix("]")
+            if (b == "localhost" || b == "127.0.0.1" || b == "::1") return true
+            return dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(b)
+        }
+
         internal fun containsTraversal(path: String): Boolean {
             if ('\u0000' in path || '\\' in path) return true
             val lower = path.lowercase()
