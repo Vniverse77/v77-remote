@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.agent_ob_menu_entry
 import dev.ccpocket.app.resources.computers_section
 import dev.ccpocket.app.resources.computers_title
 import dev.ccpocket.app.resources.fl_current
@@ -84,7 +85,16 @@ fun FleetHomeScreen(
             } else {
                 FirstHopSectionLabel(stringResource(Res.string.computers_section))
                 machines.forEach { m ->
-                    MachineRow(m) {
+                    val canSetup = m.status == MachineStatus.ONLINE && repo.fleetSupportsAgentLaunch(m.accountId)
+                    MachineRow(
+                        m = m,
+                        onOpenSetup = if (canSetup) {
+                            {
+                                onBack()
+                                repo.openAgentOnboarding(m.accountId)
+                            }
+                        } else null,
+                    ) {
                         if (m.current || repo.demoMode.value) { onBack(); return@MachineRow }
                         repo.pairedList.firstOrNull { it.accountId == m.accountId }?.let { repo.switchDaemon(it) }
                         onBack()
@@ -138,7 +148,7 @@ private fun AttentionStrip(waiting: Int, modifier: Modifier = Modifier, onOpen: 
  * health — a row that cannot state a fact omits its line entirely.
  */
 @Composable
-private fun MachineRow(m: FleetMachine, onClick: () -> Unit) {
+private fun MachineRow(m: FleetMachine, onOpenSetup: (() -> Unit)? = null, onClick: () -> Unit) {
     // no live link is a fact about THIS app, not about that computer — so the status line says so rather
     // than asserting "Offline" for a machine nobody has actually failed to reach
     val notLinked = m.activity == MachineActivity.NotConnected
@@ -175,6 +185,25 @@ private fun MachineRow(m: FleetMachine, onClick: () -> Unit) {
                         it, color = Tok.tx2, style = TypeRole.metaMono,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
                     )
+                }
+                if (onOpenSetup != null) {
+                    val pillShape = RoundedCornerShape(8.dp)
+                    Row(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .clip(pillShape)
+                            .background(Tok.raised)
+                            .border(1.dp, Tok.hair, pillShape)
+                            .clickable(role = Role.Button, onClick = onOpenSetup)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(Res.string.agent_ob_menu_entry),
+                            color = Tok.accent,
+                            style = TypeRole.caption.merge(tightCenter(TypeRole.caption.fontSize)),
+                        )
+                    }
                 }
             }
             if (m.pending > 0) AttentionBadge(m.pending)
