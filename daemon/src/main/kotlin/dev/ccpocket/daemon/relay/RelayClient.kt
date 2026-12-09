@@ -65,12 +65,16 @@ internal fun kotlinx.coroutines.CoroutineScope.launchBridgeAutostart(
  * Reconnects with exponential backoff.
  */
 class RelayClient(
-    private val relayWsBase: String, // e.g. ws://127.0.0.1:9000
+    private val relayWsBase: String, // advertised to clients (pairing QR, bridge credentials, invites), e.g. ws://100.x:8766
     private val identity: Identity,
     private val core: DaemonCore,
     private val lanUrl: () -> String? = { null }, // direct-listener address advertised to devices (DaemonInfo)
     private val hostname: () -> String? = { null }, // OS computer name advertised to devices (DaemonInfo; lazy — first use may resolve DNS)
     private val gatewayBaseUrl: () -> String? = { null }, // third-party ANTHROPIC_BASE_URL advertised to devices (DaemonInfo, issue #139)
+    // Where THIS process dials the broker. Same as [relayWsBase] except for the embedded broker in
+    // Docker bridge mode: the container cannot hairpin to the advertised tailnet host, so it dials
+    // 127.0.0.1. Clients still receive [relayWsBase]. See ContainerNet.embeddedRelayUrls.
+    private val relayDialBase: String = relayWsBase,
 ) {
     private val log = logger("RelayClient")
 
@@ -379,7 +383,7 @@ class RelayClient(
 
     private suspend fun connectOnce() {
         newClient().use { client ->
-            client.webSocket(urlString = "${RelayEndpoint.transport(relayWsBase)}/v1/daemon") {
+            client.webSocket(urlString = "${RelayEndpoint.transport(relayDialBase)}/v1/daemon") {
                 // Bound the pre-attach handshake: the socket can connect yet the relay/network stay silent (the
                 // half-open path a heartbeat-forced reconnect lands back on), and authenticate() would otherwise
                 // block on incoming.receive() forever — before the heartbeat below is even armed — wedging the

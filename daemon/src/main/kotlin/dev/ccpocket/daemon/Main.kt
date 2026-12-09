@@ -271,18 +271,25 @@ internal class RunCmd(
         // broker on it — never 0.0.0.0, never a hosted relay.
         val adv = ContainerNet.resolve(bindOpt, advertiseHostOpt)?.also { echo("container mode: bind=${it.bind} advertise=${it.advertise}") }
         val tailIp: String? = dev.ccpocket.daemon.net.TailscaleNet.awaitIpv4(timeoutMs = if (relayOpt == DEFAULT_RELAY && adv == null) 60_000 else 0)
-        val relay: String = if (relayOpt == DEFAULT_RELAY) {
+        // Embedded broker: phones learn [relay] (the tailnet host). This process may dial loopback
+        // instead — a bridge container cannot hairpin to the host's tailnet address. A custom --relay
+        // is someone else's broker; dial and advertise stay that URL.
+        val embeddedRelay: ContainerNet.EmbeddedRelayUrls? = if (relayOpt == DEFAULT_RELAY) {
             val ip = tailIp ?: adv?.advertise ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
             val dbFile = java.io.File(Identity.defaultPath().parentFile, "relay.db").also { it.parentFile?.mkdirs() }
             val store = dev.ccpocket.relay.store.SqliteRelayStore(dev.ccpocket.relay.store.Db.open(dbFile.path))
             runCatching { dev.ccpocket.relay.RelayServer(adv?.bind ?: ip, relayPort, store).start() }.getOrElse {
                 throw com.github.ajalt.clikt.core.CliktError("could not start the tailnet broker on $ip:$relayPort (${it.message}) — port in use? use --relay-port")
             }
-            "ws://${adv?.advertise ?: ip}:$relayPort"
+            ContainerNet.embeddedRelayUrls(adv, ip, relayPort).also { urls ->
+                if (urls.dial != urls.advertise) echo("embedded broker dial ${urls.dial} (advertised to clients: ${urls.advertise})")
+            }
         } else {
             RelayEndpoint.tailnetRefusal(relayOpt)?.let { throw com.github.ajalt.clikt.core.CliktError(it) }
-            relayOpt
+            null
         }
+        val relay: String = embeddedRelay?.advertise ?: relayOpt
+        val relayDial: String = embeddedRelay?.dial ?: relay
         // Where the direct listener binds: `--direct-bind` if given, else `config --direct-connect`
         // (local / lan / off), else 127.0.0.1. Read once here — a changed setting needs a restart.
         val direct = DirectConnect.resolveBind(directBindFlag, prefs.directConnect)
@@ -326,7 +333,10 @@ internal class RunCmd(
         // Retired 2026-10: the review peer links' key material goes (RetiredPeerLinks); the collaborator
         // credentials are cleared by the credential registry the relay client builds next (BridgeRegistry).
         RetiredPeerLinks.clear(Identity.defaultPath().parentFile)
-        val relayClient = RelayClient(relay, identity, core, lanUrl = directUrl, hostname = hostName, gatewayBaseUrl = gatewayUrl)
+        val relayClient = RelayClient(
+            relay, identity, core, lanUrl = directUrl, hostname = hostName, gatewayBaseUrl = gatewayUrl,
+            relayDialBase = relayDial,
+        )
         echo("V77 Remote daemon — claude=${exe ?: "(not found)"} — codex=${codexExe ?: "(not found)"} — agy=${agyExe ?: "(not found)"} — relay=$relay")
         echo("account id: ${identity.accountId}")
         echo("(run `v77-remote pair` in another terminal to add a phone)")
