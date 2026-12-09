@@ -45,7 +45,10 @@ def validate_names(app_dir, names):
 
 def compact(image):
     app_dir = image / "lib" / "app"
-    cfg = app_dir / "CC Pocket.cfg"
+    cfgs = sorted(app_dir.glob("*.cfg"))
+    if len(cfgs) != 1:
+        raise ValueError(f"Expected exactly one launcher .cfg in {app_dir}, found {len(cfgs)}")
+    cfg = cfgs[0]
     lines = cfg.read_text(encoding="utf-8").splitlines()
     entries = [line for line in lines if line.startswith("app.classpath=")]
     jar = app_dir / CLASSPATH_JAR

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BEST-EFFORT AppImage for the Pairlet desktop app (issue #379).
+# BEST-EFFORT AppImage for the V77 Remote desktop app (issue #379).
 #
 # .deb and .rpm are the SUPPORTED Linux packages — they are produced by scripts/release-desktop-linux.sh
 # and their failure fails the release job. This script is the distro-independent extra for users who
@@ -34,11 +34,11 @@ case "$MACHINE" in
   *) echo "ERROR: unsupported architecture for AppImage: $MACHINE"; exit 1 ;;
 esac
 
-APP_IMAGE="mobile/composeApp/build/compose/binaries/main/app/CC Pocket"
+APP_IMAGE="mobile/composeApp/build/compose/binaries/main/app/V77 Remote"
 [ -d "$APP_IMAGE" ] || { echo "ERROR: run scripts/release-desktop-linux.sh first — no app image at $APP_IMAGE"; exit 1; }
 
 WORK="mobile/composeApp/build/appimage"
-APPDIR="$WORK/Pairlet.AppDir"
+APPDIR="$WORK/V77Remote.AppDir"
 rm -rf "$WORK"
 mkdir -p "$APPDIR/usr" "$APPDIR/usr/share/icons/hicolor/256x256/apps" "$APPDIR/usr/share/applications"
 cp -a "$APP_IMAGE/." "$APPDIR/usr/"
@@ -49,25 +49,25 @@ cp -a "$APP_IMAGE/." "$APPDIR/usr/"
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/CC Pocket" "$@"
+exec "$HERE/usr/bin/V77 Remote" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 
 # appimagetool requires a .desktop file AND a matching icon at the AppDir root. Exec points at AppRun
-# rather than the launcher: desktop-file-validate treats the space in "CC Pocket" as an argument
+# rather than the launcher: desktop-file-validate treats the space in "V77 Remote" as an argument
 # separator, and the AppImage runtime executes AppRun anyway.
-ICON_NAME="cc-pocket"
+ICON_NAME="v77-remote"
 cat > "$APPDIR/$ICON_NAME.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Pairlet
+Name=V77 Remote
 GenericName=AI coding agent companion
 Comment=Drive Claude Code and Codex on your computer from another device
 Exec=AppRun
 Icon=$ICON_NAME
 Categories=Development;
 Terminal=false
-StartupWMClass=CC Pocket
+StartupWMClass=V77 Remote
 X-AppImage-Version=$VERSION
 DESKTOP
 cp "$APPDIR/$ICON_NAME.desktop" "$APPDIR/usr/share/applications/$ICON_NAME.desktop"
@@ -84,7 +84,7 @@ echo "==> fetch appimagetool ($MACHINE)"
 curl -fsSL --retry 3 --retry-delay 5 -o "$TOOL" "$TOOL_URL"
 chmod +x "$TOOL"
 
-OUT="cc-pocket-desktop-${VERSION}-linux-${ARCH}.AppImage"
+OUT="v77-remote-desktop-${VERSION}-linux-${ARCH}.AppImage"
 rm -f "$ROOT/$OUT"
 echo "==> appimagetool → $OUT"
 # ARCH is appimagetool's own env contract (it refuses to guess); --appimage-extract-and-run avoids FUSE.
@@ -95,8 +95,8 @@ echo "==> verify the produced AppImage by extracting it and smoking the bundled 
 VERIFY="$WORK/verify"
 rm -rf "$VERIFY"; mkdir -p "$VERIFY"
 ( cd "$VERIFY" && "$ROOT/$OUT" --appimage-extract >/dev/null )
-EXTRACTED="$VERIFY/squashfs-root/usr/bin/CC Pocket"
-[ -x "$EXTRACTED" ] || { echo "ERROR: extracted AppImage has no launcher at usr/bin/CC Pocket"; rm -f "$ROOT/$OUT"; exit 1; }
+EXTRACTED="$VERIFY/squashfs-root/usr/bin/V77 Remote"
+[ -x "$EXTRACTED" ] || { echo "ERROR: extracted AppImage has no launcher at usr/bin/V77 Remote"; rm -f "$ROOT/$OUT"; exit 1; }
 MARKER="$(mktemp -t ccpocket-appimage-smoke.XXXXXX)"
 if "$EXTRACTED" --package-smoke "$MARKER" && grep -Fqx 'CCP_PACKAGE_SMOKE_OK' "$MARKER"; then
   rm -f "$MARKER"
