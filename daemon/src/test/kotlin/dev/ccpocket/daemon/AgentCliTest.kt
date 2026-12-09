@@ -115,11 +115,13 @@ class AgentCliTest {
 
     @Test
     fun confirm_and_the_id_arguments_are_usage_errors_rather_than_calls() {
-        listOf("status", "result", "cancel").forEach { sub ->
+        listOf("result", "cancel").forEach { sub ->
             val res = agent(sub)
             assertEquals(1, res.statusCode, "`agent $sub` with no id must fail")
             assertTrue("missing argument" in res.output, "`agent $sub`: ${res.output}")
         }
+        // `agent status` without a run id is the host view of the RC agents (v77-remote setup), not an error
+        assertEquals(0, agent("status").statusCode)
         assertTrue("--fingerprint" in agent("grant", "confirm", "xg_x").output)
     }
 
