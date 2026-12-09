@@ -2232,7 +2232,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // 48 dp touch slots do not fit one row on a narrow phone: the Mic / Stop / Send group
                                 // drops to its own right-aligned row below the leading group, nothing shrinks or clips
                                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                val stacked = touchTargets && maxWidth < 350.dp
+                                val stacked = touchTargets && maxWidth < 400.dp
                                 val leading: @Composable RowScope.() -> Unit = {
                                     dev.ccpocket.app.ui.chat.AttachPaperclipButton(
                                         active = attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),

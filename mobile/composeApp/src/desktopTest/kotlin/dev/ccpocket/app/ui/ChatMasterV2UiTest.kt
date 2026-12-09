@@ -437,7 +437,7 @@ class ChatMasterV2UiTest {
                         )
                     }
                 }
-                // Phase 2F: below ~350pt the 48pt slots cannot share one row, so the WHOLE trailing group
+                // Phase 2F: on phone widths (< 400pt) the 48pt slots cannot share one row, so the WHOLE trailing group
                 // (Mic / Stop / Send) drops below the leading group; nothing shrinks, clips or disappears
                 val context = control(str(Res.string.qa_context_gauge)).onFirst().getUnclippedBoundsInRoot()
                 listOf(Res.string.dictate, Res.string.stop, Res.string.send).forEach {
