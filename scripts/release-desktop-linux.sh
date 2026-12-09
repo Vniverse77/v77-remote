@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Pairlet DESKTOP app (Compose Desktop, two-pane client) for Linux:
+# Build the V77 Remote DESKTOP app (Compose Desktop, two-pane client) for Linux:
 #   createDistributable → packaged-image smoke → packageDeb + packageRpm → stable-named artifacts.
 #
 # Unlike macOS (scripts/release-desktop-macos.sh) there is no signing/notarization step on Linux, so
@@ -30,7 +30,7 @@ esac
 
 # The repo's gradle.properties pins org.gradle.java.home to the Mac dev box's Homebrew JDK, which does
 # not exist on Linux. Override it from JAVA_HOME (CI always sets it); same trick as release-linux.sh.
-GRADLE_JDK=(${JAVA_HOME:+-Dorg.gradle.java.home="$JAVA_HOME"})
+GRADLE_JDK=(${JAVA_HOME:+-Dorg.gradle.java.home="$JAVA_HOME"} -PappVersion="$VERSION")
 
 echo "==> gradle :mobile:composeApp:createDistributable  (v$VERSION · $ARCH)"
 # Retry: Maven Central / the plugins portal occasionally 403s or times out from CI (same guard the
@@ -42,7 +42,7 @@ for attempt in 1 2 3; do
 done
 [ "$ok" = 1 ] || { echo "ERROR: createDistributable failed after 3 attempts"; exit 1; }
 
-APP_IMAGE="mobile/composeApp/build/compose/binaries/main/app/CC Pocket"
+APP_IMAGE="mobile/composeApp/build/compose/binaries/main/app/V77 Remote"
 [ -d "$APP_IMAGE" ] || { echo "ERROR: jpackage app image not found at $APP_IMAGE"; exit 1; }
 
 echo "==> packaged-image smoke (runs the BUNDLED JVM, catches jlink module drops — #251/#305)"
@@ -64,13 +64,13 @@ echo "==> verify package payloads"
 # is not under `set -o pipefail`: grep -q exits at the first match, dpkg-deb's tar gets SIGPIPE
 # ("tar: stdout: write error", exit 2) and the pipeline reports failure for a package that is fine —
 # exactly how the first v2.1.0 linux-desktop run died on both arches.
-DEB_LIST="$(mktemp)"; RPM_LIST="$(mktemp)"
+RPM_DB="$(mktemp -d)"; DEB_LIST="$(mktemp)"; RPM_LIST="$(mktemp)"
 trap 'rm -f "$DEB_LIST" "$RPM_LIST"' EXIT
 dpkg-deb -c "$DEB" > "$DEB_LIST" || { echo "ERROR: dpkg-deb could not list $DEB"; exit 1; }
-rpm -qlp "$RPM" > "$RPM_LIST" || { echo "ERROR: rpm could not list $RPM"; exit 1; }
-grep -Fq 'bin/CC Pocket' "$DEB_LIST" || { echo "ERROR: .deb payload has no 'bin/CC Pocket' launcher"; exit 1; }
+rpm --dbpath "$RPM_DB" -qlp "$RPM" > "$RPM_LIST" || { echo "ERROR: rpm could not list $RPM"; exit 1; }
+grep -Fq 'bin/V77 Remote' "$DEB_LIST" || { echo "ERROR: .deb payload has no 'bin/V77 Remote' launcher"; exit 1; }
 grep -Fq 'lib/runtime/' "$DEB_LIST" || { echo "ERROR: .deb payload has no bundled JVM runtime"; exit 1; }
-grep -Fq 'bin/CC Pocket' "$RPM_LIST" || { echo "ERROR: .rpm payload has no 'bin/CC Pocket' launcher"; exit 1; }
+grep -Fq 'bin/V77 Remote' "$RPM_LIST" || { echo "ERROR: .rpm payload has no 'bin/V77 Remote' launcher"; exit 1; }
 grep -Fq 'lib/runtime/' "$RPM_LIST" || { echo "ERROR: .rpm payload has no bundled JVM runtime"; exit 1; }
 grep -Fq 'lib/app/cc-pocket-classpath.jar' "$DEB_LIST" || { echo "ERROR: .deb missing compact launcher classpath"; exit 1; }
 grep -Fq 'lib/app/cc-pocket-classpath.jar' "$RPM_LIST" || { echo "ERROR: .rpm missing compact launcher classpath"; exit 1; }
@@ -82,15 +82,15 @@ grep -Fq 'lib/app/cc-pocket-classpath.jar' "$RPM_LIST" || { echo "ERROR: .rpm mi
 grep -Eq 'lib/[^/ ]+\.desktop$' "$DEB_LIST" || { echo "ERROR: .deb payload has no .desktop file under lib/"; exit 1; }
 grep -Eq 'lib/[^/ ]+\.desktop$' "$RPM_LIST" || { echo "ERROR: .rpm payload has no .desktop file under lib/"; exit 1; }
 CTL_DIR="$(mktemp -d)"; RPM_SCRIPTS="$(mktemp)"
-trap 'rm -rf "$DEB_LIST" "$RPM_LIST" "$CTL_DIR" "$RPM_SCRIPTS"' EXIT
+trap 'rm -rf "$DEB_LIST" "$RPM_LIST" "$CTL_DIR" "$RPM_SCRIPTS" "$RPM_DB"' EXIT
 dpkg-deb -e "$DEB" "$CTL_DIR" || { echo "ERROR: dpkg-deb could not extract control scripts from $DEB"; exit 1; }
 grep -Fq 'xdg-desktop-menu install' "$CTL_DIR/postinst" || { echo "ERROR: .deb postinst does not register a menu entry (xdg-desktop-menu)"; exit 1; }
-rpm -qp --scripts "$RPM" > "$RPM_SCRIPTS" || { echo "ERROR: rpm could not read scripts from $RPM"; exit 1; }
+rpm --dbpath "$RPM_DB" -qp --scripts "$RPM" > "$RPM_SCRIPTS" || { echo "ERROR: rpm could not read scripts from $RPM"; exit 1; }
 grep -Fq 'xdg-desktop-menu install' "$RPM_SCRIPTS" || { echo "ERROR: .rpm post-install does not register a menu entry (xdg-desktop-menu)"; exit 1; }
 python3 scripts/smoke-linux-launcher.py "$DEB"
 
-DEB_OUT="cc-pocket-desktop-${VERSION}-linux-${ARCH}.deb"
-RPM_OUT="cc-pocket-desktop-${VERSION}-linux-${ARCH}.rpm"
+DEB_OUT="v77-remote-desktop-${VERSION}-linux-${ARCH}.deb"
+RPM_OUT="v77-remote-desktop-${VERSION}-linux-${ARCH}.rpm"
 cp -f "$DEB" "$ROOT/$DEB_OUT"
 cp -f "$RPM" "$ROOT/$RPM_OUT"
 

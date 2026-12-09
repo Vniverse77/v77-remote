@@ -207,8 +207,10 @@ compose.desktop {
             linux {
                 // jpackage derives the deb/rpm package name from --name when --linux-package-name is
                 // absent, and "V77 Remote" is not a legal dpkg name (space + uppercase). Pin the
-                // CLI/service spelling instead (`v77-remote-daemon`, ~/.v77-remote).
-                packageName = "v77-remote"
+                // desktop spelling: it must not collide with the daemon package (v77-remote-bin owns /opt/v77-remote).
+                packageName = "v77-remote-desktop"
+                debPackageVersion = appVersionName
+                rpmPackageVersion = appVersionName
                 // Debian Section / RPM Group. V77 Remote is a developer tool, not a general utility.
                 appCategory = "devel"
                 // Debian control file requires a maintainer; jpackage writes a bare "Unknown" otherwise

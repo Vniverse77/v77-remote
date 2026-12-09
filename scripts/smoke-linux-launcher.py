@@ -17,7 +17,7 @@ import tempfile
 
 
 def smoke(image):
-    launcher = image.resolve() / "bin" / "CC Pocket"
+    launcher = image.resolve() / "bin" / "V77 Remote"
     if not launcher.is_file():
         raise ValueError(f"No launcher at {launcher}")
     descriptors = []
@@ -63,7 +63,7 @@ def main():
         # Test the actual installer payload too, without installing into the CI host.
         with tempfile.TemporaryDirectory(prefix="ccpocket-deb-smoke-") as directory:
             subprocess.run(["dpkg-deb", "-x", str(args.artifact.resolve()), directory], check=True)
-            smoke(Path(directory) / "opt" / "cc-pocket")
+            smoke(Path(directory) / "opt" / "v77-remote-desktop")
     else:
         smoke(args.artifact)
 
