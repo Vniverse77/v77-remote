@@ -79,8 +79,8 @@ import org.jetbrains.compose.resources.stringResource
 // ════════════════════════════════════════════════════════════════════
 
 @Composable
-fun WorktreesScreen(repo: PocketRepository, onOpenSessionHere: (String) -> Unit, onBack: () -> Unit) {
-    dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
+fun WorktreesScreen(repo: PocketRepository, onOpenSessionHere: (String) -> Unit, embedded: Boolean = false, onBack: () -> Unit) {
+    if (!embedded) dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
     val list = repo.worktrees.value
     // newest linked checkout first, main pinned on top (#294 真机反馈: fresh worktrees sank to the bottom)
     val trees = remember(list) { worktreeDisplayOrder(list?.worktrees.orEmpty()) }
@@ -111,10 +111,10 @@ fun WorktreesScreen(repo: PocketRepository, onOpenSessionHere: (String) -> Unit,
     Box(Modifier.fillMaxSize().background(Tok.base)) {
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 7.dp),
+                Modifier.fillMaxWidth().padding(start = if (embedded) 20.dp else 4.dp, end = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackTarget(onBack)
+                if (!embedded) BackTarget(onBack)
                 Text(
                     stringResource(Res.string.wt_title), color = Tok.tx, fontSize = 16.5.sp, style = tightCenter(16.5.sp),
                     fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f),

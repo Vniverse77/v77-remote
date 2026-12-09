@@ -345,7 +345,7 @@ fun SessionDefaultsChip(agent: AgentKind, mode: PermissionMode, modifier: Modifi
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AgentGlyph(agent, agentColor(agent), 13)
+        AgentLogo(agent.name.lowercase(), 16.dp)
         Text(label, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tightCenter(11.5.sp))
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.muted, modifier = Modifier.size(15.dp))
     }

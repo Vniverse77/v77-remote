@@ -53,6 +53,8 @@ import dev.ccpocket.app.desktop.DesktopApp
 import dev.ccpocket.app.desktop.DesktopCrashGuard
 import dev.ccpocket.app.desktop.openFolderAction
 import dev.ccpocket.app.desktop.DesktopNotify
+import dev.ccpocket.app.desktop.DesktopTitleBar
+import dev.ccpocket.app.desktop.DesktopTitleBarState
 import dev.ccpocket.app.desktop.DesktopWindowChrome
 import dev.ccpocket.app.desktop.FullscreenExitStrip
 import dev.ccpocket.app.desktop.LocalWindowChrome
@@ -638,6 +640,7 @@ private fun ApplicationScope.PocketShell() {
         // instance per composition would have turned each of those into a whole-window recomposition.
         // Capturing one generation of the callbacks is safe: every one of them closes over a MutableState
         // or the AWT window, never over a snapshot value read at construction time.
+        var mainPanelOpen by remember { mutableStateOf(true) }
         val chrome = remember(mac, fullscreen, window) {
             DesktopWindowChrome(
                 mac = mac,
@@ -648,6 +651,7 @@ private fun ApplicationScope.PocketShell() {
                 onToggleFullscreen = toggleFullscreen,
                 dragAndZoomModifier = windowDragAndZoom(window, toggleZoom),
                 window = window,
+                integratedTitleBar = true,
             )
         }
         PocketTheme(mode = repo.themeMode.value, accent = repo.accentTheme.value) {
@@ -662,12 +666,35 @@ private fun ApplicationScope.PocketShell() {
             Column(Modifier.fillMaxSize().background(Tok.base)) {
                 dev.ccpocket.app.ui.BrandNotice(brandTransition)
                 dev.ccpocket.app.desktop.LegacyAppNotice()
-                // Nothing spans the window width any more (desktop chrome v2) — the columns below run to
-                // the window's top edge and carry the chrome themselves. What survives here is the
-                // Win/Linux fullscreen affordance (issue #94): macOS auto-reveals its own menu bar on
-                // top-hover, borderless Win/Linux fullscreen has nothing, so it keeps the hover strip.
                 if (fullscreen && !mac) {
                     FullscreenExitStrip(onExit = toggleFullscreen)
+                }
+                if (!fullscreen) {
+                    val activeProject = model.chatWorkdir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() }
+                    DesktopTitleBar(
+                        state = DesktopTitleBarState(
+                            sidebarCollapsed = model.sidebarCollapsed,
+                            canGoBack = connected && model.canGoBack,
+                            canGoForward = connected && model.canGoForward,
+                            mainPanelOpen = mainPanelOpen,
+                            bottomPanelOpen = connected && (model.terminalPanel?.mode == dev.ccpocket.app.desktop.TermPanelMode.OPEN),
+                            rightPanelOpen = connected && model.showChanges,
+                            maximized = zoomRestore != null,
+                            breadcrumbProject = if (connected && model.hasChat) activeProject else null,
+                            breadcrumbTitle = if (connected && model.hasChat) model.chatTitle.takeIf { it.isNotBlank() } else null,
+                            breadcrumbAgentId = if (connected && model.hasChat) model.chatAgent.name.lowercase() else null,
+                            showNavControls = connected,
+                        ),
+                        onToggleSidebar = { model.setSidebarCollapsed(!model.sidebarCollapsed) },
+                        onBack = { if (connected) model.goBack() },
+                        onForward = { if (connected) model.goForward() },
+                        onToggleMainPanel = { mainPanelOpen = !mainPanelOpen },
+                        onToggleBottomPanel = { if (connected) model.toggleEmbeddedTerminal() },
+                        onToggleRightPanel = { if (connected) model.showChanges = !model.showChanges },
+                        onMinimize = { windowState.isMinimized = true },
+                        onToggleMax = toggleZoom,
+                        onClose = closeMainWindow,
+                    )
                 }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     // the tray's "Open cc-pocket" / row-jump raise the window (issue #111): un-minimize, then
@@ -701,7 +728,7 @@ private fun ApplicationScope.PocketShell() {
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
-                            if (!fullscreen) ConnectChromeRow()
+                            if (!fullscreen && !chrome.integratedTitleBar) ConnectChromeRow()
                             Box(Modifier.fillMaxWidth().weight(1f)) { ConnectPanel(repo) }
                         }
                     }
@@ -732,7 +759,7 @@ private fun ApplicationScope.PocketShell() {
                     // With an overlay up, the in-content chrome sits UNDER its scrim — the old title bar
                     // sat above the overlays by construction, so restore that: a transparent drag band
                     // (plus Win/Linux window buttons) over everything while any overlay is open.
-                    if (connected && model.anyOverlayOpen) dev.ccpocket.app.desktop.OverlayChromeStrip()
+                    if (connected && model.anyOverlayOpen && !chrome.integratedTitleBar) dev.ccpocket.app.desktop.OverlayChromeStrip()
                 }
             }
             }

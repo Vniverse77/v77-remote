@@ -1,11 +1,9 @@
 package dev.ccpocket.app.ui.tmux
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,120 +11,88 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.tmux_context_pct
-import dev.ccpocket.app.resources.value_model_default
-import dev.ccpocket.app.theme.Space
-import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.resources.home_machine_offline
-import dev.ccpocket.app.resources.home_new_session_cd
 import dev.ccpocket.app.resources.home_no_sessions
-import dev.ccpocket.app.resources.home_sessions_title
-import dev.ccpocket.app.resources.proj_machine_line
-import dev.ccpocket.app.resources.proj_settings
+import dev.ccpocket.app.resources.sb_bottom_activity
+import dev.ccpocket.app.resources.sb_bottom_source_control
+import dev.ccpocket.app.resources.sb_search_empty
+import dev.ccpocket.app.resources.sb_stub_coming_soon
+import dev.ccpocket.app.resources.sb_ctx_rename
+import dev.ccpocket.app.resources.sb_ctx_archive
+import dev.ccpocket.app.ui.AppShortcut
+import dev.ccpocket.app.ui.AppShortcutBus
 import dev.ccpocket.app.resources.ses_conn_connecting
-import dev.ccpocket.app.resources.ses_conn_offline
-import dev.ccpocket.app.resources.ses_conn_online
 import dev.ccpocket.app.resources.tmux_unresolved
-import dev.ccpocket.app.theme.Metric
+import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.AddComputerButton
-import dev.ccpocket.app.ui.AgentGlyph
+import dev.ccpocket.app.ui.LocalWideLayout
 import dev.ccpocket.app.ui.QuotaSheet
 import dev.ccpocket.app.ui.QuotaStrip
 import dev.ccpocket.app.ui.SettingsScreen
-import dev.ccpocket.app.ui.agentColor
 import dev.ccpocket.app.ui.fleet.MachineStatus
 import dev.ccpocket.app.ui.fleet.fleetAttention
 import dev.ccpocket.app.ui.fleet.fleetMachines
+import dev.ccpocket.app.ui.fleet.fleetRepoFor
 import dev.ccpocket.app.ui.fleet.fleetSupportsAgentLaunch
 import dev.ccpocket.app.ui.fleet.fleetTmuxSessions
 import dev.ccpocket.app.ui.fleet.openFleetTmux
 import dev.ccpocket.app.ui.fleet.refreshFleetTmux
-import dev.ccpocket.app.ui.quotaSections
-import dev.ccpocket.protocol.AgentKind
-import dev.ccpocket.protocol.TmuxSession
+import dev.ccpocket.app.ui.sameDirPath
+import dev.ccpocket.protocol.ProjectEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-@Immutable
-internal data class HomeSessionCardUi(
-    val id: String,
-    val accountId: String,
-    val label: String,
-    val agentKind: AgentKind,
-    val modelName: String?,
-    val effort: String?,
-    val modeId: String?,
-    val busy: Boolean,
-    val contextPercent: Int?,
-    val online: Boolean,
-    val session: TmuxSession,
-)
-
-@Immutable
-internal data class HomeMachineSectionUi(
-    val accountId: String,
-    val name: String,
-    val status: MachineStatus,
-    val current: Boolean,
-    val supportsAgentLaunch: Boolean,
-    val cards: List<HomeSessionCardUi>,
-)
-
 /**
- * Per-machine agent sessions home screen (Claude mobile app aesthetic: calm dark surfaces,
- * rounded cards, status dots, slim context bars, bottom usage strip, and "+ Add computer").
+ * Redesigned sidebar (two-pane desktop/web) and home session list (phone) for V77 Remote 0.4.
+ *
+ * Features search filtering, project picker dropdown (backed by [ProjectHistory]), Working + collapsible
+ * Settled sections with compact agent badges and relative ages, per-computer online status + "+" launch
+ * buttons (grouped by computer when >1), and a compact bottom icon bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,8 +101,15 @@ fun SessionsHomeScreen(
     onOpenFleet: () -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onNewSession: (accountId: String) -> Unit = {},
+    onNewSessionWithDir: ((accountId: String, initialDir: String?) -> Unit)? = null,
+    /** Desktop/web: the router opens Settings over the whole window; null = open it in place (phone). */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var searchFocusSignal by remember { mutableStateOf(0) }
+    val shortcutNewSession by rememberUpdatedState(
+        { id: String? -> id?.let { (onNewSessionWithDir?.invoke(it, null)) ?: onNewSession(it) } },
+    )
     if (showSettings) {
         Box(Modifier.fillMaxSize().background(Tok.base).windowInsetsPadding(WindowInsets.navigationBars)) {
             SettingsScreen(repo, onBack = { showSettings = false })
@@ -147,372 +120,441 @@ fun SessionsHomeScreen(
     var manualRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val sections by remember(repo) {
-        derivedStateOf { buildHomeSections(repo) }
+    LaunchedEffect(repo.supportsAgentLaunch) {
+        if (repo.supportsAgentLaunch && !repo.projectHistoryLoaded.value && !repo.projectHistoryLoading.value) {
+            repo.refreshProjectHistory()
+        }
+    }
+
+    val groups by remember(repo) {
+        derivedStateOf { buildSidebarMachineGroups(repo) }
+    }
+    LaunchedEffect(Unit) {
+        AppShortcutBus.events.collect { sc ->
+            when (sc) {
+                AppShortcut.SEARCH -> searchFocusSignal++
+                AppShortcut.NEW_SESSION -> shortcutNewSession(
+                    groups.firstOrNull { it.current && it.supportsAgentLaunch }?.accountId
+                        ?: groups.firstOrNull { it.supportsAgentLaunch }?.accountId,
+                )
+                AppShortcut.SETTINGS -> Unit
+            }
+        }
+    }
+    val projects by remember(repo) {
+        derivedStateOf { repo.projectHistory.toList() }
     }
     val approvalCount by remember(repo) {
         derivedStateOf { repo.fleetAttention().size }
     }
-    val hasQuotaStrip by remember(repo) {
-        derivedStateOf { quotaSections(repo).isNotEmpty() }
+    val unresolvedId = repo.tmuxUnresolved.value
+
+    val launchNewSession: (String, String?) -> Unit = { accountId, initialDir ->
+        if (onNewSessionWithDir != null) onNewSessionWithDir(accountId, initialDir)
+        else onNewSession(accountId)
     }
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize().background(Tok.base)) {
-        Column(Modifier.fillMaxSize()) {
-            // ── Top header: "Sessions" + optional approval pill + Settings ──
-            Row(
-                Modifier.fillMaxWidth()
-                    .padding(start = Space.gutter, end = 4.dp)
-                    .padding(top = 12.dp, bottom = 8.dp)
-                    .heightIn(min = Space.iconTarget),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(Res.string.home_sessions_title),
-                    color = Tok.tx,
-                    style = TypeRole.screenTitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (approvalCount > 0) {
-                    val pillShape = RoundedCornerShape(999.dp)
-                    Row(
-                        Modifier.height(34.dp)
-                            .clip(pillShape)
-                            .background(Tok.warn.copy(alpha = 0.16f))
-                            .border(1.dp, Tok.warn.copy(alpha = 0.4f), pillShape)
-                            .clickable(role = Role.Button, onClick = onOpenInbox)
-                            .padding(horizontal = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(Icons.Outlined.Shield, null, tint = Tok.warn, modifier = Modifier.size(15.dp))
-                        Text(
-                            approvalCount.toString(),
-                            color = Tok.warn,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = tightCenter(12.5.sp),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
+        SidebarHomeContent(
+            groups = groups,
+            projects = projects,
+            approvalCount = approvalCount,
+            versionBehind = repo.versionStatus.value.anyBehind,
+            refreshing = manualRefreshing || repo.refreshing.value,
+            unresolvedSessionId = unresolvedId,
+            onOpenSession = { item ->
+                if (item.online && item.session != null) {
+                    repo.openFleetTmux(item.accountId, item.session)
                 }
-                val settingsDesc = stringResource(Res.string.proj_settings)
-                Box(
-                    Modifier.size(Space.iconTarget).clip(CircleShape)
-                        .clickable(role = Role.Button) { showSettings = true }
-                        .semantics { contentDescription = settingsDesc },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Settings, null, tint = Tok.tx2, modifier = Modifier.size(22.dp))
-                    if (repo.versionStatus.value.anyBehind) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 11.dp)
-                                .size(7.dp).clip(CircleShape).background(Tok.accent),
-                        )
-                    }
+            },
+            onOpenFleet = onOpenFleet,
+            onOpenInbox = onOpenInbox,
+            onNewSession = launchNewSession,
+            onAddComputer = { repo.beginAddDevice() },
+            onSettings = { if (onOpenSettings != null) onOpenSettings() else showSettings = true },
+            searchFocusSignal = searchFocusSignal,
+            onUsage = { showQuota = true },
+            onRefresh = {
+                manualRefreshing = true
+                repo.refreshFleetTmux()
+                repo.refreshDirectories()
+                if (repo.supportsAgentLaunch) {
+                    repo.refreshProjectHistory()
+                    repo.refreshAgentCatalog()
                 }
-            }
-
-            // ── Per-machine sessions list ──
-            PullToRefreshBox(
-                isRefreshing = manualRefreshing || repo.refreshing.value,
-                onRefresh = {
-                    manualRefreshing = true
-                    repo.refreshFleetTmux()
-                    repo.refreshDirectories()
-                    scope.launch { delay(500); manualRefreshing = false }
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            ) {
-                LazyColumn(
-                    Modifier.fillMaxSize().testTag("sessions-home-list"),
-                    contentPadding = PaddingValues(
-                        start = Space.gutter,
-                        end = Space.gutter,
-                        top = 6.dp,
-                        bottom = 20.dp + if (hasQuotaStrip) 0.dp else navBottom,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    sections.forEachIndexed { idx, section ->
-                        item(key = "machine:${section.accountId}", contentType = "machine_header") {
-                            MachineSectionHeader(
-                                section = section,
-                                topPadding = if (idx == 0) 4.dp else 14.dp,
-                                onClick = onOpenFleet,
-                                onNewSession = { onNewSession(section.accountId) },
-                            )
-                        }
-                        if (section.cards.isEmpty()) {
-                            item(key = "empty:${section.accountId}", contentType = "machine_empty") {
-                                EmptyMachineCard(section.status)
-                            }
-                        } else {
-                            items(
-                                items = section.cards,
-                                key = { "session:${it.accountId}:${it.id}" },
-                                contentType = { "session_card" },
-                            ) { card ->
-                                val unresolved = repo.tmuxUnresolved.value == card.id
-                                SessionCard(
-                                    card = card,
-                                    note = if (unresolved) stringResource(Res.string.tmux_unresolved) else null,
-                                    onClick = {
-                                        if (card.online) repo.openFleetTmux(card.accountId, card.session)
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "add_computer", contentType = "add_computer") {
-                        AddComputerButton(
-                            modifier = Modifier.padding(top = 12.dp),
-                            onClick = { repo.beginAddDevice() },
-                        )
-                    }
-                }
-            }
-
-            // ── Bottom Claude 5h / 7d usage strip ──
-            QuotaStrip(repo) { showQuota = true }
-        }
+                scope.launch { delay(500); manualRefreshing = false }
+            },
+            quotaStripSlot = { QuotaStrip(repo) { showQuota = true } },
+        )
 
         if (showQuota) QuotaSheet(repo) { showQuota = false }
     }
 }
 
-private fun buildHomeSections(repo: PocketRepository): List<HomeMachineSectionUi> {
-    val machines = repo.fleetMachines()
-    return machines.map { m ->
-        val online = m.status == MachineStatus.ONLINE
-        val sessions = repo.fleetTmuxSessions(m.accountId)
-        val cards = sessions.map { s ->
-            val live = if (m.current) repo.tmuxStateFor(s.id) ?: s.state else s.state
-            val agentKind = when (s.agent) {
-                "agy" -> AgentKind.AGY
-                "codex" -> AgentKind.CODEX
-                else -> AgentKind.CLAUDE
-            }
-            val known = TmuxKnown.merge(s.id, TmuxLiveState(model = live?.model, modelId = live?.modelId, effort = live?.effort, mode = live?.mode))
-            val modelName = formatTmuxModelOnly(s.agent, known.model, known.modelId)
-            HomeSessionCardUi(
-                id = s.id,
-                accountId = m.accountId,
-                label = s.label,
-                agentKind = agentKind,
-                modelName = modelName,
-                effort = known.effort,
-                modeId = known.mode,
-                busy = live?.busy == true,
-                contextPercent = live?.contextPercent,
-                online = online,
-                session = s,
-            )
-        }
-        HomeMachineSectionUi(
-            accountId = m.accountId,
-            name = m.name,
-            status = m.status,
-            current = m.current,
-            supportsAgentLaunch = online && repo.fleetSupportsAgentLaunch(m.accountId),
-            cards = cards,
-        )
-    }
-}
-
+/**
+ * Pure presentation for the redesigned sidebar / phone home list.
+ *
+ * Used by [SessionsHomeScreen] and directly by UI tests and 1440px/390px screenshot renders.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MachineSectionHeader(
-    section: HomeMachineSectionUi,
-    topPadding: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit,
-    onNewSession: () -> Unit,
+internal fun SidebarHomeContent(
+    groups: List<SidebarMachineGroupUi>,
+    projects: List<ProjectEntry>,
+    approvalCount: Int = 0,
+    versionBehind: Boolean = false,
+    refreshing: Boolean = false,
+    unresolvedSessionId: String? = null,
+    initialProjectPickerOpen: Boolean = false,
+    initialSelectedProjectPath: String? = null,
+    onOpenSession: (SidebarSessionUi) -> Unit = {},
+    onOpenFleet: () -> Unit = {},
+    onOpenInbox: () -> Unit = {},
+    onNewSession: (accountId: String, initialDir: String?) -> Unit = { _, _ -> },
+    onAddComputer: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    searchFocusSignal: Int = 0,
+    onUsage: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    quotaStripSlot: @Composable () -> Unit = {},
 ) {
-    val dotColor = when (section.status) {
-        MachineStatus.ONLINE -> Tok.ok
-        MachineStatus.RECONNECTING -> Tok.warn
-        MachineStatus.OFFLINE -> Tok.muted
+    val wide = LocalWideLayout.current
+    var searchQuery by remember { mutableStateOf("") }
+    var searchActive by remember { mutableStateOf(false) }
+    var projectPickerOpen by remember { mutableStateOf(initialProjectPickerOpen) }
+    var selectedProjectPath by remember { mutableStateOf(initialSelectedProjectPath) }
+    val settledCollapsed = remember { mutableStateMapOf<String, Boolean>() }
+    var stubNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(searchFocusSignal) { if (searchFocusSignal > 0) searchActive = true }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val renameStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_rename))
+    val archiveStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_archive))
+    LaunchedEffect(stubNotice) {
+        if (stubNotice != null) {
+            delay(2400)
+            stubNotice = null
+        }
     }
-    val statusText = stringResource(
-        when (section.status) {
-            MachineStatus.ONLINE -> Res.string.ses_conn_online
-            MachineStatus.RECONNECTING -> Res.string.ses_conn_connecting
-            MachineStatus.OFFLINE -> Res.string.ses_conn_offline
-        },
-    )
-    Row(
-        Modifier.fillMaxWidth()
-            .padding(top = topPadding, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            Modifier.weight(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Text(
-                stringResource(Res.string.proj_machine_line, section.name, statusText),
-                color = if (section.status == MachineStatus.OFFLINE) Tok.muted else Tok.tx2,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = tightCenter(13.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+
+    val defaultLaunchAccountId = remember(groups) {
+        groups.firstOrNull { it.current && it.supportsAgentLaunch }?.accountId
+            ?: groups.firstOrNull { it.supportsAgentLaunch }?.accountId
+    }
+    val anySupportsAgentLaunch = defaultLaunchAccountId != null
+    val selectedProjectName = remember(selectedProjectPath, projects) {
+        selectedProjectPath?.let { path ->
+            projects.firstOrNull { sameDirPath(it.path, path) }?.name
+                ?: path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { path }
+        }
+    }
+    val filteredGroups = remember(groups, searchQuery, selectedProjectPath) {
+        groups.map { g ->
+            g.copy(
+                working = filterSidebarSessions(g.working, searchQuery, selectedProjectPath, g.name),
+                settled = filterSidebarSessions(g.settled, searchQuery, selectedProjectPath, g.name),
             )
         }
-        if (section.status == MachineStatus.ONLINE && section.supportsAgentLaunch) {
-            val newSessionCd = stringResource(Res.string.home_new_session_cd, section.name)
-            val btnShape = RoundedCornerShape(9.dp)
-            Box(
+    }
+    val multiComputer = filteredGroups.size > 1
+    val anyFilterActive = searchQuery.isNotBlank() || selectedProjectPath != null
+    val allFilteredEmpty = anyFilterActive && filteredGroups.all { it.working.isEmpty() && it.settled.isEmpty() }
+
+    val sourceControlLabel = stringResource(Res.string.sb_bottom_source_control)
+    val activityLabel = stringResource(Res.string.sb_bottom_activity)
+    val sourceControlStub = stringResource(Res.string.sb_stub_coming_soon, sourceControlLabel)
+    val activityStub = stringResource(Res.string.sb_stub_coming_soon, activityLabel)
+
+    Column(Modifier.fillMaxSize().background(Tok.base).testTag("sidebar-home-root")) {
+        // ── Compact phone header (no window controls on phone/web) ──
+        if (!wide) {
+            Row(
                 Modifier
-                    .size(30.dp)
-                    .clip(btnShape)
-                    .background(Tok.raised)
-                    .border(1.dp, Tok.hair, btnShape)
-                    .clickable(role = Role.Button, onClick = onNewSession)
-                    .semantics { contentDescription = newSessionCd }
-                    .testTag("machine-new-session-${section.accountId}"),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)
+                    .heightIn(min = 34.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = Tok.tx,
-                    modifier = Modifier.size(17.dp),
-                )
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        "V77",
+                        color = Tok.tx,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        style = tightCenter(18.sp),
+                    )
+                    Text(
+                        "Remote",
+                        color = Tok.tx2,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        style = tightCenter(18.sp),
+                    )
+                }
+                if (approvalCount > 0) {
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Row(
+                        Modifier
+                            .height(28.dp)
+                            .clip(pillShape)
+                            .background(Tok.warn.copy(alpha = 0.16f))
+                            .border(1.dp, Tok.warn.copy(alpha = 0.4f), pillShape)
+                            .clickable(role = Role.Button, onClick = onOpenInbox)
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Outlined.Shield, null, tint = Tok.warn, modifier = Modifier.size(13.dp))
+                        Text(
+                            approvalCount.toString(),
+                            color = Tok.warn,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = tightCenter(12.sp),
+                        )
+                    }
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun SessionCard(
-    card: HomeSessionCardUi,
-    note: String? = null,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(Space.card)
-    val effortLabel = tmuxEffortLabel(card.effort)
-    val modeLabel = tmuxModeWireLabel(card.modeId)
-    // model · effort · mode is always the whole line: a part the agent has not reported yet reads "Default"
-    val summary = listOfNotNull(
-        card.modelName ?: stringResource(Res.string.value_model_default),
-        effortLabel,
-        modeLabel,
-    ).joinToString(" · ")
-
-    Column(
-        Modifier.fillMaxWidth()
-            .alpha(if (card.online) 1f else 0.45f)
-            .clip(shape)
-            .background(Tok.surface)
-            .border(1.dp, Tok.hair, shape)
-            .clickable(enabled = card.online, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.cardPad, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Agent icon badge
-            Box(
-                Modifier.size(40.dp)
-                    .clip(RoundedCornerShape(Space.row))
-                    .background(Tok.raised),
-                contentAlignment = Alignment.Center,
-            ) {
-                AgentGlyph(card.agentKind, color = Tok.tx, size = 22)
-            }
-
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    card.label,
-                    color = Tok.tx,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    summary,
-                    color = Tok.tx2,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            // Busy spinner or quiet chevron
-            if (card.busy && card.online) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = Tok.accent,
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = Tok.muted,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        // the context row is always reserved (an unknown fill is an empty track), so a card never changes height
-        val pct = (card.contextPercent ?: 0).coerceIn(0, 100)
-        val animatedFill by animateFloatAsState(
-            targetValue = pct / 100f,
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-            label = "ctxBar_${card.id}",
+        // ── Search row + folder/project picker button + new session button ──
+        SidebarSearchRow(
+            query = searchQuery,
+            searchActive = searchActive,
+            onSearchActiveChange = { searchActive = it },
+            onQueryChange = { searchQuery = it },
+            projectPickerOpen = projectPickerOpen,
+            hasActiveProjectFilter = selectedProjectPath != null,
+            showProjectPickerButton = anySupportsAgentLaunch || projects.isNotEmpty(),
+            showNewSessionButton = anySupportsAgentLaunch,
+            onToggleProjectPicker = { projectPickerOpen = !projectPickerOpen },
+            onNewSession = {
+                defaultLaunchAccountId?.let { accId ->
+                    onNewSession(accId, selectedProjectPath)
+                }
+            },
         )
-        val warn = pct >= 80
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                Modifier.weight(1f)
-                    .height(3.dp)
-                    .clip(CircleShape)
-                    .background(if (card.contextPercent != null) Tok.hair else Color.Transparent),
+
+        if (selectedProjectName != null) {
+            ActiveProjectFilterChip(
+                projectName = selectedProjectName,
+                onClear = { selectedProjectPath = null },
+            )
+        }
+
+        // ── Scrollable list + anchored project picker dropdown overlay ──
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                if (animatedFill > 0f) {
-                    Box(
-                        Modifier.fillMaxWidth(animatedFill.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(if (warn) Tok.warn else Tok.accent.copy(alpha = 0.85f)),
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("sessions-home-list"),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
+                ) {
+                    if (allFilteredEmpty) {
+                        item(key = "search-empty") {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(Res.string.sb_search_empty),
+                                    color = Tok.muted,
+                                    fontSize = 13.sp,
+                                    style = tightCenter(13.sp),
+                                )
+                            }
+                        }
+                    } else {
+                        filteredGroups.forEachIndexed { idx, group ->
+                            // Always keep computers visible (online dot + "+" launch button).
+                            // When >1 computer, add clearer top separation between computer groups.
+                            item(key = "machine:${group.accountId}", contentType = "machine_header") {
+                                if (idx > 0) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp)
+                                            .height(1.dp)
+                                            .background(Tok.hair.copy(alpha = 0.6f)),
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                                SidebarComputerHeader(
+                                    group = group,
+                                    onOpenFleet = onOpenFleet,
+                                    onNewSession = { onNewSession(group.accountId, selectedProjectPath) },
+                                )
+                            }
+
+                            if (group.working.isEmpty() && group.settled.isEmpty()) {
+                                if (!anyFilterActive || !multiComputer) {
+                                    item(key = "empty:${group.accountId}", contentType = "machine_empty") {
+                                        EmptyMachineRow(group.status)
+                                    }
+                                }
+                            } else {
+                                if (group.working.isNotEmpty()) {
+                                    item(key = "working-hdr:${group.accountId}", contentType = "working_header") {
+                                        WorkingSectionHeader(count = group.working.size)
+                                    }
+                                    items(
+                                        items = group.working,
+                                        key = { "work:${it.accountId}:${it.id}" },
+                                        contentType = { "working_row" },
+                                    ) { item ->
+                                        WorkingSessionRow(
+                                            item = item,
+                                            onClick = { onOpenSession(item) },
+                                            onContextAction = { act ->
+                                                when (act) {
+                                                    SessionContextAction.RENAME -> stubNotice = renameStub
+                                                    SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                    SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+
+                                if (group.settled.isNotEmpty()) {
+                                    val isCollapsed = settledCollapsed[group.accountId] == true
+                                    item(key = "settled-hdr:${group.accountId}", contentType = "settled_header") {
+                                        SettledSectionHeader(
+                                            count = group.settled.size,
+                                            collapsed = isCollapsed,
+                                            tag = "sidebar-settled-toggle-${group.accountId}",
+                                            onToggle = {
+                                                settledCollapsed[group.accountId] = !isCollapsed
+                                            },
+                                        )
+                                    }
+                                    if (!isCollapsed) {
+                                        items(
+                                            items = group.settled,
+                                            key = { "settled:${it.accountId}:${it.id}" },
+                                            contentType = { "settled_row" },
+                                        ) { item ->
+                                            val unresolved = unresolvedSessionId != null && unresolvedSessionId == item.id
+                                            SettledSessionRow(
+                                                item = item,
+                                                note = if (unresolved) stringResource(Res.string.tmux_unresolved) else null,
+                                                onClick = { onOpenSession(item) },
+                                                onContextAction = { act ->
+                                                    when (act) {
+                                                        SessionContextAction.RENAME -> stubNotice = renameStub
+                                                        SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                        SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "add_computer", contentType = "add_computer") {
+                        Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            AddComputerButton(onClick = onAddComputer)
+                        }
+                    }
+                }
+            }
+
+            // ── Floating project picker dropdown ──
+            if (projectPickerOpen) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x55000000))
+                        .pointerInput(Unit) { detectTapGestures { projectPickerOpen = false } },
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .align(Alignment.TopCenter),
+                ) {
+                    ProjectPickerDropdown(
+                        projects = projects,
+                        selectedProjectPath = selectedProjectPath,
+                        canAddProject = anySupportsAgentLaunch,
+                        onAddProject = {
+                            projectPickerOpen = false
+                            defaultLaunchAccountId?.let { accId ->
+                                onNewSession(accId, null)
+                            }
+                        },
+                        onSelectAllProjects = {
+                            selectedProjectPath = null
+                            projectPickerOpen = false
+                        },
+                        onSelectProject = { entry ->
+                            selectedProjectPath = entry.path
+                            projectPickerOpen = false
+                        },
                     )
                 }
             }
-            Text(
-                if (card.contextPercent != null) stringResource(Res.string.tmux_context_pct, pct) else "",
-                color = if (warn) Tok.warn else Tok.tx2,
-                fontSize = 12.sp,
-                style = tightCenter(12.sp),
-                maxLines = 1,
-            )
+
+            // ── Subtle stub notice pill above the bottom bar ──
+            stubNotice?.let { notice ->
+                val pillShape = RoundedCornerShape(8.dp)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .clip(pillShape)
+                        .background(Tok.raised)
+                        .border(1.dp, Tok.hair, pillShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("sidebar-stub-notice"),
+                ) {
+                    Text(
+                        notice,
+                        color = Tok.tx2,
+                        fontSize = 12.sp,
+                        style = tightCenter(12.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        if (note != null) Text(note, color = Tok.tx2, fontSize = 13.sp, lineHeight = 18.sp)
+
+        // ── Optional docked quota strip (zero height when no quota snapshot) ──
+        quotaStripSlot()
+
+        // ── Bottom icon bar: settings · source control · activity · usage · refresh ──
+        SidebarBottomBar(
+            approvalCount = approvalCount,
+            versionBehind = versionBehind,
+            refreshing = refreshing,
+            onSettings = onSettings,
+            onSourceControl = { stubNotice = sourceControlStub },
+            onActivity = {
+                if (approvalCount > 0) onOpenInbox() else stubNotice = activityStub
+            },
+            onUsage = onUsage,
+            onRefresh = onRefresh,
+        )
     }
 }
 
 @Composable
-private fun EmptyMachineCard(status: MachineStatus) {
-    val shape = RoundedCornerShape(Space.card)
+private fun EmptyMachineRow(status: MachineStatus) {
     val text = stringResource(
         when (status) {
             MachineStatus.ONLINE -> Res.string.home_no_sessions
@@ -520,19 +562,74 @@ private fun EmptyMachineCard(status: MachineStatus) {
             MachineStatus.OFFLINE -> Res.string.home_machine_offline
         },
     )
-    Box(
-        Modifier.fillMaxWidth()
-            .alpha(if (status == MachineStatus.OFFLINE) 0.55f else 0.85f)
-            .clip(shape)
-            .background(Tok.surface)
-            .border(1.dp, Tok.hair, shape)
-            .padding(horizontal = Space.cardPad, vertical = 14.dp),
-    ) {
-        Text(
-            text,
-            color = Tok.muted,
-            fontSize = 13.5.sp,
-            style = tightCenter(13.5.sp),
+    Text(
+        text,
+        color = Tok.muted,
+        fontSize = 12.sp,
+        style = tightCenter(12.sp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (status == MachineStatus.OFFLINE) 0.6f else 0.85f)
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+    )
+}
+
+private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachineGroupUi> {
+    val machines = repo.fleetMachines()
+    val openTmux = repo.tmuxBoundId
+    val activeSessionKey = repo.sessionKey.value
+    return machines.map { m ->
+        val online = m.status == MachineStatus.ONLINE
+        val machineRepo = repo.fleetRepoFor(m.accountId)
+        val projectHistoryByPath = (machineRepo?.projectHistory ?: repo.projectHistory).toList()
+        val dirs = (machineRepo?.directories ?: repo.directories).toList()
+        val sessionsList = (machineRepo?.sessions ?: repo.sessions).toList()
+        val tmuxSessions = repo.fleetTmuxSessions(m.accountId)
+
+        val rows = tmuxSessions.map { s ->
+            val live = if (m.current) repo.tmuxStateFor(s.id) ?: s.state else s.state
+            val workdir = s.workdir ?: s.cwd
+            val projectName = workdir
+                ?.trimEnd('/', '\\')
+                ?.substringAfterLast('/')
+                ?.substringAfterLast('\\')
+                ?.takeIf { it.isNotBlank() }
+            val matchedSummary = s.sessionId?.let { sid -> sessionsList.firstOrNull { it.sessionId == sid } }
+            val matchedProject = workdir?.let { wd -> projectHistoryByPath.firstOrNull { sameDirPath(it.path, wd) } }
+            val matchedDir = workdir?.let { wd -> dirs.firstOrNull { sameDirPath(it.path, wd) } }
+            val lastActivityMs = matchedSummary?.lastModified?.takeIf { it > 0L }
+                ?: matchedProject?.lastUsedEpochMs?.takeIf { it > 0L }
+                ?: matchedDir?.lastModified?.takeIf { it > 0L }
+            val known = TmuxKnown.merge(
+                s.id,
+                TmuxLiveState(model = live?.model, modelId = live?.modelId, effort = live?.effort, mode = live?.mode),
+            )
+            val modelName = formatTmuxModelOnly(s.agent, known.model, known.modelId)
+            val selected = openTmux == s.id || (s.sessionId != null && activeSessionKey == s.sessionId)
+            SidebarSessionUi(
+                id = s.id,
+                accountId = m.accountId,
+                title = s.label,
+                agentId = s.agent ?: "claude",
+                workdir = workdir,
+                projectName = projectName,
+                working = live?.busy == true,
+                online = online,
+                selected = selected,
+                lastActivityMs = lastActivityMs,
+                subtitle = modelName,
+                session = s,
+            )
+        }
+        val (working, settled) = rows.partition { it.working }
+        SidebarMachineGroupUi(
+            accountId = m.accountId,
+            name = m.name,
+            status = m.status,
+            current = m.current,
+            supportsAgentLaunch = online && repo.fleetSupportsAgentLaunch(m.accountId),
+            working = working,
+            settled = settled,
         )
     }
 }

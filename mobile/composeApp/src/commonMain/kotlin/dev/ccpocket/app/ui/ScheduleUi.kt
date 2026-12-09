@@ -521,16 +521,16 @@ private fun RowScope.LimitConfirmedContent(repo: PocketRepository, confirmed: Po
 
 /** Scheduled-tasks management (issue #137): list + cancel; repeats show their next fire time. */
 @Composable
-fun ScheduleScreen(repo: PocketRepository, onBack: () -> Unit) {
+fun ScheduleScreen(repo: PocketRepository, embedded: Boolean = false, onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(repo) { repo.exposeFeature(dev.ccpocket.app.telemetry.ProductFeature.BACKGROUND_TASK) }
     LaunchedEffect(Unit) { repo.fetchSchedules() }
     var now by remember { mutableStateOf(epochMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = epochMillis() } }
-    dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
+    if (!embedded) dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
     Column(Modifier.fillMaxSize().background(Tok.base)) {
         // nav (design TasksNav): the shared back target, centered title, hairline bottom rule
         Box(Modifier.fillMaxWidth().height(48.dp)) {
-            BackTarget(onBack, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
+            if (!embedded) BackTarget(onBack, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
             Text(
                 stringResource(Res.string.schedule_tasks_title), color = Tok.tx,
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(16.sp),

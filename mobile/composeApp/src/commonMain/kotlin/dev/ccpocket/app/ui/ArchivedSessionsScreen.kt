@@ -55,19 +55,19 @@ import org.jetbrains.compose.resources.stringResource
  *  - a running archived session keeps its green dot: archived ≠ stopped.
  */
 @Composable
-internal fun ArchivedSessionsScreen(repo: PocketRepository, onBack: () -> Unit) {
+internal fun ArchivedSessionsScreen(repo: PocketRepository, embedded: Boolean = false, onBack: () -> Unit) {
     LaunchedEffect(Unit) { repo.listArchivedSessions() }
     val rows = repo.archivedSessions.toList()
     // #257: a full-screen route off Sessions — without its own handler the Android back gesture fell
     // through to the app-level navigation. Same target as the ‹.
-    dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
+    if (!embedded) dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
 
     Column(Modifier.fillMaxSize().background(Tok.base)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = if (embedded) 20.dp else 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BackTarget(onBack)
+            if (!embedded) BackTarget(onBack)
             Text(
                 stringResource(Res.string.archive_title), color = Tok.tx, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 style = tightCenter(18.sp),

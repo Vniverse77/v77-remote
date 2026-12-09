@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -258,12 +259,12 @@ private fun SettingsWide(
                 SettingsGroup.entries.forEach { g ->
                     val pages = settingsPagesOf(g, wide = true)
                     if (pages.isEmpty()) return@forEach
-                    if (g != SettingsGroup.GENERAL) Text(
+                    Text(
                         stringResource(settingsGroupTitleRes(g)), color = Tok.muted, fontSize = 11.sp,
                         fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 10.dp, top = 14.dp, bottom = 4.dp),
                     )
                     pages.forEach { p ->
-                        NavItem(stringResource(p.title), selected = p == page && query.isBlank(), tag = "nav-${p.name}") { onOpen(p) }
+                        NavItem(stringResource(p.title), selected = p == page && query.isBlank(), tag = "nav-${p.name}", icon = settingsPageIcon(p)) { onOpen(p) }
                     }
                 }
             }
@@ -308,7 +309,7 @@ private fun SettingsWide(
 }
 
 @Composable
-private fun NavItem(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun NavItem(label: String, selected: Boolean, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val hover by src.collectIsHoveredAsState()
     Box(
@@ -318,10 +319,13 @@ private fun NavItem(label: String, selected: Boolean, tag: String, onClick: () -
             .padding(horizontal = 10.dp, vertical = 6.dp).testTag(tag),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            label, color = if (selected) Tok.tx else Tok.tx2, fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (icon != null) Icon(icon, null, tint = if (selected) Tok.tx else Tok.muted, modifier = Modifier.size(15.dp))
+            Text(
+                label, color = if (selected) Tok.tx else Tok.tx2, fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -516,11 +520,11 @@ private fun EmbeddedPage(
     inline: Boolean = false,
 ) {
     when (page) {
-        SettingsPage.USAGE -> UsageScreen(repo, onBack = onBack)
-        SettingsPage.SCHEDULED -> ScheduleScreen(repo, onBack = onBack)
-        SettingsPage.SESSIONS -> ArchivedSessionsScreen(repo, onBack = onBack)
+        SettingsPage.USAGE -> UsageScreen(repo, onBack = onBack, embedded = inline)
+        SettingsPage.SCHEDULED -> ScheduleScreen(repo, onBack = onBack, embedded = inline)
+        SettingsPage.SESSIONS -> ArchivedSessionsScreen(repo, onBack = onBack, embedded = inline)
         SettingsPage.WORKTREES -> dev.ccpocket.app.ui.git.WorktreesScreen(
-            repo, onOpenSessionHere = { path -> onLeave(); repo.openSession(path) }, onBack = onBack,
+            repo, onOpenSessionHere = { path -> onLeave(); repo.openSession(path) }, onBack = onBack, embedded = inline,
         )
         else -> Unit
     }
@@ -612,4 +616,28 @@ private fun ProjectsPage(repo: PocketRepository) {
             }
         }
     }
+}
+
+/** One small outline icon per settings page, for the desktop/web left nav. */
+private fun settingsPageIcon(p: SettingsPage): androidx.compose.ui.graphics.vector.ImageVector = when (p) {
+    SettingsPage.NOTIFICATIONS -> Icons.Outlined.Notifications
+    SettingsPage.SIDEBAR -> Icons.Outlined.ViewSidebar
+    SettingsPage.CONFIRMATIONS -> Icons.Outlined.Shield
+    SettingsPage.LANGUAGE -> Icons.Outlined.Language
+    SettingsPage.APPEARANCE -> Icons.Outlined.Palette
+    SettingsPage.CHAT -> Icons.Outlined.ChatBubbleOutline
+    SettingsPage.DIFFS -> Icons.Outlined.Difference
+    SettingsPage.KEYBINDINGS -> Icons.Outlined.Keyboard
+    SettingsPage.VOICE -> Icons.Outlined.Mic
+    SettingsPage.PROVIDERS -> Icons.Outlined.SmartToy
+    SettingsPage.SESSIONS -> Icons.Outlined.Inventory2
+    SettingsPage.DEVICES -> Icons.Outlined.Devices
+    SettingsPage.SCHEDULED -> Icons.Outlined.Schedule
+    SettingsPage.PROJECTS -> Icons.Outlined.Folder
+    SettingsPage.SOURCE_CONTROL -> Icons.Outlined.AccountTree
+    SettingsPage.WORKTREES -> Icons.Outlined.CallSplit
+    SettingsPage.COMPUTERS -> Icons.Outlined.Computer
+    SettingsPage.SHARING -> Icons.Outlined.Share
+    SettingsPage.USAGE -> Icons.Outlined.BarChart
+    SettingsPage.SUPPORT -> Icons.Outlined.HelpOutline
 }

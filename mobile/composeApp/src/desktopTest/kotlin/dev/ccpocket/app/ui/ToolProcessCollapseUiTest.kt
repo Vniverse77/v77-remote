@@ -342,7 +342,8 @@ class ToolProcessCollapseUiTest {
         assertEquals(1, onAllNodesWithTag(TURN_COPY_TAG).fetchSemanticsNodes().size, "whole-turn copy on the reply (the prompt has no label or glyph)")
 
         onAllNodesWithText("rewind me", substring = true).onFirst()
-            .performTouchInput { longClick() }
+            .performTouchInput { down(center); advanceEventTime(800) }
+        mainClock.advanceTimeBy(800)
         waitForIdle()
         assertPresent(str(Res.string.rewind_menu_rewind))
     }

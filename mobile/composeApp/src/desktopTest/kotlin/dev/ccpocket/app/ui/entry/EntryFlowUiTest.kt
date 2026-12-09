@@ -29,6 +29,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.set2_p_notifications
 import dev.ccpocket.app.resources.cancel
 import dev.ccpocket.app.resources.cfg_mode_default
 import dev.ccpocket.app.resources.cfg_mode_full
@@ -50,8 +51,9 @@ import dev.ccpocket.app.resources.pair_cta
 import dev.ccpocket.app.resources.pair_helper_incomplete
 import dev.ccpocket.app.resources.pair_route_scan
 import dev.ccpocket.app.resources.home_add_computer
-import dev.ccpocket.app.resources.home_sessions_title
 import dev.ccpocket.app.resources.proj_settings
+import dev.ccpocket.app.resources.sb_section_settled
+import dev.ccpocket.app.resources.sb_section_working
 import dev.ccpocket.app.resources.settings_cat_connections
 import dev.ccpocket.app.resources.scan_kept_many
 import dev.ccpocket.app.resources.scan_without_camera
@@ -191,14 +193,14 @@ class EntryFlowUiTest {
         seed = { enterDemo() },
         content = { SessionsHomeScreen(it) },
     ) {
-        assertTrue(present(str(Res.string.home_sessions_title)), "title reads Sessions")
+        assertTrue(present("V77"), "brand title appears")
         assertTrue(present("Studio-MacBook", substring = true), "paired online machine section appears")
-        assertTrue(present("Claude RC"), "Claude RC session card appears")
-        assertTrue(present("Opus 5.5 · High · Plan"), "session card shows model · effort · mode summary")
-        assertTrue(present("42% context"), "session card shows context percentage when known")
-        assertTrue(present("Antigravity RC"), "Antigravity RC session card appears")
+        assertTrue(present("Claude RC"), "Claude RC session row appears")
+        assertTrue(present("Antigravity RC"), "Antigravity RC session row appears")
+        assertTrue(present(str(Res.string.sb_section_working)), "Working section appears for busy session")
+        assertTrue(present(str(Res.string.sb_section_settled)), "Settled section appears for idle session")
         assertTrue(present(str(Res.string.home_add_computer)), "Add computer entry is visible")
-        assertFalse(present("tmux -L", substring = true), "no raw tmux socket mono text on cards")
+        assertFalse(present("tmux -L", substring = true), "no raw tmux socket mono text on rows")
     }
 
     @Test
@@ -208,7 +210,9 @@ class EntryFlowUiTest {
     ) {
         onAllNodes(hasContentDescription(str(Res.string.proj_settings))).onFirst().performClick()
         advanceFrameAndWait()
-        assertTrue(present(str(Res.string.settings_cat_connections)), "Settings button opens Settings")
+        // the new SettingsShell (2C) phone landing lists its grouped pages, and the home list is gone
+        assertTrue(present(str(Res.string.set2_p_notifications)), "Settings button opens the SettingsShell")
+        assertFalse(present(str(Res.string.home_add_computer)), "home list is replaced by Settings")
     }
 
     // ══ directory picker ═══════════════════════════════════════════════════════════════════════════

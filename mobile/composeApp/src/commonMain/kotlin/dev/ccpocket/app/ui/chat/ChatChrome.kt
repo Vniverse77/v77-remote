@@ -71,6 +71,7 @@ import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.BackTarget
 import dev.ccpocket.app.ui.CopyOutcome
+import dev.ccpocket.app.ui.LocalWideLayout
 import dev.ccpocket.app.ui.PulseDot
 import dev.ccpocket.app.ui.rememberCopyOutcome
 import dev.ccpocket.app.ui.session.Hairline
@@ -83,9 +84,13 @@ import org.jetbrains.compose.resources.stringResource
 /** The one separator between header subtitle segments. */
 const val CONTEXT_SEP = " · "
 
+/** Test tag on the chat header breadcrumb row. */
+const val CHAT_BREADCRUMB_TAG = "chat-header-breadcrumb"
+
 /**
- * Clean single-row chat header: back button, title (e.g. "Claude RC"), subtitle (e.g. "Ultron · Opus 5.5 · High"),
- * and trailing actions (⋮ menu). No collapsible CONTEXT drawer above the transcript.
+ * Clean single-row chat header: optional back button (hidden in two-pane wide mode),
+ * breadcrumb `project / session title` (or plain title + subtitle when no project name is given),
+ * and trailing actions (project menu, quick actions).
  */
 @Composable
 fun ChatHeader(
@@ -93,26 +98,70 @@ fun ChatHeader(
     subtitle: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    projectName: String? = null,
+    showBack: Boolean = !LocalWideLayout.current,
+    agentId: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BackTarget(onBack)
+            if (showBack) {
+                BackTarget(onBack)
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
             Column(
                 Modifier.weight(1f).padding(horizontal = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
-                    title,
-                    color = Tok.tx,
-                    fontSize = 16.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!projectName.isNullOrBlank()) {
+                    Row(
+                        Modifier.fillMaxWidth().testTag(CHAT_BREADCRUMB_TAG),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (agentId != null) dev.ccpocket.app.ui.AgentLogo(agentId, 18.dp) else ProjectInitialsBadge(projectName)
+                        Text(
+                            projectName,
+                            color = Tok.tx2,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = tightCenter(13.5.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            "/",
+                            color = Tok.muted,
+                            fontSize = 13.5.sp,
+                            style = tightCenter(13.5.sp),
+                            maxLines = 1,
+                        )
+                        Text(
+                            title,
+                            color = Tok.tx,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = tightCenter(14.5.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(2f, fill = false),
+                        )
+                    }
+                } else {
+                    Text(
+                        title,
+                        color = Tok.tx,
+                        fontSize = 16.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
@@ -123,7 +172,9 @@ fun ChatHeader(
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                trailing()
+            }
         }
         Hairline()
     }
@@ -437,6 +488,8 @@ fun ToolTurnBand(
     unknownOutcome: Boolean = false,
     /** Replaces the Done/Failed marker (a plan's own approval states). */
     statusSlot: (@Composable () -> Unit)? = null,
+    /** Tool result text shown when the band is expanded. */
+    output: String? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         if (framed) Hairline()
@@ -465,6 +518,20 @@ fun ToolTurnBand(
                     preview, color = Tok.tx2, style = TypeRole.bodyMono,
                     maxLines = if (showFullPayload) Int.MAX_VALUE else 1,
                     overflow = if (showFullPayload) TextOverflow.Clip else TextOverflow.Ellipsis,
+                )
+            }
+            if (expanded && !output.isNullOrBlank()) {
+                val outShape = RoundedCornerShape(8.dp)
+                Text(
+                    output.trimEnd(),
+                    color = Tok.tx2,
+                    style = TypeRole.bodyMono,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(outShape)
+                        .background(Tok.base)
+                        .border(1.dp, Tok.hair, outShape)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             }
             footerSlot?.invoke()

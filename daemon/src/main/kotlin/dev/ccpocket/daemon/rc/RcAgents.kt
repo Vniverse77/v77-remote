@@ -68,8 +68,8 @@ object RcAgents {
     val INSTALL_HINT = mapOf(
         "claude" to "install Claude Code: https://claude.com/claude-code",
         "codex" to "install the Codex CLI: npm install -g @openai/codex",
-        "agy" to "install the Antigravity CLI: https://antigravity.google",
-        "grok" to "install the Grok CLI",
+        "agy" to "install the Antigravity CLI: https://antigravity.google/docs/getting-started",
+        "grok" to "install the Grok Build CLI: https://x.ai/cli",
     )
 
     private val NAME_RE = Regex("[a-z0-9][a-z0-9_-]{0,31}")

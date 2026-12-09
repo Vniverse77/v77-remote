@@ -5,7 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.Icon
@@ -59,6 +62,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
@@ -255,7 +259,7 @@ fun TruncatedNote(fullChars: Int) {
 fun MarkdownText(text: String, color: Color) {
     val shown = remember(text) { renderClip(text) }
     val blocks = remember(shown) { parseBlocks(shown) }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         MdBlocks(blocks, color)
         if (shown.length < text.length) TruncatedNote(text.length)
     }
@@ -473,32 +477,71 @@ fun CopyChip(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Fenced block per the design: hairline container, surface header (language + copy), mono body. */
+/** Test handle for the code block's line-wrap toggle button. */
+const val CODE_WRAP_TOGGLE_TAG = "code-wrap-toggle"
+
+/** Fenced block per V77 0.4 design: hairline container, surface header (language + wrap toggle + copy), mono body. */
 @Composable
 private fun CodeBlock(code: String, lang: String?, closed: Boolean = true) {
     val shape = RoundedCornerShape(10.dp)
     val scale = LocalFontScale.current
+    var wrap by remember { mutableStateOf(true) }
+    val wrapDesc = stringResource(if (wrap) Res.string.chat_code_wrap_on else Res.string.chat_code_wrap_off)
     Column(Modifier.fillMaxWidth().clip(shape).background(Tok.base).border(1.dp, Tok.hair, shape)) {
         Row(
-            Modifier.fillMaxWidth().background(Tok.surface).padding(start = 12.dp, end = 4.dp),
+            Modifier.fillMaxWidth().background(Tok.surface).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(lang ?: "code", color = Tok.tx2, fontSize = 12.sp * scale, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            CopyChip(code)
+            Text(
+                lang ?: "text",
+                color = Tok.tx2,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.5.sp * scale,
+                fontWeight = FontWeight.Medium,
+                style = tightCenter(11.5.sp * scale),
+                modifier = Modifier.weight(1f),
+            )
+            DisableSelection {
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (wrap) Tok.raised else Color.Transparent)
+                        .clickable(role = Role.Button) { wrap = !wrap }
+                        .testTag(CODE_WRAP_TOGGLE_TAG)
+                        .semantics { contentDescription = wrapDesc },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.WrapText,
+                        contentDescription = null,
+                        tint = if (wrap) Tok.tx else Tok.muted,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+                CopyChip(code)
+            }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
         // Syntax-highlighted body when the fence names a language we know (issue #51). A still-OPEN
         // fence is the block being streamed: its `code` grows every chunk, so remember() can't cache
         // it and each append would re-tokenize the whole tail from scratch (O(n²) over the block's
         // growth, on the composition thread) — stay plain until the closing fence lands.
-        // Trade-off: a highlighted block drops pathLinked()'s clickable file paths/URLs — token spans
-        // and link spans would fight over the same ranges, and a clickable path inside real code is
-        // rarely worth the collision. Blocks that stay plain (no/unknown lang) keep the linkified pipeline.
         val highlighted = remember(code, lang, closed) { if (closed) highlightCodeOrNull(code, lang) else null }
+        val bodyMod = if (wrap) {
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+        } else {
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)
+        }
         Text(
-            highlighted ?: pathLinked(code), color = Tok.tx2, fontFamily = FontFamily.Monospace, fontSize = 12.sp * scale,
-            // Wrap to the message width without adding line breaks to the copied source.
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            softWrap = true,
+            highlighted ?: pathLinked(code),
+            color = Tok.tx2,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp * scale,
+            lineHeight = 18.sp * scale,
+            modifier = bodyMod,
+            softWrap = wrap,
         )
     }
 }
@@ -531,30 +574,59 @@ internal fun mdQuoteBody(line: String): String? {
     return line.substring(if (next == ' ' || next == '\t') marker + 2 else marker + 1)
 }
 
+private fun mdOrderedListMarker(trimmed: String): Pair<String, String>? {
+    val dot = trimmed.indexOf(". ")
+    if (dot <= 0 || dot > 4) return null
+    val num = trimmed.substring(0, dot)
+    if (!num.all { it.isDigit() }) return null
+    return "$num." to trimmed.substring(dot + 2)
+}
+
+private fun isHorizontalRule(trimmed: String): Boolean {
+    if (trimmed.length < 3) return false
+    val c = trimmed[0]
+    if (c != '-' && c != '*' && c != '_') return false
+    return trimmed.all { it == c || it == ' ' } && trimmed.count { it == c } >= 3
+}
+
 @Composable
 private fun MdLine(raw: String, color: Color) {
     val line = raw.trimEnd()
     val trimmed = line.trimStart()
     val scale = LocalFontScale.current
     val body = 14.sp * scale // explicit so the chat text scale (issue #8) reaches plain body/list lines too
+    val ordered = remember(trimmed) { mdOrderedListMarker(trimmed) }
     when {
         line.isBlank() -> Spacer(Modifier.height(LocalMdParagraphGap.current))
+        isHorizontalRule(trimmed) -> Box(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Tok.hair),
+        )
         mdHeadingLevel(line) != null -> {
             val level = mdHeadingLevel(line)!!
             val heading = remember(line, level) { inline(line.drop(level).trim()) }
+            val topPad = when (level) { 1 -> 8.dp; 2 -> 6.dp; else -> 4.dp }
             LinkifiedText(
                 heading,
                 color = Tok.tx, // headings always read at the primary text colour, even in a dimmer (plan) body
-                fontWeight = FontWeight.Bold,
-                fontSize = (when (level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp }) * scale,
+                fontWeight = if (level <= 2) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = (when (level) { 1 -> 18.sp; 2 -> 16.sp; else -> 14.5.sp }) * scale,
+                modifier = Modifier.padding(top = topPad, bottom = 2.dp),
             )
         }
         trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ") -> {
             val indent = (line.length - trimmed.length).coerceAtMost(8)
             val bullet = remember(trimmed) { inline(trimmed.drop(2)) }
-            Row(Modifier.padding(start = (indent * 3).dp)) {
-                Text("•  ", color = color, fontSize = body)
+            Row(Modifier.padding(start = (indent * 3 + 2).dp, top = 1.dp, bottom = 1.dp)) {
+                Text("•  ", color = Tok.tx2, fontSize = body)
                 LinkifiedText(bullet, color = color, fontSize = body)
+            }
+        }
+        ordered != null -> {
+            val indent = (line.length - trimmed.length).coerceAtMost(8)
+            val bodySpan = remember(ordered.second) { inline(ordered.second) }
+            Row(Modifier.padding(start = (indent * 3 + 2).dp, top = 1.dp, bottom = 1.dp)) {
+                Text("${ordered.first} ", color = Tok.tx2, fontSize = body, fontWeight = FontWeight.Medium)
+                LinkifiedText(bodySpan, color = color, fontSize = body)
             }
         }
         else -> {
@@ -612,10 +684,28 @@ internal fun inline(s: String): AnnotatedString = buildAnnotatedString {
                 if (e >= 0) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(s.substring(i + 2, e))) }; i = e + 2 }
                 else { append("**"); i += 2 }
             }
+            s[i] == '*' && i + 1 < s.length && !s[i + 1].isWhitespace() -> {
+                val e = s.indexOf('*', i + 1)
+                if (e > i + 1 && !s[e - 1].isWhitespace()) {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline(s.substring(i + 1, e))) }
+                    i = e + 1
+                } else {
+                    append('*'); i++
+                }
+            }
             s[i] == '`' -> {
                 val e = s.indexOf('`', i + 1)
-                if (e >= 0) { withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Tok.tx, letterSpacing = 0.sp)) { append(s.substring(i + 1, e)) }; i = e + 1 }
-                else { append('`'); i++ }
+                if (e >= 0) {
+                    withStyle(
+                        SpanStyle(
+                            fontFamily = FontFamily.Monospace,
+                            color = Tok.tx,
+                            background = Tok.raised,
+                            letterSpacing = 0.sp,
+                        ),
+                    ) { append(s.substring(i + 1, e)) }
+                    i = e + 1
+                } else { append('`'); i++ }
             }
             else -> { append(s[i]); i++ }
         }

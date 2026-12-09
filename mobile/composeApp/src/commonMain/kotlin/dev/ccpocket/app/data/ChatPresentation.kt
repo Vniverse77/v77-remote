@@ -214,6 +214,8 @@ data class ProcessSummary(
     val failed: Int = 0,
     val unknown: Int = 0,
     val autoRuns: Int = 0,
+    /** Total elapsed seconds for this folded work run when known (from tool/thinking durations or TurnEnded). */
+    val durationSeconds: Int? = null,
 )
 
 /** One display row. [key] is a stable lazy-list key: it survives in-place updates and prepends. */
@@ -417,6 +419,8 @@ class ChatPresentation private constructor(
                 var failed = 0
                 var unknown = 0
                 var autoRuns = 0
+                var durationSum = 0
+                var hasStepDuration = false
                 val inFlight = ArrayList<Int>(0)
                 for (k in i until j) {
                     when (val m = items[k]) {
@@ -437,21 +441,46 @@ class ChatPresentation private constructor(
                                 continue
                             }
                             tools++
+                            m.durationSeconds?.takeIf { it > 0 }?.let { durationSum += it; hasStepDuration = true }
                             images += m.images.size
                             truncated = truncated || m.imagesTruncated
                             if (state == StepState.FAILED) failed++ else if (state == StepState.UNKNOWN) unknown++
                         }
-                        is ChatItem.Thinking -> if (isLive && m.seconds == null) inFlight += k else thoughts++
+                        is ChatItem.Thinking -> if (isLive && m.seconds == null) inFlight += k else {
+                            thoughts++
+                            m.seconds?.takeIf { it > 0 }?.let { durationSum += it; hasStepDuration = true }
+                        }
                         is ChatItem.AutoRun -> autoRuns++
                         else -> Unit
                     }
+                }
+                // If individual steps carried no duration, inherit the turn's TurnEnded duration when this
+                // is the last process run before TurnEnded (and before any next user message).
+                val turnDuration = if (!isLive && !hasStepDuration) {
+                    var look = j
+                    var found: Int? = null
+                    while (look < n) {
+                        val nextItem = items[look]
+                        if (nextItem is ChatItem.User || isProcessStep(nextItem)) break
+                        if (nextItem is ChatItem.TurnEnded) {
+                            found = nextItem.seconds?.takeIf { it > 0 }
+                            break
+                        }
+                        look++
+                    }
+                    found
+                } else null
+                val resolvedDuration = when {
+                    hasStepDuration && durationSum > 0 -> durationSum
+                    turnDuration != null -> turnDuration
+                    else -> null
                 }
                 val key = "g:$generation:${ids[i]}"
                 val open = key in expanded ||
                     (expandedMembers.isNotEmpty() && (i until j).any { ids[it] in expandedMembers })
                 val header = rows.size
                 rows += ChatRow.ProcessGroup(
-                    key, i until j, ProcessSummary(tools, thoughts, images, truncated, failed, unknown, autoRuns), open,
+                    key, i until j, ProcessSummary(tools, thoughts, images, truncated, failed, unknown, autoRuns, resolvedDuration), open,
                     live = if (isLive) ProcessLive(inFlight) else null,
                 )
                 if (open) {

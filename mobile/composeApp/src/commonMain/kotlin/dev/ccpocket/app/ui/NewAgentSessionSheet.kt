@@ -27,10 +27,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -289,7 +297,44 @@ fun NewAgentSessionContent(
                             lineHeight = 19.sp,
                         )
                     } else {
-                        FlowRow(
+                        if (wide) {
+                            // desktop/web: one compact segmented control instead of big touch cards
+                            val segShape = RoundedCornerShape(8.dp)
+                            Row(
+                                Modifier.clip(segShape).border(1.dp, Tok.hair, segShape).background(Tok.surface),
+                            ) {
+                                installedAgents.forEachIndexed { i, agent ->
+                                    val picked = agent.id == selectedAgent?.id
+                                    if (i > 0) Box(Modifier.width(1.dp).height(30.dp).background(Tok.hair))
+                                    Row(
+                                        Modifier
+                                            .background(if (picked) agentColorForId(agent.id).copy(alpha = 0.16f) else Color.Transparent)
+                                            .clickable(enabled = !starting, role = Role.RadioButton) {
+                                                selectedAgentId = agent.id
+                                                selectedModel = defaultModelForAgent(agent)
+                                                onClearError()
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .testTag("agent-pick-${agent.id}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        AgentLogo(agent.id, 18.dp)
+                                        Text(
+                                            agent.displayName,
+                                            color = if (picked) Tok.tx else Tok.tx2,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
+                                            style = tightCenter(12.5.sp),
+                                            maxLines = 1,
+                                        )
+                                        if (!agent.isReady) {
+                                            Box(Modifier.size(5.dp).clip(CircleShape).background(Tok.warn))
+                                        }
+                                    }
+                                }
+                            }
+                        } else FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -377,6 +422,34 @@ fun NewAgentSessionContent(
                                 fontSize = 13.sp,
                                 fontFamily = FontFamily.Monospace,
                             )
+                        } else if (wide) {
+                            // desktop/web: a compact dropdown selector instead of a wall of touch chips
+                            var modelMenu by remember { mutableStateOf(false) }
+                            val ddShape = RoundedCornerShape(8.dp)
+                            Box {
+                                Row(
+                                    Modifier.clip(ddShape).background(Tok.surface).border(1.dp, Tok.hair, ddShape)
+                                        .clickable(enabled = !starting, role = Role.DropdownList) { modelMenu = true }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp).testTag("model-dropdown"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        selectedModel ?: models.first(), color = Tok.tx, fontSize = 12.5.sp,
+                                        fontFamily = FontFamily.Monospace, style = tightCenter(12.5.sp), maxLines = 1,
+                                    )
+                                    Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.muted, modifier = Modifier.size(16.dp))
+                                }
+                                androidx.compose.material3.DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                                    models.forEach { modelId ->
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(modelId, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp) },
+                                            onClick = { selectedModel = modelId; onClearError(); modelMenu = false },
+                                            modifier = Modifier.testTag("model-pick-$modelId"),
+                                        )
+                                    }
+                                }
+                            }
                         } else {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -617,9 +690,17 @@ fun NewAgentSessionContent(
 
     if (wide) {
         dev.ccpocket.app.SystemBackHandler(enabled = !starting) { onDismiss() }
+        // desktop/web: Esc closes the dialog
+        val escFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { escFocus.requestFocus() } }
         Box(
             Modifier
                 .fillMaxSize()
+                .focusRequester(escFocus)
+                .focusTarget()
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && !starting) { onDismiss(); true } else false
+                }
                 .background(Color(0x94000000))
                 .pointerInput(starting) { detectTapGestures { if (!starting) onDismiss() } }
                 .imePadding()
