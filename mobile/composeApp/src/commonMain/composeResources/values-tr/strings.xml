@@ -128,7 +128,7 @@
     <string name="chat_copy_message_failed">Kopyalanamadı</string>
     <string name="quote_copied">alıntı kopyalandı</string>
     <string name="text_render_truncated">uzun içerik görüntü için kısaltıldı · tam metin ≈%1$s karakter · kopyalama hepsini alır</string>
-    <string name="jump_to_latest">En sona git</string>
+    <string name="jump_to_latest">En sona kaydır</string>
     <string name="observing_notice">👁 İzleniyor · terminalde çalışıyor</string>
     <string name="continue_here">Burada devam et</string>
     <string name="add_message_hint">Mesaj ekle…</string>
@@ -2451,4 +2451,18 @@
     <string name="sb_bottom_usage">Kullanım</string>
     <string name="sb_bottom_refresh">Yenile</string>
     <string name="sb_stub_coming_soon">%1$s — yakında</string>
+    <string name="chat_composer_placeholder">Bir şey sor. @ dosyalar, $ beceriler, / komutlar</string>
+    <string name="chat_worked_for">%1$s çalıştı</string>
+    <string name="chat_project_menu_cd">Proje menüsü</string>
+    <string name="chat_project_open_folder">Klasörü aç</string>
+    <string name="chat_project_add_script">Proje betiği ekle</string>
+    <string name="chat_project_init_git">Git başlat</string>
+    <string name="chat_project_host_local">Yerel</string>
+    <string name="chat_stub_coming_soon">%1$s — yakında</string>
+    <string name="chat_code_wrap">Kaydır</string>
+    <string name="chat_code_wrap_on">Satır kaydırmayı kapat</string>
+    <string name="chat_code_wrap_off">Satır kaydırmayı aç</string>
+    <string name="chat_model_effort_picker_cd">Model ve efor seç</string>
+    <string name="chat_model_switch_failed">Model değiştirilemedi: %1$s</string>
+    <string name="chat_model_switching">Değiştiriliyor…</string>
 </resources>

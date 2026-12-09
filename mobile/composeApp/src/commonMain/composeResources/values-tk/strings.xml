@@ -128,7 +128,7 @@
     <string name="chat_copy_message_failed">Göçürmek şowsuz boldy</string>
     <string name="quote_copied">sitata göçürildi</string>
     <string name="text_render_truncated">uzyn mazmun görkezmek üçin gysgaldyldy · doly tekst ≈%1$s belgi · göçürmek hemmesini alýar</string>
-    <string name="jump_to_latest">Iň soňkusyna git</string>
+    <string name="jump_to_latest">Soňuna süýşür</string>
     <string name="observing_notice">👁 Synlanýar · terminalda işleýär</string>
     <string name="continue_here">Şu ýerde dowam et</string>
     <string name="add_message_hint">Habar goşuň…</string>
@@ -2451,4 +2451,18 @@
     <string name="sb_bottom_usage">Ulanylyş</string>
     <string name="sb_bottom_refresh">Täzele</string>
     <string name="sb_stub_coming_soon">%1$s — ýakynda</string>
+    <string name="chat_composer_placeholder">Islendik zady sora. @ faýllar, $ başarnyklar, / buýruklar</string>
+    <string name="chat_worked_for">%1$s işledi</string>
+    <string name="chat_project_menu_cd">Taslama menýusy</string>
+    <string name="chat_project_open_folder">Bukjany aç</string>
+    <string name="chat_project_add_script">Taslama skriptini goş</string>
+    <string name="chat_project_init_git">Git başlat</string>
+    <string name="chat_project_host_local">Ýerli</string>
+    <string name="chat_stub_coming_soon">%1$s — ýakynda</string>
+    <string name="chat_code_wrap">Bük</string>
+    <string name="chat_code_wrap_on">Setir bükmesini öçür</string>
+    <string name="chat_code_wrap_off">Setir bükmesini aç</string>
+    <string name="chat_model_effort_picker_cd">Model we zähmet derejesini saýla</string>
+    <string name="chat_model_switch_failed">Model çalşylyp bilinmedi: %1$s</string>
+    <string name="chat_model_switching">Çalşylýar…</string>
 </resources>

@@ -70,6 +70,7 @@ import dev.ccpocket.app.data.stepClockKeyOf
 import dev.ccpocket.app.epochMillis
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.chat_tool_failed
+import dev.ccpocket.app.resources.chat_worked_for
 import dev.ccpocket.app.resources.done
 import dev.ccpocket.app.resources.thinking_streaming
 import dev.ccpocket.app.resources.thought_for
@@ -296,10 +297,26 @@ private const val TNUM = "tnum"
 /** The phone card's corner (Chat Rhythm v1: 10dp); [processSegment]'s own default stays the desktop's 8dp. */
 private val PHONE_PROCESS_RADIUS = 10.dp
 
+/** Human duration for "Worked for 3m 16s" / "Worked for 42s" / "Worked for 1h 4m". */
+fun formatWorkedDuration(seconds: Int): String {
+    val s = seconds.coerceAtLeast(1)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val rem = s % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        m > 0 && rem > 0 -> "${m}m ${rem}s"
+        m > 0 -> "${m}m"
+        else -> "${rem}s"
+    }
+}
+
 /**
- * The fold's header segment: caret, what it holds (counts — or, for a settled single step, the step itself),
- * the failed / outcome-less markers that never truncate, and the action. It closes the card itself when
- * nothing hangs below it, and carries the live line when no opened member does ([ChatRow.ProcessGroup.carriesLive]).
+ * The fold's header segment: caret, what it holds ("Worked for 3m 16s ›" when duration is known, or
+ * counts / single-step summary), the failed / outcome-less markers that never truncate, and the action.
+ * Collapsed & settled renders as a quiet single-line row with a hairline below (matching the V77 0.4 chat
+ * design); expanded or live folds frame header + members + live line in a surface card.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -315,6 +332,8 @@ fun ProcessBlockHeader(
     val single = singleToolOf(group, items)
     val thought = singleThoughtOf(group, items)
     val summary = group.summary
+    val durationSec = summary.durationSeconds ?: thought?.seconds?.takeIf { it > 0 }
+    val showWorkedFor = durationSec != null && group.live == null
     val action = stringResource(
         when {
             single != null && group.expanded -> Res.string.tool_process_collapse_one
@@ -325,41 +344,79 @@ fun ProcessBlockHeader(
     )
     val state = if (group.live != null) stringResource(Res.string.tool_process_running, action) else action
     val caret by animateFloatAsState(if (group.expanded) 90f else 0f, tween(150, easing = FastOutSlowInEasing))
-    Column(modifier.fillMaxWidth().processSegment(top = true, bottom = !group.hasMemberRows, fill = Tok.surface, line = Tok.hair, radius = PHONE_PROCESS_RADIUS)) {
-        // Chat Rhythm v1: the whole row is the toggle and the caret is its only drawn cue — the trailing
-        // "Show steps" word is gone from sight (it stays the row's spoken click label). The count WRAPS rather
-        // than truncates, and the markers wrap onto lines of their own before they would squeeze it, so a 320pt
-        // screen at large type still reads every count, failed and not-returned apart.
+    val quietLine = !group.expanded && group.live == null
+    val containerMod = if (quietLine) {
+        modifier.fillMaxWidth()
+    } else {
+        modifier.fillMaxWidth().processSegment(top = true, bottom = !group.hasMemberRows, fill = Tok.surface, line = Tok.hair, radius = PHONE_PROCESS_RADIUS)
+    }
+    Column(containerMod) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(TOOL_PROCESS_GROUP_TAG)
+            Modifier.fillMaxWidth().heightIn(min = if (quietLine) 36.dp else 44.dp).testTag(TOOL_PROCESS_GROUP_TAG)
                 .clickable(onClick = onToggle)
                 .semantics { stateDescription = state; onClick(label = action) { onToggle(); true } }
-                // 6dp: at 1× a headline that has to drop its markers to a second line (14 + 4 + 14) still totals
-                // exactly the 44dp minimum, so a marker appearing mid-run never grows the live fold
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = if (quietLine) 0.dp else 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val hasMarkers = summary.failed > 0 || summary.unknown > 0 || summary.autoRuns > 0
             FoldHeadline(
-                leadShrinks = single != null,
+                leadShrinks = !showWorkedFor && single != null,
                 modifier = Modifier.weight(1f),
                 lead = {
-                    if (single != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ToolChip(chipToken(single.tool), Modifier.capWidth(0.52f))
-                            val target = ToolTarget.of(single.preview, cwd).let { t -> if (ToolTarget.isPathLike(t) && t.startsWith("~/") && t.count { it == '/' } >= 3) t.trimEnd('/').substringAfterLast('/') else t }
-                            Text(
-                                target, color = Tok.tx2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                                maxLines = 1, overflow = targetOverflow(target), style = tightCenter(12.sp), modifier = Modifier.weight(1f, fill = false),
-                            )
+                    when {
+                        showWorkedFor -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    stringResource(Res.string.chat_worked_for, formatWorkedDuration(durationSec!!)),
+                                    color = Tok.tx2,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    style = tightCenter(13.sp).copy(fontFeatureSettings = TNUM),
+                                )
+                                if (quietLine) {
+                                    Icon(
+                                        Icons.Rounded.ChevronRight,
+                                        null,
+                                        tint = Tok.muted,
+                                        modifier = Modifier.size(16.dp).rotate(caret),
+                                    )
+                                }
+                            }
                         }
-                    } else {
-                        Text(
-                            thought?.seconds?.let { stringResource(Res.string.thought_for, it) } ?: processSummaryLabel(summary),
-                            color = Tok.tx2, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
-                            style = tightCenter(12.5.sp).copy(fontFeatureSettings = TNUM),
-                        )
+                        single != null -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ToolChip(chipToken(single.tool), Modifier.capWidth(0.52f))
+                                val target = ToolTarget.of(single.preview, cwd).let { t -> if (ToolTarget.isPathLike(t) && t.startsWith("~/") && t.count { it == '/' } >= 3) t.trimEnd('/').substringAfterLast('/') else t }
+                                Text(
+                                    target, color = Tok.tx2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                                    maxLines = 1, overflow = targetOverflow(target), style = tightCenter(12.sp), modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                        }
+                        else -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    thought?.seconds?.let { stringResource(Res.string.thought_for, it) } ?: processSummaryLabel(summary),
+                                    color = Tok.tx2, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                                    style = tightCenter(12.5.sp).copy(fontFeatureSettings = TNUM),
+                                )
+                                if (quietLine) {
+                                    Icon(
+                                        Icons.Rounded.ChevronRight,
+                                        null,
+                                        tint = Tok.muted,
+                                        modifier = Modifier.size(16.dp).rotate(caret),
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 markers = if (!hasMarkers) null else ({
@@ -382,8 +439,6 @@ fun ProcessBlockHeader(
                             ) { StateRing(Tok.muted) }
                         }
                         if (summary.autoRuns > 0) {
-                            // grant-covered auto-decisions stay visible on the fold (approval design §9.6); opening it
-                            // shows each audit chip with its Tighten action
                             FoldMarker(pluralStringResource(Res.plurals.tool_process_autoruns, summary.autoRuns, summary.autoRuns), Tok.tx2) {
                                 Text("⚡", fontSize = 10.sp, style = tightCenter(10.sp))
                             }
@@ -391,10 +446,15 @@ fun ProcessBlockHeader(
                     }
                 }),
             )
-            Icon(
-                Icons.Rounded.ChevronRight, null, tint = Tok.muted,
-                modifier = Modifier.size(18.dp).rotate(caret),
-            )
+            if (!quietLine || (!showWorkedFor && single != null)) {
+                Icon(
+                    Icons.Rounded.ChevronRight, null, tint = Tok.muted,
+                    modifier = Modifier.size(18.dp).rotate(caret),
+                )
+            }
+        }
+        if (quietLine) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
         }
         if (liveLine != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))

@@ -106,6 +106,11 @@ import dev.ccpocket.app.ui.RecordingBar
 import dev.ccpocket.app.ui.SendArrowIcon
 import dev.ccpocket.app.ui.VoiceBarWait
 import dev.ccpocket.app.ui.VoiceTextPreview
+import dev.ccpocket.app.ui.chat.AttachPaperclipButton
+import dev.ccpocket.app.ui.chat.ComposerMicButton
+import dev.ccpocket.app.ui.chat.RoundSendButton
+import dev.ccpocket.app.ui.chat.RoundStopButton
+import dev.ccpocket.app.ui.chat.TmuxInlineModelEffortPicker
 import dev.ccpocket.app.ui.liveTranscriptText
 import dev.ccpocket.app.ui.refinerDisplayName
 import dev.ccpocket.app.ui.voiceCorrectionMark
@@ -253,6 +258,7 @@ fun TmuxComposer(
     onFocused: () -> Unit,
     onOpenSheet: (TmuxSheet) -> Unit,
     modifier: Modifier = Modifier,
+    onToast: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val voiceState = repo.voice.value
     val failed = voiceState as? VoiceState.Failed
@@ -358,145 +364,103 @@ fun TmuxComposer(
             return
         }
 
-        val pillShape = RoundedCornerShape(Space.card)
+        val pillShape = RoundedCornerShape(16.dp)
         Column(
             Modifier.fillMaxWidth()
                 .padding(horizontal = Space.gutter, vertical = 8.dp)
                 .clip(pillShape)
                 .background(Tok.surface)
                 .border(1.dp, Tok.hair, pillShape)
-                .padding(7.dp),
+                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
         ) {
-            // ── Primary input row: [+] [Reply… multiline field] [Mic] [Send / Stop] ──
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            // ── Top: multiline prompt field ──
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 2.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                val actionsDesc = stringResource(Res.string.tmux_actions)
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Tok.raised)
-                        .clickable(role = Role.Button) { onOpenSheet(TmuxSheet.ACTIONS) }
-                        .semantics { contentDescription = actionsDesc },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Add, null, tint = Tok.tx, modifier = Modifier.size(22.dp))
-                }
-
-                Box(
-                    Modifier.weight(1f).heightIn(min = 40.dp).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    LandPendingWrites(composer)
-                    BasicTextField(
-                        state = composer.state,
-                        textStyle = TextStyle(color = Tok.tx, fontSize = 15.sp, lineHeight = 21.sp),
-                        cursorBrush = SolidColor(Tok.accent),
-                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(vertical = 9.dp)
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { if (it.isFocused) onFocused() }
-                            .imagePasteReceiver(repo::attachImages),
+                LandPendingWrites(composer)
+                BasicTextField(
+                    state = composer.state,
+                    textStyle = TextStyle(color = Tok.tx, fontSize = 15.sp, lineHeight = 21.sp),
+                    cursorBrush = SolidColor(Tok.accent),
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { if (it.isFocused) onFocused() }
+                        .imagePasteReceiver(repo::attachImages),
+                )
+                if (composer.text.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.chat_composer_placeholder),
+                        color = Tok.muted,
+                        fontSize = 14.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (composer.text.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.tmux_reply_hint),
-                            color = Tok.muted,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                if (dev.ccpocket.app.platformCapabilities().voiceInput) {
-                    val voiceDesc = stringResource(Res.string.tmux_voice_input)
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Tok.raised)
-                            .clickable(role = Role.Button) { repo.startVoice() }
-                            .semantics { contentDescription = voiceDesc },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(MicIcon, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
-                    }
-                }
-
-                val canSend = (composer.text.isNotBlank() || hasReady || hasLanded) && !uploadsBusy && !compressing
-                val stopDesc = stringResource(Res.string.stop)
-                val sendDesc = stringResource(Res.string.send)
-                val sendBg by animateColorAsState(
-                    targetValue = if (canSend) Tok.accent else Tok.raised,
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                    label = "tmuxSendBg",
-                )
-                val sendFg by animateColorAsState(
-                    targetValue = if (canSend) Tok.base else Tok.muted,
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                    label = "tmuxSendFg",
-                )
-                when {
-                    state.busy -> {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(Tok.tx)
-                                .clickable(role = Role.Button) { repo.sendTmux(session.id, key = "Escape") }
-                                .semantics { contentDescription = stopDesc },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.size(12.dp).clip(RoundedCornerShape(2.5.dp)).background(Tok.base))
-                        }
-                    }
-                    uploadsBusy || compressing -> {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(Tok.raised),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
-                        }
-                    }
-                    else -> {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .background(sendBg)
-                                .clickable(enabled = canSend, role = Role.Button) {
-                                    val t = composer.text.trim()
-                                    if ((t.isNotBlank() || hasReady || hasLanded) && repo.sendPrompt(t)) {
-                                        composer.clear()
-                                        repo.clearDraft(draftKey)
-                                    }
-                                }
-                                .semantics { contentDescription = sendDesc },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(SendArrowIcon, null, tint = sendFg, modifier = Modifier.size(18.dp))
-                        }
-                    }
                 }
             }
 
-            // ── Compact chip row inside the pill: [Opus 5.5 · High ▾] [⚡ Auto ▾] ──
+            // ── Bottom row: [📎] [Mode ▾]   [✦ Model · Effort ▾] [🎙] (↑) ──
             Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                PillSelectorChip(
-                    label = modelChipLabel ?: stringResource(Res.string.tmux_model),
-                    icon = null,
-                    tone = ChipTone.NEUTRAL,
-                    onClick = { onOpenSheet(TmuxSheet.MODEL) },
+                AttachPaperclipButton(
+                    active = repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
+                    onClick = { onOpenSheet(TmuxSheet.ACTIONS) },
                 )
-                val modeTone = when (shownMode) {
-                    TMUX_MODE_BYPASS -> ChipTone.WARN
-                    TMUX_MODE_PLAN, TMUX_MODE_AUTO -> ChipTone.ACCENT
-                    else -> ChipTone.NEUTRAL
+                if (shownMode != null) {
+                    val modeTone = when (shownMode) {
+                        TMUX_MODE_BYPASS -> ChipTone.WARN
+                        TMUX_MODE_PLAN, TMUX_MODE_AUTO -> ChipTone.ACCENT
+                        else -> ChipTone.NEUTRAL
+                    }
+                    PillSelectorChip(
+                        label = modeLabel ?: stringResource(Res.string.tmux_mode),
+                        icon = tmuxModeWireIcon(shownMode),
+                        tone = modeTone,
+                        onClick = { onOpenSheet(TmuxSheet.MODE) },
+                    )
                 }
-                PillSelectorChip(
-                    label = modeLabel ?: stringResource(Res.string.tmux_mode),
-                    icon = tmuxModeWireIcon(shownMode),
-                    tone = modeTone,
-                    onClick = { onOpenSheet(TmuxSheet.MODE) },
-                )
+
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    TmuxInlineModelEffortPicker(
+                        repo = repo,
+                        session = session,
+                        state = state,
+                        onToast = onToast,
+                    )
+                }
+
+                if (dev.ccpocket.app.platformCapabilities().voiceInput) {
+                    ComposerMicButton(
+                        retry = failed != null || voiceState is VoiceState.StillWaiting,
+                        onClick = { if (failed != null || voiceState is VoiceState.StillWaiting) repo.retryVoice() else repo.startVoice() },
+                    )
+                }
+
+                val canSend = (composer.text.isNotBlank() || hasReady || hasLanded) && !uploadsBusy && !compressing
+                when {
+                    state.busy -> RoundStopButton(onClick = { repo.sendTmux(session.id, key = "Escape") })
+                    uploadsBusy || compressing -> Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(Tok.raised),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
+                    }
+                    else -> RoundSendButton(
+                        enabled = canSend,
+                        onClick = {
+                            val t = composer.text.trim()
+                            if ((t.isNotBlank() || hasReady || hasLanded) && repo.sendPrompt(t)) {
+                                composer.clear()
+                                repo.clearDraft(draftKey)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
