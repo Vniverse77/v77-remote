@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -195,5 +196,20 @@ class RcAgentsTest {
         lines.clear()
         assertFalse(m.printStatus())
         assertTrue(lines.any { "dialog is waiting" in it })
+    }
+
+    @Test
+    fun unit_escapes_dollar_and_rejects_control_chars() {
+        val cfg = RcAgents.newConfig("work", "claude", "/home/u/a\$HOME b")
+        val unit = RcAgents.renderUnit(cfg, "/usr/bin/tmux", "/w.sh", "/usr/bin")
+        assertTrue("a\$\$HOME b" in unit)
+        assertFailsWith<IllegalArgumentException> { RcAgents.renderUnit(cfg.copy(dir = "/home/u/x\nExecStart=/bin/evil"), "/usr/bin/tmux", "/w.sh", "/usr/bin") }
+        assertFailsWith<IllegalArgumentException> { RcAgents.renderUnit(cfg.copy(socket = "a\u0001b"), "/usr/bin/tmux", "/w.sh", "/usr/bin") }
+    }
+
+    @Test
+    fun safe_dir_charset() {
+        assertTrue(RcAgents.safeDir("/home/u/my proj-1.2"))
+        for (bad in listOf("/h/\$x", "/h/`x`", "/h/a\"b", "/h/a'b", "/h/a\\b", "/h/a\nb", "/h/a;b", "")) assertFalse(RcAgents.safeDir(bad), bad)
     }
 }

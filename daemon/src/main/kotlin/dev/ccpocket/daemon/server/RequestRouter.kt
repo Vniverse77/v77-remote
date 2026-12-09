@@ -618,7 +618,11 @@ class RequestRouter(
             is dev.ccpocket.protocol.ProjectHistoryGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
                 sink.emit(dev.ccpocket.protocol.ProjectHistory(projectHistory.get(frame.limit)))
             }
-            is dev.ccpocket.protocol.SessionStart -> if (isOwner(origin)) scope.launch { sink.emit(sessionLauncher.start(frame)) }
+            is dev.ccpocket.protocol.SessionStart -> if (isOwner(origin)) scope.launch {
+                val r = sessionLauncher.start(frame)
+                // a started agent whose result never reached the phone is rolled back, not left running
+                try { sink.emit(r) } catch (e: Throwable) { sessionLauncher.rollbackDelivered(r); throw e }
+            }
             is dev.ccpocket.protocol.SessionSetModel -> if (isOwner(origin)) scope.launch { sink.emit(sessionLauncher.setModel(frame)) }
             is dev.ccpocket.protocol.WatchTmuxDialogs -> if (isOwner(origin)) tmuxWatcher.subscribe(sinkKey(sink)) { sink.emit(it) }
             is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }

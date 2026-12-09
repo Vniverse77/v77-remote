@@ -85,4 +85,12 @@ class AgentCatalogServiceTest {
         now += 25_000
         assertTrue(s.get().agents.first { it.id == "agy" }.installed)
     }
+
+    @Test
+    fun plan_label_only_echoes_known_plans() {
+        assertEquals("Pro", AgentCatalogService.planLabel("PRO"))
+        assertEquals("Enterprise", AgentCatalogService.planLabel("enterprise"))
+        assertEquals(null, AgentCatalogService.planLabel("<script>x</script>"))
+        assertEquals(null, AgentCatalogService.planLabel(null))
+    }
 }

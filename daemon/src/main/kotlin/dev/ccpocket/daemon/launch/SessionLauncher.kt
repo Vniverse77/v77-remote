@@ -9,12 +9,16 @@ import dev.ccpocket.protocol.SessionSetModelResult
 import dev.ccpocket.protocol.SessionStart
 import dev.ccpocket.protocol.SessionStartResult
 import dev.ccpocket.protocol.SetTmuxModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Semaphore
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Phone-driven session start / model switch (protocol 0.4). A started session is an "RC agent" from [RcAgentManager]
@@ -27,26 +31,57 @@ class SessionLauncher(
     private val tmux: TmuxService,
     private val envFactory: () -> RcEnv = { RcEnv() },
     private val home: String = System.getProperty("user.home"),
-    private val isRoot: () -> Boolean = { System.getProperty("user.name") == "root" },
+    private val isRoot: () -> Boolean = ::effectiveUidIsRoot,
     private val systemdAvailable: (RcEnv) -> Boolean = { it.exec.run(listOf("systemctl", "--user", "show-environment")).ok },
     private val suffix: () -> String = { UUID.randomUUID().toString().take(4) },
+    private val maxAgents: Int = RcAgents.MAX_AGENTS,
 ) {
-    suspend fun start(req: SessionStart): SessionStartResult = try {
-        withTimeout(START_TIMEOUT_MS) { withContext(Dispatchers.IO) { startBlocking(req) } }
-    } catch (_: TimeoutCancellationException) {
-        fail(req, "timeout")
-    } catch (e: Exception) {
-        fail(req, "launch failed")
+    private val inflight = Semaphore(MAX_INFLIGHT_STARTS)
+    private val addLock = ReentrantLock()
+
+    /** What one start call created, so a failure/timeout rolls back only that (never another call's unit or tmux session). */
+    internal class Claim { @Volatile var name: String? = null }
+
+    suspend fun start(req: SessionStart): SessionStartResult {
+        if (!inflight.tryAcquire()) return fail(req, "too many session starts in progress, try again shortly")
+        val claim = Claim()
+        try {
+            return withTimeout(START_TIMEOUT_MS) { runInterruptible(Dispatchers.IO) { startBlocking(req, claim) } }
+        } catch (_: TimeoutCancellationException) {
+            rollbackClaim(claim)
+            return fail(req, "timeout")
+        } catch (e: CancellationException) {
+            rollbackClaim(claim)
+            throw e
+        } catch (e: Exception) {
+            rollbackClaim(claim)
+            return fail(req, "launch failed")
+        } finally {
+            inflight.release()
+        }
+    }
+
+    private fun rollbackClaim(claim: Claim) {
+        val n = claim.name ?: return
+        runCatching { RcAgentManager(envFactory()) { }.remove(n) }
+    }
+
+    /** Called when a successful result could not be delivered to the phone: removes the agent that call created. */
+    fun rollbackDelivered(result: SessionStartResult) {
+        if (!result.ok) return
+        val n = result.sessionRef?.substringAfter(':')?.takeIf { RcAgents.validName(it) } ?: return
+        runCatching { RcAgentManager(envFactory()) { }.remove(n) }
     }
 
     private fun fail(req: SessionStart, msg: String) = SessionStartResult(req.requestId, ok = false, error = msg)
 
-    internal fun startBlocking(req: SessionStart): SessionStartResult {
+    internal fun startBlocking(req: SessionStart, claim: Claim = Claim()): SessionStartResult {
         if (isRoot()) return fail(req, "refusing to run as root")
         if (!RcAgentManager.isLinux()) return fail(req, "Linux only for now")
         if (req.agent !in RcAgents.SUPPORTED) return fail(req, "unknown agent")
         if (catalog.binaryOf(req.agent) == null) return fail(req, "agent not installed")
         val dir = resolveDir(req.dir) ?: return fail(req, if (File(req.dir).isDirectory) "dir not under home" else "dir not found")
+        if (!RcAgents.safeDir(dir)) return fail(req, "dir has unsupported characters")
         val model = req.model?.takeIf { it.isNotBlank() }
         if (model != null && !MODEL_RE.matches(model)) return fail(req, "model not supported")
         val resume = req.resume?.takeIf { it.isNotBlank() }
@@ -55,22 +90,30 @@ class SessionLauncher(
         if (catalog.get().agents.firstOrNull { it.id == req.agent }?.loggedIn == false) return fail(req, "not logged in")
 
         val env = envFactory()
-        val mgr0 = RcAgentManager(env) { }
-        val name = req.name?.trim()?.takeIf { it.isNotEmpty() }?.also {
-            if (!RcAgents.validName(it)) return fail(req, "invalid name")
-            if (RcAgents.socketFor(it, req.agent) in RESERVED_SOCKETS) return fail(req, "name is reserved")
-            if (mgr0.load(it) != null) return fail(req, "name already in use")
-        } ?: generateName(req.agent, dir, mgr0)
-
         val log = StringBuilder()
         val mgr = RcAgentManager(env) { log.appendLine(it) }
-        val systemd = req.keepAlive && systemdAvailable(env)
-        val ok = mgr.add(req.agent, name, dir, if (systemd) RcAgentManager.Mode.Systemd else RcAgentManager.Mode.Foreground, model = model, resume = resume)
-        val cfg = mgr.load(name)
-        if (!ok || cfg == null) { runCatching { mgr.remove(name) }; return fail(req, "launch failed") }
-        val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
-        if (!up) { runCatching { mgr.remove(name) }; return fail(req, "launch failed") }
-        return SessionStartResult(req.requestId, ok = true, sessionRef = "${cfg.socket}:${cfg.session}")
+        // one lock across "does it exist" and "create it", so two calls can never share a name
+        addLock.lockInterruptibly()
+        try {
+            if (mgr.all().size >= maxAgents) return fail(req, "too many agents (limit $maxAgents), remove one first")
+            fun taken(n: String) = mgr.load(n) != null || mgr.unitFile(n).exists() || mgr.cfgFile(n).exists()
+            val name = req.name?.trim()?.takeIf { it.isNotEmpty() }?.also {
+                if (!RcAgents.validName(it)) return fail(req, "invalid name")
+                if (RcAgents.socketFor(it, req.agent) in RESERVED_SOCKETS) return fail(req, "name is reserved")
+                if (taken(it)) return fail(req, "name already in use")
+            } ?: generateName(req.agent, dir, ::taken)
+
+            claim.name = name // from here on, a failure removes exactly this name
+            val systemd = req.keepAlive && systemdAvailable(env)
+            val ok = mgr.add(req.agent, name, dir, if (systemd) RcAgentManager.Mode.Systemd else RcAgentManager.Mode.Foreground, model = model, resume = resume)
+            val cfg = mgr.load(name)
+            if (!ok || cfg == null) { runCatching { mgr.remove(name) }; claim.name = null; return fail(req, "launch failed") }
+            val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
+            if (!up) { runCatching { mgr.remove(name) }; claim.name = null; return fail(req, "launch failed") }
+            return SessionStartResult(req.requestId, ok = true, sessionRef = "${cfg.socket}:${cfg.session}")
+        } finally {
+            addLock.unlock()
+        }
     }
 
     /** Canonical absolute dir that exists and lies in (or is) the user's home; null otherwise. */
@@ -83,11 +126,11 @@ class SessionLauncher(
         return canon.takeIf { it == h || it.startsWith("$h/") }
     }
 
-    private fun generateName(agent: String, dir: String, mgr: RcAgentManager): String {
+    private fun generateName(agent: String, dir: String, taken: (String) -> Boolean): String {
         val slug = File(dir).name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(12)
         repeat(20) {
             val n = listOf(agent, slug.ifEmpty { "home" }, suffix()).joinToString("-").take(32)
-            if (RcAgents.validName(n) && mgr.load(n) == null) return n
+            if (RcAgents.validName(n) && !taken(n)) return n
         }
         return "$agent-${UUID.randomUUID().toString().take(8)}"
     }
@@ -127,6 +170,14 @@ class SessionLauncher(
 
     companion object {
         const val START_TIMEOUT_MS = 20_000L
+        const val MAX_INFLIGHT_STARTS = 2
+
+        /** Effective uid 0 (by uid, not by user name). Unknown uid counts as root: refuse. */
+        fun effectiveUidIsRoot(): Boolean = runCatching {
+            (java.nio.file.Files.getAttribute(java.nio.file.Path.of("/proc/self"), "unix:uid") as Int) == 0
+        }.getOrElse {
+            runCatching { ProcessBuilder("id", "-u").start().inputStream.bufferedReader().readText().trim() == "0" }.getOrDefault(true)
+        }
         const val SET_MODEL_TIMEOUT_MS = 10_000L
         private val MODEL_RE = Regex("[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]{0,127}")
         private val ID_RE = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
