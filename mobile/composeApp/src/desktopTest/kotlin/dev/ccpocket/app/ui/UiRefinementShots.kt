@@ -28,7 +28,7 @@ import dev.ccpocket.app.data.VoiceState
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.default_model_section
-import dev.ccpocket.app.resources.settings_cat_agent
+import dev.ccpocket.app.resources.set2_p_chat
 import dev.ccpocket.app.resources.voice_transcribe_failed
 import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
@@ -145,7 +145,7 @@ class UiRefinementShots {
             locale = Locale.SIMPLIFIED_CHINESE,
             seed = settingsSeed,
             content = { SettingsScreen(it, onBack = {}) },
-            drive = { onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick() },
+            drive = { onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick() },
         )
         render(
             name = "settings-agent-defaults-en-light-390.png",
@@ -155,7 +155,7 @@ class UiRefinementShots {
             locale = Locale.US,
             seed = settingsSeed,
             content = { SettingsScreen(it, onBack = {}) },
-            drive = { onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick() },
+            drive = { onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick() },
         )
         render(
             name = "settings-agent-defaults-320.png",
@@ -163,7 +163,7 @@ class UiRefinementShots {
             seed = settingsSeed,
             content = { SettingsScreen(it, onBack = {}) },
             drive = {
-                onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                 waitForIdle()
                 onAllNodes(hasText(str(Res.string.default_model_section).uppercase())).onFirst().performScrollTo()
             },
@@ -174,7 +174,7 @@ class UiRefinementShots {
             fontScale = 2f,
             seed = settingsSeed,
             content = { SettingsScreen(it, onBack = {}) },
-            drive = { onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick() },
+            drive = { onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick() },
         )
         // #237 · S3: the read-only summary under the hardest combination it has to survive — the narrowest
         // supported width with a long custom id, where its label/value pairs stack instead of truncating
@@ -187,7 +187,7 @@ class UiRefinementShots {
                 setDefaultModelFor(AgentKind.CODEX, "gpt-5.6-codex-specialized-with-long-context")
             },
             content = { SettingsScreen(it, onBack = {}) },
-            drive = { onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick() },
+            drive = { onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick() },
         )
 
         // All eight composer states from the master have a real Compose frame: idle, staged, streaming

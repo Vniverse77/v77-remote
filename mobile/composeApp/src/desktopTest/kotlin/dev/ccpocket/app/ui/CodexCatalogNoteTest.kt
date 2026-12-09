@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -18,7 +19,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.settings_cat_agent
+import dev.ccpocket.app.resources.set2_p_chat
 import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.protocol.AgentKind
@@ -169,7 +170,7 @@ class CodexCatalogNoteTest {
             runDesktopComposeUiTest(402, 874) {
                 setContent { PocketTheme { SettingsScreen(repo, onBack = {}) } }
                 waitForIdle()
-                onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                 waitForIdle()
                 assertions()
             }

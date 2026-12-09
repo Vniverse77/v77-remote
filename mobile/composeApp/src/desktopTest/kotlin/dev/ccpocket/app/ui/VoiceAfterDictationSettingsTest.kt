@@ -37,7 +37,7 @@ import dev.ccpocket.app.resources.settings_after_dictation_compose
 import dev.ccpocket.app.resources.settings_after_dictation_compose_sub
 import dev.ccpocket.app.resources.settings_after_dictation_send
 import dev.ccpocket.app.resources.settings_after_dictation_send_sub
-import dev.ccpocket.app.resources.settings_cat_general
+import dev.ccpocket.app.resources.set2_p_voice
 import dev.ccpocket.app.resources.voice_refine_disclosure_data
 import dev.ccpocket.app.resources.voice_refine_disclosure_later
 import dev.ccpocket.app.resources.voice_refine_disclosure_off
@@ -88,9 +88,8 @@ class VoiceAfterDictationSettingsTest {
             }
         }
         waitForIdle()
-        onAllNodes(hasText(str(Res.string.settings_cat_general))).onFirst().performClick()
+        onAllNodes(hasText(str(Res.string.set2_p_voice))).onFirst().performScrollTo().performClick()
         waitForIdle()
-        assertPresent(str(Res.string.appearance_section))
         assertions(repo)
     }
 
