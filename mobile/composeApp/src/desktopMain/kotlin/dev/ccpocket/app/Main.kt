@@ -251,6 +251,8 @@ private fun ApplicationScope.PocketShell() {
         }
     }
     val connected by repo.sessionActive
+    // dev/QA aid: `-DccpDemo=true` boots straight into the demo computer (no daemon needed)
+    LaunchedEffect(Unit) { if (System.getProperty("ccpDemo") == "true" && !repo.sessionActive.value) repo.enterDemo() }
 
     // TRUE native fullscreen (issue #94): the GREEN traffic light and ⌃⌘F toggle it, Esc leaves it. Declared
     // here (not inside the Window content) so the pre-content onPreviewKeyEvent below can reach the toggle.
@@ -346,8 +348,14 @@ private fun ApplicationScope.PocketShell() {
                 else -> -1
             }
             when {
-                e.type == KeyEventType.KeyDown && mod && e.key == Key.K && connected -> { model.palette = PaletteScope.ALL; true }
-                e.type == KeyEventType.KeyDown && mod && e.key == Key.N && connected -> { model.openNewSession(); true }
+                e.type == KeyEventType.KeyDown && mod && e.key == Key.K && connected -> {
+                    // the shared shell's sidebar owns search; the window-level hook keeps it focus-independent
+                    dev.ccpocket.app.ui.AppShortcutBus.events.tryEmit(dev.ccpocket.app.ui.AppShortcut.SEARCH); true
+                }
+                e.type == KeyEventType.KeyDown && mod && e.key == Key.N && connected -> {
+                    // works even right after the new-session dialog closed (no click needed to regain focus)
+                    dev.ccpocket.app.ui.AppShortcutBus.events.tryEmit(dev.ccpocket.app.ui.AppShortcut.NEW_SESSION); true
+                }
                 // ⌘O (issue #163): the IDE "Open Folder…" — browse to a folder instead of typing its path
                 e.type == KeyEventType.KeyDown && mod && e.key == Key.O && connected -> { openFolderAction(scope, model); true }
                 // ⌘J (issue #153): open the embedded terminal in the current session / collapse-restore

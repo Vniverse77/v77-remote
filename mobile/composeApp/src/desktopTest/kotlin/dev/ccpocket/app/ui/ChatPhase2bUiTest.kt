@@ -22,6 +22,9 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import dev.ccpocket.app.resources.fl_waiting_many
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -659,6 +662,61 @@ class ChatPhase2bUiTest {
         } finally {
             scope.cancel()
             Locale.setDefault(prevLocale)
+        }
+    }
+
+    // ── Phase 2E: the cross-machine approvals banner takes its own row, it never covers messages ─────
+    private fun bannerRepo(scope: CoroutineScope) = PocketRepository(scope, demoAccount()).apply {
+        seedRichChat(this, withScrollableOverflow = false, compactReply = true)
+        demoMode.value = true // the demo fleet carries two approvals waiting on OTHER computers
+    }
+
+    @Test
+    fun approvalsBannerSitsAboveTheTranscriptWithoutCoveringIt() {
+        runDesktopComposeUiTest(390, 844) {
+            mainClock.autoAdvance = false
+            setContent {
+                val scope = rememberCoroutineScope()
+                val repo = remember { bannerRepo(scope) }
+                PocketTheme(dark = true) {
+                    WideLayoutScope(Modifier.fillMaxSize(), policy = WideLayoutPolicy(LayoutDeviceClass.PHONE)) { ChatScreen(repo) }
+                }
+            }
+            advanceFrameAndWait()
+            val banner = onAllNodes(hasText(str(Res.string.fl_waiting_many, 2), substring = true)).onFirst().getUnclippedBoundsInRoot()
+            val list = onAllNodes(hasScrollAction()).onFirst().getUnclippedBoundsInRoot()
+            assertTrue(banner.bottom <= list.top + 0.5.dp, "the banner ($banner) must end above the transcript ($list)")
+        }
+    }
+
+    @Test
+    fun renderPhase2eBannerScreenshots() {
+        val out = System.getenv("V77_2E_SHOTS") ?: return
+        val outDir = File(out).apply { mkdirs() }
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            fun capture(fileName: String, w: Int, h: Int, scale: Float, dc: LayoutDeviceClass, content: @androidx.compose.runtime.Composable () -> Unit) {
+                val scene = ImageComposeScene(width = (w * scale).toInt(), height = (h * scale).toInt(), density = Density(scale)) {
+                    PocketTheme(dark = true) {
+                        WideLayoutScope(Modifier.fillMaxSize().background(Tok.base), policy = WideLayoutPolicy(dc)) { content() }
+                    }
+                }
+                try {
+                    Snapshot.sendApplyNotifications(); scene.render(0L)
+                    Snapshot.sendApplyNotifications(); scene.render(250_000_000L)
+                    Snapshot.sendApplyNotifications()
+                    val png = scene.render(350_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("encode $fileName")
+                    File(outDir, fileName).writeBytes(png.bytes)
+                } finally { scene.close() }
+            }
+            val desktop = bannerRepo(scope).also { seedDemoSidebarSessions(it) }
+            capture("2e-chat-banner-desktop-1440.png", 1440, 900, 1f, LayoutDeviceClass.LARGE_SCREEN) { ContentRouter(desktop) }
+            val phone = bannerRepo(scope)
+            capture("2e-chat-banner-phone-390.png", 390, 844, 2f, LayoutDeviceClass.PHONE) { ChatScreen(phone) }
+        } finally {
+            scope.cancel(); Locale.setDefault(prevLocale)
         }
     }
 
