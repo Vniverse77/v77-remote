@@ -261,6 +261,7 @@ private fun ApplicationScope.PocketShell() {
     // Check for Updates rows are deep links into the ONE settings modal — they set this, then flip
     // showSettings. Every pre-existing entry point leaves it at General.
     var settingsTab by remember { mutableStateOf(SettingsTab.GENERAL) }
+    var newAgentSessionTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var mainWindowVisible by remember { mutableStateOf(true) }
     var trayReady by remember { mutableStateOf(false) }
     var awtWindow by remember { mutableStateOf<java.awt.Window?>(null) }
@@ -677,6 +678,27 @@ private fun ApplicationScope.PocketShell() {
                     // own, or a user who hasn't paired yet cannot move, zoom or close the app at all.
                     if (connected) {
                         DesktopApp(model, onActivateWindow = activateMainWindow, settingsTab = settingsTab)
+                        repo.showAgentOnboardingFor.value?.let { onboardingAccId ->
+                            dev.ccpocket.app.ui.WideLayoutScope(Modifier.fillMaxSize()) {
+                                dev.ccpocket.app.ui.AgentOnboardingScreen(
+                                    repo = repo,
+                                    accountId = onboardingAccId,
+                                    canNavigateBack = repo.hasSeenAgentOnboarding(onboardingAccId),
+                                    onStartSession = { initialDir -> newAgentSessionTarget = onboardingAccId to initialDir },
+                                    onDismiss = { repo.markAgentOnboardingSeen(onboardingAccId) },
+                                )
+                            }
+                        }
+                        newAgentSessionTarget?.let { (accId, initialDir) ->
+                            dev.ccpocket.app.ui.WideLayoutScope(Modifier.fillMaxSize()) {
+                                dev.ccpocket.app.ui.NewAgentSessionSheet(
+                                    repo = repo,
+                                    accountId = accId,
+                                    initialDir = initialDir,
+                                    onDismiss = { newAgentSessionTarget = null },
+                                )
+                            }
+                        }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             if (!fullscreen) ConnectChromeRow()

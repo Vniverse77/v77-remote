@@ -198,6 +198,10 @@ fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
                         onCategory = { category = it },
                         onUsage = { showUsage = true },
                         onSchedules = { showSchedules = true },
+                        onAgentSetup = {
+                            onBack()
+                            repo.openAgentOnboarding()
+                        },
                     )
 
                     SettingsCategory.GENERAL -> GeneralPage(
@@ -243,11 +247,20 @@ private fun SettingsLanding(
     onCategory: (SettingsCategory) -> Unit,
     onUsage: () -> Unit,
     onSchedules: () -> Unit,
+    onAgentSetup: () -> Unit,
 ) {
     Hairline()
     FirstHopRow(stringResource(Res.string.settings_usage), onClick = onUsage)
     Hairline()
     FirstHopRow(stringResource(Res.string.schedule_tasks_title), onClick = onSchedules)
+    if (repo.supportsAgentLaunch) {
+        Hairline()
+        FirstHopRow(
+            title = stringResource(Res.string.agent_ob_menu_entry),
+            subtitle = stringResource(Res.string.agent_ob_menu_entry_sub),
+            onClick = onAgentSetup,
+        )
+    }
     Hairline()
     FirstHopSectionLabel(stringResource(Res.string.settings_categories))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tok.surface)) {

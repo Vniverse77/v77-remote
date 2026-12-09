@@ -149,6 +149,7 @@ internal fun ContentRouter(
     repo: PocketRepository,
     onOpenFleet: () -> Unit = {},
     onOpenInbox: () -> Unit = {},
+    onNewSession: (accountId: String) -> Unit = {},
     chatListStateForTest: LazyListState? = null,
 ) {
     val wide = LocalWideLayout.current
@@ -163,7 +164,12 @@ internal fun ContentRouter(
                 // the phone's list derivation in both shapes, so a sessions list opened in the wide left pane is the
                 // sessions list, with its own Back to Projects
                 if (repo.sessionsDir.value != null) SessionsScreen(repo, onOpenInbox = onOpenInbox)
-                else dev.ccpocket.app.ui.tmux.SessionsHomeScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox)
+                else dev.ccpocket.app.ui.tmux.SessionsHomeScreen(
+                    repo,
+                    onOpenFleet = onOpenFleet,
+                    onOpenInbox = onOpenInbox,
+                    onNewSession = onNewSession,
+                )
             }
         }
         if (wide) Box(Modifier.width(Metric.hairline).fillMaxHeight().background(Tok.hair))

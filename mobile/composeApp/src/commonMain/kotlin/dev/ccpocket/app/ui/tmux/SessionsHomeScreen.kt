@@ -67,6 +67,7 @@ import dev.ccpocket.app.resources.value_model_default
 import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.resources.home_machine_offline
+import dev.ccpocket.app.resources.home_new_session_cd
 import dev.ccpocket.app.resources.home_no_sessions
 import dev.ccpocket.app.resources.home_sessions_title
 import dev.ccpocket.app.resources.proj_machine_line
@@ -87,6 +88,7 @@ import dev.ccpocket.app.ui.agentColor
 import dev.ccpocket.app.ui.fleet.MachineStatus
 import dev.ccpocket.app.ui.fleet.fleetAttention
 import dev.ccpocket.app.ui.fleet.fleetMachines
+import dev.ccpocket.app.ui.fleet.fleetSupportsAgentLaunch
 import dev.ccpocket.app.ui.fleet.fleetTmuxSessions
 import dev.ccpocket.app.ui.fleet.openFleetTmux
 import dev.ccpocket.app.ui.fleet.refreshFleetTmux
@@ -118,6 +120,7 @@ internal data class HomeMachineSectionUi(
     val name: String,
     val status: MachineStatus,
     val current: Boolean,
+    val supportsAgentLaunch: Boolean,
     val cards: List<HomeSessionCardUi>,
 )
 
@@ -131,6 +134,7 @@ fun SessionsHomeScreen(
     repo: PocketRepository,
     onOpenFleet: () -> Unit = {},
     onOpenInbox: () -> Unit = {},
+    onNewSession: (accountId: String) -> Unit = {},
 ) {
     var showSettings by remember { mutableStateOf(false) }
     if (showSettings) {
@@ -239,6 +243,7 @@ fun SessionsHomeScreen(
                                 section = section,
                                 topPadding = if (idx == 0) 4.dp else 14.dp,
                                 onClick = onOpenFleet,
+                                onNewSession = { onNewSession(section.accountId) },
                             )
                         }
                         if (section.cards.isEmpty()) {
@@ -313,6 +318,7 @@ private fun buildHomeSections(repo: PocketRepository): List<HomeMachineSectionUi
             name = m.name,
             status = m.status,
             current = m.current,
+            supportsAgentLaunch = online && repo.fleetSupportsAgentLaunch(m.accountId),
             cards = cards,
         )
     }
@@ -323,6 +329,7 @@ private fun MachineSectionHeader(
     section: HomeMachineSectionUi,
     topPadding: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
+    onNewSession: () -> Unit,
 ) {
     val dotColor = when (section.status) {
         MachineStatus.ONLINE -> Tok.ok
@@ -338,23 +345,51 @@ private fun MachineSectionHeader(
     )
     Row(
         Modifier.fillMaxWidth()
-            .padding(top = topPadding, bottom = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(top = topPadding, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-        Text(
-            stringResource(Res.string.proj_machine_line, section.name, statusText),
-            color = if (section.status == MachineStatus.OFFLINE) Tok.muted else Tok.tx2,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = tightCenter(13.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            Modifier.weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+            Text(
+                stringResource(Res.string.proj_machine_line, section.name, statusText),
+                color = if (section.status == MachineStatus.OFFLINE) Tok.muted else Tok.tx2,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = tightCenter(13.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (section.status == MachineStatus.ONLINE && section.supportsAgentLaunch) {
+            val newSessionCd = stringResource(Res.string.home_new_session_cd, section.name)
+            val btnShape = RoundedCornerShape(9.dp)
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(btnShape)
+                    .background(Tok.raised)
+                    .border(1.dp, Tok.hair, btnShape)
+                    .clickable(role = Role.Button, onClick = onNewSession)
+                    .semantics { contentDescription = newSessionCd }
+                    .testTag("machine-new-session-${section.accountId}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = Tok.tx,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
     }
 }
 

@@ -278,6 +278,8 @@ fun App(scope: CoroutineScope) {
     // name → Fleet home; attention banner / cross-machine banner → inbox. UI-local like the sheets.
     var fleetOpen by remember { mutableStateOf(false) }
     var inboxOpen by remember { mutableStateOf(false) }
+    // V77 Remote 0.4: "+ New session" modal target (accountId to optional initialDir)
+    var newSessionTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
     // a tapped approval notification (local, Android): show the approval inbox
     val inboxRequested by dev.ccpocket.app.push.BackgroundNotify.openInbox.collectAsState()
     LaunchedEffect(inboxRequested) {
@@ -469,6 +471,22 @@ fun App(scope: CoroutineScope) {
                                     repo,
                                     onOpenFleet = { fleetOpen = true },
                                     onOpenInbox = { inboxOpen = true },
+                                    onNewSession = { accountId -> newSessionTarget = accountId to null },
+                                )
+                            }
+                            // V77 Remote 0.4: post-pairing onboarding (shown once per paired computer, and
+                            // reachable from Settings or the computer's menu)
+                            repo.showAgentOnboardingFor.value?.let { onboardingAccId ->
+                                AgentOnboardingScreen(
+                                    repo = repo,
+                                    accountId = onboardingAccId,
+                                    canNavigateBack = repo.hasSeenAgentOnboarding(onboardingAccId),
+                                    onStartSession = { initialDir ->
+                                        newSessionTarget = onboardingAccId to initialDir
+                                    },
+                                    onDismiss = {
+                                        repo.markAgentOnboardingSeen(onboardingAccId)
+                                    },
                                 )
                             }
                             // fleet overlays ride ABOVE the gate: the fleet view is exactly where you
@@ -503,6 +521,14 @@ fun App(scope: CoroutineScope) {
             // tap a document → native preview, over whatever screen it was tapped on; below the approval sheet
             DocumentOpener(repo)
             if (repo.usageSheetRequested.value) QuotaSheet(repo) { repo.usageSheetRequested.value = false }
+            newSessionTarget?.let { (accId, initialDir) ->
+                NewAgentSessionSheet(
+                    repo = repo,
+                    accountId = accId,
+                    initialDir = initialDir,
+                    onDismiss = { newSessionTarget = null },
+                )
+            }
             // AskUserQuestion (ask.questions != null) renders as the docked QuestionCard inside
             // ChatScreen instead — questions are conversation, not a safety gate, and the user
             // should be able to scroll the chat for context while answering.
