@@ -195,6 +195,10 @@ internal class RunCmd(
         envvar = "V77_REMOTE_WEB_PORT",
         help = "port for the bundled browser web UI (default $DEFAULT_WEB_PORT; 0 disables)",
     ).int().default(DEFAULT_WEB_PORT)
+    private val forceWebBind by option(
+        "--force-web-bind",
+        help = "serve the browser web UI on a non-Tailscale address (0.0.0.0, LAN, public). Refused by default: the UI is plain HTTP and holds the device key",
+    ).flag()
     private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
     private val autoUpdate by option(
         "--auto-update",
@@ -278,7 +282,7 @@ internal class RunCmd(
             val ip = tailIp ?: adv?.advertise ?: throw com.github.ajalt.clikt.core.CliktError(dev.ccpocket.daemon.net.TailscaleNet.NOT_RUNNING)
             val dbFile = java.io.File(Identity.defaultPath().parentFile, "relay.db").also { it.parentFile?.mkdirs() }
             val store = dev.ccpocket.relay.store.SqliteRelayStore(dev.ccpocket.relay.store.Db.open(dbFile.path))
-            runCatching { dev.ccpocket.relay.RelayServer(adv?.bind ?: ip, relayPort, store).start() }.getOrElse {
+            runCatching { dev.ccpocket.relay.RelayServer(adv?.bind ?: ip, relayPort, store, corsHosts = setOfNotNull(ip, adv?.advertise)).start() }.getOrElse {
                 throw com.github.ajalt.clikt.core.CliktError("could not start the tailnet broker on $ip:$relayPort (${it.message}) — port in use? use --relay-port")
             }
             ContainerNet.embeddedRelayUrls(adv, ip, relayPort).also { urls ->
@@ -374,6 +378,8 @@ internal class RunCmd(
             when {
                 webDir == null -> echo("web UI: static files not found in lib/web — disabled")
                 webBind == null -> echo("web UI: no Tailscale address — disabled")
+                !forceWebBind && !WebUiServer.isSafeWebBind(webBind) ->
+                    echo("web UI: refusing to bind $webBind (not a Tailscale or loopback address) — disabled. Pass --force-web-bind to override.")
                 else -> {
                     val startWeb = { WebUiServer(webBind, webPort, webDir).start() }
                     runCatching { if (tookOver) SingleInstance.retryBind(bind = startWeb) else startWeb() }

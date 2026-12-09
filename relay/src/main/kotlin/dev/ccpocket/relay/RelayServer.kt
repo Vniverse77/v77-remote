@@ -107,6 +107,10 @@ class RelayServer(
     // relay-wide budget of failed 6-digit pair-code lookups per window (see PAIR_CODE_FAILURE_BUDGET)
     private val pairCodeFailureBudget: Int = PAIR_CODE_FAILURE_BUDGET,
     private val pairCodeFailureWindowMs: Long = PAIR_CODE_FAILURE_WINDOW_MS,
+    // origins allowed by CORS: only these hosts (plus [host] itself and, for a loopback server, loopback).
+    // Pinned to the daemon's own addresses, not "any tailnet host": another tailnet device's web page must
+    // not be able to script this broker.
+    private val corsHosts: Set<String> = emptySet(),
 ) {
     // internal: control-plane tests attach their socket first, exactly as handleDevice does
     internal val broker = Broker()
@@ -720,7 +724,10 @@ class RelayServer(
         val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(authority) ?: return
         val isLoopback = hp.host == "127.0.0.1" || hp.host == "localhost" || hp.host == "::1"
         val serverIsLoopback = serverHost == "127.0.0.1" || serverHost == "localhost" || serverHost == "::1"
-        val allowed = dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(hp.host) || (serverIsLoopback && isLoopback)
+        val pinned = hp.host.lowercase().removePrefix("[").removeSuffix("]").let { h ->
+            h == serverHost.lowercase() || corsHosts.any { it.lowercase() == h }
+        }
+        val allowed = pinned || (serverIsLoopback && isLoopback)
         if (!allowed) return
         response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
         response.headers.append(HttpHeaders.Vary, HttpHeaders.Origin)
