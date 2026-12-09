@@ -227,6 +227,16 @@ fun Sidebar(model: DesktopModel, width: Dp = Dk.sidebarWidth, modifier: Modifier
 @Composable
 private fun SidebarControlRow(model: DesktopModel) {
     val chrome = LocalWindowChrome.current
+    if (chrome.integratedTitleBar) {
+        // Integrated top title bar owns sidebar toggle + back/forward; keep the search entry here cleanly.
+        Row(
+            Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChromeSearchField(onClick = { model.palette = PaletteScope.ALL }, modifier = Modifier.weight(1f))
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().height(38.dp).padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

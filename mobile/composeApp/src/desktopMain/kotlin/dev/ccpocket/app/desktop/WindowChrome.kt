@@ -22,10 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -91,6 +88,8 @@ class DesktopWindowChrome(
     /** The AWT window, for the few places that must consult GLOBAL pointer state (the hover-peek's
      *  parked-outside watchdog) — Compose stops delivering events once the pointer leaves the scene. */
     val window: java.awt.Window? = null,
+    /** True when the window mounts [DesktopTitleBar] above the content, so lower surfaces skip duplicate window chrome. */
+    val integratedTitleBar: Boolean = false,
 )
 
 /** The chrome for the surface being composed. [dev.ccpocket.app.PocketShell] provides the live one around
@@ -160,21 +159,15 @@ private fun Light(color: Color, onClick: () -> Unit) {
     Box(Modifier.size(12.dp).clip(RoundedCornerShape(999.dp)).background(color).clickable(onClick = onClick))
 }
 
-/** Windows/Linux min · max · close, now rendered at the trailing edge of the RIGHTMOST chat sub-header. */
+/** Windows/Linux min · max · close (KDE Breeze thin-line icons with muted red close hover). */
 @Composable
 internal fun WinControls(onMinimize: () -> Unit, onMax: () -> Unit, onClose: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        WinCell(Icons.Rounded.Remove, onMinimize)
-        WinCell(Icons.Rounded.CropSquare, onMax)
-        WinCell(Icons.Rounded.Close, onClose)
-    }
-}
-
-@Composable
-private fun WinCell(icon: ImageVector, onClick: () -> Unit) {
-    Box(Modifier.size(width = 30.dp, height = 38.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Tok.tx2, modifier = Modifier.size(13.dp))
-    }
+    BreezeWindowControls(
+        maximized = false,
+        onMinimize = onMinimize,
+        onToggleMax = onMax,
+        onClose = onClose,
+    )
 }
 
 // ── the four-control chrome cluster (desktop chrome v2) ──────────────────────────────────────────
