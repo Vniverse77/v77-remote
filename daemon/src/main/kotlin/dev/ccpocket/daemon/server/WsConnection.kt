@@ -206,6 +206,7 @@ class WsConnection(
                                 supportsLeanHistory = true, // SLOW-LINK-RESILIENCE §6: previews + byte-bounded history for declared connections
                                 supportsDiagnostics = true, // #122: acked prompts stay ledgered until agent consumption
                                 supportsProjectPins = true, // #362: this build owns the per-computer project-pin list
+                                agentLaunchVersion = dev.ccpocket.protocol.AGENT_LAUNCH_VERSION, // 0.4: catalog / history / session start
                                 // #360: managed session list, for the agents the router can actually serve
                                 supportsManagedSessions = router.managedSessionAgentWires().isNotEmpty(),
                                 managedAgents = router.managedSessionAgentWires(),

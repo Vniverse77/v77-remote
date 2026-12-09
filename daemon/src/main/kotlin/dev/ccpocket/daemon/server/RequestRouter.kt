@@ -177,6 +177,12 @@ class RequestRouter(
     private val daemonUpdater: dev.ccpocket.daemon.update.DaemonUpdateController? = null,
     // V77 tmux attach: mirrors the always-on claude-rc / agy-rc tmux sessions (owner only)
     private val tmux: dev.ccpocket.daemon.tmux.TmuxService = dev.ccpocket.daemon.tmux.TmuxService(),
+    // protocol 0.4 agent launch: catalog, project history, session start / model switch (owner only)
+    private val agentCatalog: dev.ccpocket.daemon.launch.AgentCatalogService = dev.ccpocket.daemon.launch.AgentCatalogService(
+        agyModels = { agyModels.cachedIds() },
+    ),
+    private val projectHistory: dev.ccpocket.daemon.launch.ProjectHistoryService = dev.ccpocket.daemon.launch.ProjectHistoryService(),
+    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux),
 ) {
     /** Pushes tmux agent dialog open/close events to subscribed owner phones (read-only polling). */
     private val tmuxWatcher = dev.ccpocket.daemon.tmux.TmuxDialogWatcher(scope, { tmux.list() })
@@ -605,6 +611,15 @@ class RequestRouter(
             is dev.ccpocket.protocol.ListTmuxSessions -> if (isOwner(origin)) scope.launch {
                 sink.emit(dev.ccpocket.protocol.TmuxSessions(tmux.list()))
             }
+            // protocol 0.4 (docs/dev/protocol-04.md): owner only, a restricted credential gets no reply
+            is dev.ccpocket.protocol.AgentCatalogGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
+                sink.emit(agentCatalog.get())
+            }
+            is dev.ccpocket.protocol.ProjectHistoryGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
+                sink.emit(dev.ccpocket.protocol.ProjectHistory(projectHistory.get(frame.limit)))
+            }
+            is dev.ccpocket.protocol.SessionStart -> if (isOwner(origin)) scope.launch { sink.emit(sessionLauncher.start(frame)) }
+            is dev.ccpocket.protocol.SessionSetModel -> if (isOwner(origin)) scope.launch { sink.emit(sessionLauncher.setModel(frame)) }
             is dev.ccpocket.protocol.WatchTmuxDialogs -> if (isOwner(origin)) tmuxWatcher.subscribe(sinkKey(sink)) { sink.emit(it) }
             is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }
             // model/effort/mode switches drive the CLI's dialog keys (seconds): owner only, replies with the verified state
