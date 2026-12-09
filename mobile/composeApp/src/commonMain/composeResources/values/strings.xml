@@ -2462,4 +2462,7 @@
     <string name="chat_model_effort_picker_cd">Select model and effort</string>
     <string name="chat_model_switch_failed">Model switch failed: %1$s</string>
     <string name="chat_model_switching">Switching…</string>
+    <string name="sb_ctx_rename">Rename</string>
+    <string name="sb_ctx_archive">Archive</string>
+    <string name="sb_ctx_copy_path">Copy path</string>
 </resources>

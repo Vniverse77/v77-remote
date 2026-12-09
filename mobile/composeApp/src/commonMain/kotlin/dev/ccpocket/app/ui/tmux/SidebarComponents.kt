@@ -6,6 +6,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.epochMillis
+import dev.ccpocket.app.ui.AgentLogo
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.home_new_session_cd
 import dev.ccpocket.app.resources.proj_settings
@@ -83,6 +88,9 @@ import dev.ccpocket.app.resources.sb_bottom_refresh
 import dev.ccpocket.app.resources.sb_bottom_source_control
 import dev.ccpocket.app.resources.sb_bottom_usage
 import dev.ccpocket.app.resources.sb_clear_filter
+import dev.ccpocket.app.resources.sb_ctx_archive
+import dev.ccpocket.app.resources.sb_ctx_copy_path
+import dev.ccpocket.app.resources.sb_ctx_rename
 import dev.ccpocket.app.resources.sb_new_project_cd
 import dev.ccpocket.app.resources.sb_new_session_cd
 import dev.ccpocket.app.resources.sb_picker_add_project
@@ -208,31 +216,7 @@ internal fun SidebarAgentBadge(
     highlighted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val color = sidebarAgentColor(agentId)
-    val label = agentShortBadgeForId(agentId)
-    val shape = RoundedCornerShape(4.dp)
-    Box(
-        modifier
-            .size(width = 22.dp, height = 18.dp)
-            .clip(shape)
-            .background(if (highlighted) color.copy(alpha = 0.22f) else Tok.raised)
-            .border(
-                width = 1.dp,
-                color = if (highlighted) color.copy(alpha = 0.45f) else Tok.hair.copy(alpha = 0.7f),
-                shape = shape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = if (highlighted) color else color.copy(alpha = 0.9f),
-            fontSize = 8.5.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            style = tightCenter(8.5.sp),
-            maxLines = 1,
-        )
-    }
+    AgentLogo(agentId, 18.dp, modifier = modifier, active = true)
 }
 
 /**
@@ -810,16 +794,19 @@ internal fun WorkingSessionRow(
     item: SidebarSessionUi,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onContextAction: (SessionContextAction) -> Unit = {},
 ) {
     val shape = RoundedCornerShape(10.dp)
     val accent = sidebarAgentColor(item.agentId)
+    val desk = rememberSessionRowDesktop(item, onContextAction)
     Column(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .alpha(if (item.online) 1f else 0.45f)
             .clip(shape)
-            .background(if (item.selected) Tok.raised else Tok.surface)
+            .then(desk.modifier)
+            .background(if (item.selected) Tok.raised else if (desk.hovered) Tok.raised.copy(alpha = 0.6f) else Tok.surface)
             .border(
                 width = 1.dp,
                 color = if (item.selected) accent.copy(alpha = 0.55f) else accent.copy(alpha = 0.25f),
@@ -830,6 +817,7 @@ internal fun WorkingSessionRow(
             .testTag("sidebar-session-${item.id}"),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        desk.Menu()
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -932,20 +920,24 @@ internal fun SettledSessionRow(
     note: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onContextAction: (SessionContextAction) -> Unit = {},
 ) {
     val shape = RoundedCornerShape(8.dp)
+    val desk = rememberSessionRowDesktop(item, onContextAction)
     Column(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 1.dp)
             .alpha(if (item.online) 1f else 0.45f)
             .clip(shape)
-            .background(if (item.selected) Tok.raised else Color.Transparent)
+            .then(desk.modifier)
+            .background(if (item.selected) Tok.raised else if (desk.hovered) Tok.raised.copy(alpha = 0.55f) else Color.Transparent)
             .clickable(enabled = item.online, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp)
             .testTag("sidebar-session-${item.id}"),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        desk.Menu()
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1153,4 +1145,67 @@ private fun UsageBarsGlyph(color: Color) {
         drawLine(color, Offset(8.dp.toPx(), bot), Offset(8.dp.toPx(), 3.dp.toPx()), strokeWidth = s, cap = StrokeCap.Round)
         drawLine(color, Offset(12.5.dp.toPx(), bot), Offset(12.5.dp.toPx(), 6.dp.toPx()), strokeWidth = s, cap = StrokeCap.Round)
     }
+}
+
+// ── desktop/web only: hover + right-click context menu on session rows ─────────────────────────────
+
+internal enum class SessionContextAction { RENAME, ARCHIVE, COPY_PATH }
+
+/** Hover state, right-click detection and the menu for one row. All inert on the phone layout. */
+internal class SessionRowDesktop(
+    val modifier: Modifier,
+    val hovered: Boolean,
+    private val menu: @Composable () -> Unit,
+) {
+    @Composable fun Menu() = menu()
+}
+
+@Composable
+internal fun rememberSessionRowDesktop(
+    item: SidebarSessionUi,
+    onAction: (SessionContextAction) -> Unit,
+): SessionRowDesktop {
+    if (!dev.ccpocket.app.ui.LocalWideLayout.current) return remember { SessionRowDesktop(Modifier, false) {} }
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by src.collectIsHoveredAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuAt by remember { mutableStateOf(Offset.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val mod = Modifier
+        .hoverable(src)
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                        menuAt = e.changes.first().position
+                        menuOpen = true
+                    }
+                }
+            }
+        }
+        .testTag("sidebar-row-hoverable")
+    val menu: @Composable () -> Unit = {
+        androidx.compose.material3.DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            offset = with(density) { androidx.compose.ui.unit.DpOffset(menuAt.x.toDp(), (menuAt.y).toDp() - 40.dp) },
+            containerColor = Tok.raised,
+        ) {
+            val items = listOf(
+                Triple(SessionContextAction.RENAME, Res.string.sb_ctx_rename, true),
+                Triple(SessionContextAction.ARCHIVE, Res.string.sb_ctx_archive, true),
+                Triple(SessionContextAction.COPY_PATH, Res.string.sb_ctx_copy_path, !item.workdir.isNullOrBlank()),
+            )
+            items.forEach { (act, label, enabled) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(label), color = Tok.tx, fontSize = 13.sp) },
+                    enabled = enabled,
+                    onClick = { menuOpen = false; onAction(act) },
+                    modifier = Modifier.testTag("sidebar-ctx-${act.name.lowercase()}"),
+                )
+            }
+        }
+    }
+    return SessionRowDesktop(mod, hovered, menu)
 }

@@ -13,7 +13,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,7 +172,26 @@ internal fun ContentRouter(
     // this the switcher bounced you out to a session list for a beat (#165)
     val chatOpen = repo.convoId.value != null || repo.switchingSession.value
     val showListPane = if (wide) !sidebarCollapsed else !chatOpen
-    Row(Modifier.fillMaxSize()) {
+    // desktop/web: settings opens over the WHOLE window (left nav + page), not inside the 380dp list column
+    var settingsOpen by remember { mutableStateOf(false) }
+    val shortcutFocus = remember { FocusRequester() }
+    val shortcutScope = rememberCoroutineScope()
+    if (wide) LaunchedEffect(Unit) { runCatching { shortcutFocus.requestFocus() } }
+    if (wide && settingsOpen) {
+        Box(Modifier.fillMaxSize().background(Tok.base)) { SettingsScreen(repo, onBack = { settingsOpen = false }) }
+        return
+    }
+    Row(
+        Modifier.fillMaxSize().then(
+            if (!wide) Modifier else Modifier.focusRequester(shortcutFocus).focusTarget().onPreviewKeyEvent { e ->
+                when (val sc = appShortcutFor(e)) {
+                    null -> false
+                    AppShortcut.SETTINGS -> { settingsOpen = true; true }
+                    else -> { shortcutScope.launch { AppShortcutBus.events.emit(sc) }; true }
+                }
+            },
+        ),
+    ) {
         // the list column: beside the chat when wide (unless collapsed), the whole width with nothing open, and gone under a narrow chat
         if (showListPane) {
             Box((if (wide) Modifier.listPaneWidth() else Modifier.weight(1f)).fillMaxHeight()) {
@@ -173,6 +204,7 @@ internal fun ContentRouter(
                     onOpenInbox = onOpenInbox,
                     onNewSession = onNewSession,
                     onNewSessionWithDir = onNewSessionWithDir,
+                    onOpenSettings = if (wide) ({ settingsOpen = true }) else null,
                 )
             }
         }

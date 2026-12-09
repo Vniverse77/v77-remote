@@ -73,55 +73,8 @@ internal fun Color.agentTintBorder(): Color = copy(alpha = 0.42f)
  */
 @Composable
 fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 18) {
-    Canvas(Modifier.size(size.dp)) {
-        val s = this.size.minDimension / 20f
-        fun p(x: Float, y: Float) = Offset(x * s, y * s)
-        // exhaustive on purpose: an `else` here used to draw any backend it did not know as Claude's chevron
-        when (agent) {
-            AgentKind.CODEX -> {
-                val w = 1.5f * s
-                val cloud = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(5.6f * s, 15.6f * s)
-                    cubicTo(3.2f * s, 15.6f * s, 1.9f * s, 13.7f * s, 2.4f * s, 11.9f * s)
-                    cubicTo(2.8f * s, 10.5f * s, 4f * s, 9.7f * s, 5.3f * s, 9.7f * s)
-                    cubicTo(5.5f * s, 6.8f * s, 7.8f * s, 4.4f * s, 10.6f * s, 4.4f * s)
-                    cubicTo(13f * s, 4.4f * s, 14.9f * s, 5.9f * s, 15.4f * s, 8.1f * s)
-                    cubicTo(17.5f * s, 8.5f * s, 18.6f * s, 10.2f * s, 18.2f * s, 12.4f * s)
-                    cubicTo(17.9f * s, 14.5f * s, 16.4f * s, 15.6f * s, 14.5f * s, 15.6f * s)
-                    close()
-                }
-                drawPath(cloud, color, style = Stroke(width = w, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                drawLine(color, p(7.4f, 8.6f), p(9.4f, 10.6f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(9.4f, 10.6f), p(7.4f, 12.6f), strokeWidth = w, cap = StrokeCap.Round)
-                drawLine(color, p(11f, 12.8f), p(13.6f, 12.8f), strokeWidth = w, cap = StrokeCap.Round)
-            }
-            AgentKind.AGY -> {
-                val w = 1.7f * s
-                val outer = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(3.2f * s, 16.4f * s)
-                    cubicTo(3.2f * s, 8.6f * s, 6.6f * s, 3.6f * s, 10f * s, 3.6f * s)
-                    cubicTo(13.4f * s, 3.6f * s, 16.8f * s, 8.6f * s, 16.8f * s, 16.4f * s)
-                }
-                drawPath(outer, color, style = Stroke(width = w, cap = StrokeCap.Round))
-                val inner = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(7.2f * s, 16.4f * s)
-                    cubicTo(7.2f * s, 12.4f * s, 8.4f * s, 10.2f * s, 10f * s, 10.2f * s)
-                    cubicTo(11.6f * s, 10.2f * s, 12.8f * s, 12.4f * s, 12.8f * s, 16.4f * s)
-                }
-                drawPath(inner, color, style = Stroke(width = w, cap = StrokeCap.Round))
-            }
-            AgentKind.CLAUDE -> {
-                val w = 1.8f * s
-                // eight rays of alternating length around a common centre: the radiating burst
-                val lengths = floatArrayOf(7.8f, 6.0f, 7.4f, 6.2f, 7.8f, 6.0f, 7.4f, 6.2f)
-                for (i in 0 until 8) {
-                    val a = (i * 45f - 90f) * (kotlin.math.PI.toFloat() / 180f)
-                    val dx = kotlin.math.cos(a); val dy = kotlin.math.sin(a)
-                    drawLine(color, p(10f + dx * 1.6f, 10f + dy * 1.6f), p(10f + dx * lengths[i], 10f + dy * lengths[i]), strokeWidth = w, cap = StrokeCap.Round)
-                }
-            }
-        }
-    }
+    // the real brand mark (AgentLogo); [color] is kept for source compatibility, the logo carries its own tint
+    AgentLogo(agent.name.lowercase(), size.dp)
 }
 
 /** The agent chip used app-wide: a rounded tinted pill with the glyph + name in the agent's color. */
@@ -139,7 +92,7 @@ fun AgentTag(agent: AgentKind, small: Boolean = true) {
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AgentGlyph(agent, c, if (small) 12 else 14)
+        AgentLogo(agent.name.lowercase(), if (small) 14.dp else 16.dp)
         // trim the text's asymmetric ascent/descent so the glyph optically centers against the letters;
         // single-line + ellipsis so a squeezed chip degrades gracefully instead of wrapping the name
         Text(agentName(agent), color = c, fontSize = if (small) 10.5.sp else 12.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(if (small) 10.5.sp else 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -153,15 +106,7 @@ fun AgentTag(agent: AgentKind, small: Boolean = true) {
  */
 @Composable
 fun AgentTagCompact(agent: AgentKind) {
-    val c = agentColor(agent)
-    Text(
-        agentAbbrev(agent), color = c, fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
-        style = tightCenter(9.5.sp), maxLines = 1,
-        modifier = Modifier
-            .background(c.agentTintFill(), RoundedCornerShape(5.dp))
-            .border(1.dp, c.agentTintBorder(), RoundedCornerShape(5.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    )
+    AgentLogo(agent.name.lowercase(), 16.dp)
 }
 
 /** Header / list-row badge: the DEFAULT Claude stays unmarked; every other agent (Codex, OpenCode, …) shows its tag, with a leading [gap]. Pass [compact] in dense rows to swap the name-pill for the 2-letter code (#211). */

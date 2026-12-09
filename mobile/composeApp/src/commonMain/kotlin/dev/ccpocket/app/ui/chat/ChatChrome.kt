@@ -100,6 +100,7 @@ fun ChatHeader(
     modifier: Modifier = Modifier,
     projectName: String? = null,
     showBack: Boolean = !LocalWideLayout.current,
+    agentId: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -122,7 +123,7 @@ fun ChatHeader(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        ProjectInitialsBadge(projectName)
+                        if (agentId != null) dev.ccpocket.app.ui.AgentLogo(agentId, 18.dp) else ProjectInitialsBadge(projectName)
                         Text(
                             projectName,
                             color = Tok.tx2,

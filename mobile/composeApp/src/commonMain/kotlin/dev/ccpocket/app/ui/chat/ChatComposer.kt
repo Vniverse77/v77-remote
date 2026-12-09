@@ -527,7 +527,7 @@ fun InlineModelEffortControl(
                     maxLines = 1,
                 )
             } else {
-                AgentGlyph(agent = agent, color = agentColor(agent), size = 14)
+                dev.ccpocket.app.ui.AgentLogo(agent.name.lowercase(), 16.dp)
                 Text(
                     modelLabel,
                     color = Tok.tx,

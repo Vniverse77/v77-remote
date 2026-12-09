@@ -159,22 +159,7 @@ internal fun AgentIconBadge(
 /** Compact tinted pill for a wire agent id (used on recent project rows). */
 @Composable
 internal fun WireAgentBadge(agentId: String) {
-    val c = agentColorForId(agentId)
-    val shape = RoundedCornerShape(5.dp)
-    Text(
-        agentShortBadgeForId(agentId),
-        color = c,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
-        fontFamily = FontFamily.Monospace,
-        style = tightCenter(10.sp),
-        maxLines = 1,
-        modifier = Modifier
-            .clip(shape)
-            .background(c.agentTintFill())
-            .border(1.dp, c.agentTintBorder(), shape)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-    )
+    AgentLogo(agentId, 18.dp)
 }
 
 /**

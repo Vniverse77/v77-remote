@@ -2465,4 +2465,7 @@
     <string name="chat_model_effort_picker_cd">Model ve efor seç</string>
     <string name="chat_model_switch_failed">Model değiştirilemedi: %1$s</string>
     <string name="chat_model_switching">Değiştiriliyor…</string>
+    <string name="sb_ctx_rename">Yeniden adlandır</string>
+    <string name="sb_ctx_archive">Arşivle</string>
+    <string name="sb_ctx_copy_path">Yolu kopyala</string>
 </resources>

@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,10 @@ import dev.ccpocket.app.resources.sb_bottom_activity
 import dev.ccpocket.app.resources.sb_bottom_source_control
 import dev.ccpocket.app.resources.sb_search_empty
 import dev.ccpocket.app.resources.sb_stub_coming_soon
+import dev.ccpocket.app.resources.sb_ctx_rename
+import dev.ccpocket.app.resources.sb_ctx_archive
+import dev.ccpocket.app.ui.AppShortcut
+import dev.ccpocket.app.ui.AppShortcutBus
 import dev.ccpocket.app.resources.ses_conn_connecting
 import dev.ccpocket.app.resources.tmux_unresolved
 import dev.ccpocket.app.theme.Space
@@ -97,8 +102,14 @@ fun SessionsHomeScreen(
     onOpenInbox: () -> Unit = {},
     onNewSession: (accountId: String) -> Unit = {},
     onNewSessionWithDir: ((accountId: String, initialDir: String?) -> Unit)? = null,
+    /** Desktop/web: the router opens Settings over the whole window; null = open it in place (phone). */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var searchFocusSignal by remember { mutableStateOf(0) }
+    val shortcutNewSession by rememberUpdatedState(
+        { id: String? -> id?.let { (onNewSessionWithDir?.invoke(it, null)) ?: onNewSession(it) } },
+    )
     if (showSettings) {
         Box(Modifier.fillMaxSize().background(Tok.base).windowInsetsPadding(WindowInsets.navigationBars)) {
             SettingsScreen(repo, onBack = { showSettings = false })
@@ -117,6 +128,18 @@ fun SessionsHomeScreen(
 
     val groups by remember(repo) {
         derivedStateOf { buildSidebarMachineGroups(repo) }
+    }
+    LaunchedEffect(Unit) {
+        AppShortcutBus.events.collect { sc ->
+            when (sc) {
+                AppShortcut.SEARCH -> searchFocusSignal++
+                AppShortcut.NEW_SESSION -> shortcutNewSession(
+                    groups.firstOrNull { it.current && it.supportsAgentLaunch }?.accountId
+                        ?: groups.firstOrNull { it.supportsAgentLaunch }?.accountId,
+                )
+                AppShortcut.SETTINGS -> Unit
+            }
+        }
     }
     val projects by remember(repo) {
         derivedStateOf { repo.projectHistory.toList() }
@@ -148,7 +171,8 @@ fun SessionsHomeScreen(
             onOpenInbox = onOpenInbox,
             onNewSession = launchNewSession,
             onAddComputer = { repo.beginAddDevice() },
-            onSettings = { showSettings = true },
+            onSettings = { if (onOpenSettings != null) onOpenSettings() else showSettings = true },
+            searchFocusSignal = searchFocusSignal,
             onUsage = { showQuota = true },
             onRefresh = {
                 manualRefreshing = true
@@ -189,6 +213,7 @@ internal fun SidebarHomeContent(
     onNewSession: (accountId: String, initialDir: String?) -> Unit = { _, _ -> },
     onAddComputer: () -> Unit = {},
     onSettings: () -> Unit = {},
+    searchFocusSignal: Int = 0,
     onUsage: () -> Unit = {},
     onRefresh: () -> Unit = {},
     quotaStripSlot: @Composable () -> Unit = {},
@@ -201,6 +226,10 @@ internal fun SidebarHomeContent(
     val settledCollapsed = remember { mutableStateMapOf<String, Boolean>() }
     var stubNotice by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(searchFocusSignal) { if (searchFocusSignal > 0) searchActive = true }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val renameStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_rename))
+    val archiveStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_archive))
     LaunchedEffect(stubNotice) {
         if (stubNotice != null) {
             delay(2400)
@@ -387,6 +416,13 @@ internal fun SidebarHomeContent(
                                         WorkingSessionRow(
                                             item = item,
                                             onClick = { onOpenSession(item) },
+                                            onContextAction = { act ->
+                                                when (act) {
+                                                    SessionContextAction.RENAME -> stubNotice = renameStub
+                                                    SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                    SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                                                }
+                                            },
                                         )
                                     }
                                 }
@@ -414,6 +450,13 @@ internal fun SidebarHomeContent(
                                                 item = item,
                                                 note = if (unresolved) stringResource(Res.string.tmux_unresolved) else null,
                                                 onClick = { onOpenSession(item) },
+                                                onContextAction = { act ->
+                                                    when (act) {
+                                                        SessionContextAction.RENAME -> stubNotice = renameStub
+                                                        SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                        SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                                                    }
+                                                },
                                             )
                                         }
                                     }

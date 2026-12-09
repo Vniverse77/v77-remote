@@ -2465,4 +2465,7 @@
     <string name="chat_model_effort_picker_cd">Model we zähmet derejesini saýla</string>
     <string name="chat_model_switch_failed">Model çalşylyp bilinmedi: %1$s</string>
     <string name="chat_model_switching">Çalşylýar…</string>
+    <string name="sb_ctx_rename">Adyny üýtget</string>
+    <string name="sb_ctx_archive">Arhiwle</string>
+    <string name="sb_ctx_copy_path">Ýoly göçür</string>
 </resources>

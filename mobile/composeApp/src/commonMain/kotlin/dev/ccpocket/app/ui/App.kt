@@ -1654,6 +1654,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 title = tmuxSession?.label ?: repo.chatTitle.value ?: stringResource(Res.string.chat_title),
                 subtitle = headerSubtitle,
                 projectName = projectName,
+                agentId = tmuxSession?.agent ?: (repo.sessionAgent.value ?: AgentKind.CLAUDE).name.lowercase(),
                 onBack = { repo.saveDraft(repo.workdir.value, composer.text); repo.backToBrowse() },
             ) {
                 val wideHeader = LocalWideLayout.current
