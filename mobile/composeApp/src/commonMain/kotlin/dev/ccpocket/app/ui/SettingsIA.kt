@@ -1,6 +1,6 @@
 package dev.ccpocket.app.ui
 
-import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.resources.settings_cat_agent
 import dev.ccpocket.app.resources.settings_cat_agent_sub
 import dev.ccpocket.app.resources.settings_cat_connections
@@ -115,3 +115,70 @@ fun settingsCategorySubRes(category: SettingsCategory): StringResource = when (c
     SettingsCategory.SECURITY -> Res.string.settings_cat_security_sub
     SettingsCategory.SUPPORT -> Res.string.settings_cat_support_sub
 }
+
+// ══ Settings 2.0 (0.4 phase 2C): grouped pages ═════════════════════════════════════════════════════
+// Desktop/web shows these as a left nav; the phone as a list that drills down. The old five-category
+// map above is kept as the "nothing was dropped" ledger: every [SettingsDest] still has one [SettingsPage].
+
+enum class SettingsGroup { GENERAL, AGENTS, CODE, CONNECTIONS, APP }
+
+enum class SettingsPage(
+    val group: SettingsGroup,
+    val title: StringResource,
+    val desc: StringResource,
+    /** True when only desktop/web has the feature (hidden on the phone). */
+    val desktopOnly: Boolean = false,
+) {
+    NOTIFICATIONS(SettingsGroup.GENERAL, Res.string.set2_p_notifications, Res.string.set2_d_notifications),
+    SIDEBAR(SettingsGroup.GENERAL, Res.string.set2_p_sidebar, Res.string.set2_d_sidebar, desktopOnly = true),
+    CONFIRMATIONS(SettingsGroup.GENERAL, Res.string.set2_p_confirmations, Res.string.set2_d_confirmations),
+    LANGUAGE(SettingsGroup.GENERAL, Res.string.set2_p_language, Res.string.set2_d_language),
+    APPEARANCE(SettingsGroup.GENERAL, Res.string.set2_p_appearance, Res.string.set2_d_appearance),
+    CHAT(SettingsGroup.GENERAL, Res.string.set2_p_chat, Res.string.set2_d_chat),
+    DIFFS(SettingsGroup.GENERAL, Res.string.set2_p_diffs, Res.string.set2_d_diffs),
+    KEYBINDINGS(SettingsGroup.GENERAL, Res.string.set2_p_keybindings, Res.string.set2_d_keybindings, desktopOnly = true),
+    VOICE(SettingsGroup.GENERAL, Res.string.set2_p_voice, Res.string.set2_d_voice),
+
+    PROVIDERS(SettingsGroup.AGENTS, Res.string.set2_p_providers, Res.string.set2_d_providers),
+    SESSIONS(SettingsGroup.AGENTS, Res.string.set2_p_sessions, Res.string.set2_d_sessions),
+    DEVICES(SettingsGroup.AGENTS, Res.string.set2_p_devices, Res.string.set2_d_devices),
+    SCHEDULED(SettingsGroup.AGENTS, Res.string.set2_p_scheduled, Res.string.set2_d_scheduled),
+
+    PROJECTS(SettingsGroup.CODE, Res.string.set2_p_projects, Res.string.set2_d_projects),
+    SOURCE_CONTROL(SettingsGroup.CODE, Res.string.set2_p_source, Res.string.set2_d_source),
+    WORKTREES(SettingsGroup.CODE, Res.string.set2_p_worktrees, Res.string.set2_d_worktrees),
+
+    COMPUTERS(SettingsGroup.CONNECTIONS, Res.string.set2_p_computers, Res.string.set2_d_computers),
+    SHARING(SettingsGroup.CONNECTIONS, Res.string.set2_p_sharing, Res.string.set2_d_sharing),
+
+    USAGE(SettingsGroup.APP, Res.string.set2_p_usage, Res.string.set2_d_usage),
+    SUPPORT(SettingsGroup.APP, Res.string.set2_p_support, Res.string.set2_d_support),
+}
+
+fun settingsGroupTitleRes(g: SettingsGroup): StringResource = when (g) {
+    SettingsGroup.GENERAL -> Res.string.settings_tab_general
+    SettingsGroup.AGENTS -> Res.string.set2_group_agents
+    SettingsGroup.CODE -> Res.string.set2_group_code
+    SettingsGroup.CONNECTIONS -> Res.string.set2_group_connections
+    SettingsGroup.APP -> Res.string.set2_group_app
+}
+
+/** Pages visible on this form factor, grouped in order. */
+fun settingsPagesOf(group: SettingsGroup, wide: Boolean): List<SettingsPage> =
+    SettingsPage.entries.filter { it.group == group && (wide || !it.desktopOnly) }
+
+/** Where each pre-2.0 destination lives now. Walked by a test so a regroup can never drop a control. */
+val SettingsDest.page: SettingsPage
+    get() = when (this) {
+        SettingsDest.USAGE -> SettingsPage.USAGE
+        SettingsDest.SCHEDULES -> SettingsPage.SCHEDULED
+        SettingsDest.APPEARANCE, SettingsDest.TEXT_SIZE -> SettingsPage.APPEARANCE
+        SettingsDest.NOTIFICATIONS -> SettingsPage.NOTIFICATIONS
+        SettingsDest.VOICE_WHISPER, SettingsDest.VOICE_AFTER_DICTATION, SettingsDest.VOICE_MEMO -> SettingsPage.VOICE
+        SettingsDest.DEFAULT_MODE, SettingsDest.DEFAULT_MODEL, SettingsDest.DEFAULT_EFFORT, SettingsDest.FAST_MODE,
+        SettingsDest.CONTEXT_WINDOW, SettingsDest.PER_MODEL_WINDOWS, SettingsDest.AGENT_FILTER -> SettingsPage.CHAT
+        SettingsDest.COMPUTERS, SettingsDest.SHARED_FOLDERS, SettingsDest.JOIN_FOLDER -> SettingsPage.COMPUTERS
+        SettingsDest.APPROVAL_NO_AUTO_DENY, SettingsDest.FULL_CONTROL_EXPIRY, SettingsDest.APP_LOCK -> SettingsPage.CONFIRMATIONS
+        SettingsDest.HELP, SettingsDest.MANUAL, SettingsDest.TROUBLESHOOTING, SettingsDest.VERSIONS,
+        SettingsDest.ABOUT, SettingsDest.EXIT -> SettingsPage.SUPPORT
+    }

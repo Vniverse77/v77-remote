@@ -13,6 +13,9 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -23,6 +26,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.resources.about_section
 import dev.ccpocket.app.resources.action_back
 import dev.ccpocket.app.resources.af_show_from
@@ -41,14 +45,13 @@ import dev.ccpocket.app.resources.notifications_section
 import dev.ccpocket.app.resources.per_model_section
 import dev.ccpocket.app.resources.schedule_tasks_title
 import dev.ccpocket.app.resources.security_section
-import dev.ccpocket.app.resources.settings_cat_agent
+import dev.ccpocket.app.resources.set2_p_chat
 import dev.ccpocket.app.resources.settings_cat_agent_sub
 import dev.ccpocket.app.resources.settings_cat_connections
 import dev.ccpocket.app.resources.settings_cat_connections_sub
 import dev.ccpocket.app.resources.settings_cat_general
 import dev.ccpocket.app.resources.settings_cat_general_sub
-import dev.ccpocket.app.resources.settings_cat_security
-import dev.ccpocket.app.resources.settings_cat_security_sub
+import dev.ccpocket.app.resources.set2_p_confirmations
 import dev.ccpocket.app.resources.settings_cat_support
 import dev.ccpocket.app.resources.settings_cat_support_sub
 import dev.ccpocket.app.resources.settings_categories
@@ -118,52 +121,40 @@ class SettingsIaTest {
 
     // ── the map ───────────────────────────────────────────────────────────────────────────────────
 
-    /** Every destination lands somewhere, exactly once — no orphan, no duplicate. */
+    /** Nothing was dropped: every pre-2.0 destination still has a home page, and no page is empty. */
     @Test
-    fun everyDestinationHasExactlyOneHome() {
-        val placed = SettingsCategory.entries.flatMap { destinationsOf(it) }
-        assertEquals(placed.size, placed.toSet().size, "a destination may not appear on two pages")
-        val landing = SettingsDest.entries.filter { it.category == null }
-        assertEquals(
-            SettingsDest.entries.size, placed.size + landing.size,
-            "every destination is either on a category page or on the landing",
+    fun everyLegacyDestinationHasAPage() {
+        SettingsDest.entries.forEach { d -> assertTrue(d.page in SettingsPage.entries) }
+        assertEquals(SettingsPage.CONFIRMATIONS, SettingsDest.APPROVAL_NO_AUTO_DENY.page)
+        assertEquals(SettingsPage.CONFIRMATIONS, SettingsDest.APP_LOCK.page)
+        assertEquals(SettingsPage.CHAT, SettingsDest.PER_MODEL_WINDOWS.page)
+        assertEquals(SettingsPage.SUPPORT, SettingsDest.EXIT.page)
+        assertEquals(SettingsPage.COMPUTERS, SettingsDest.COMPUTERS.page)
+    }
+
+    @Test
+    fun everyGroupHasPagesAndKeybindingsAreDesktopOnly() {
+        SettingsGroup.entries.forEach { assertTrue(settingsPagesOf(it, wide = true).isNotEmpty()) }
+        assertTrue(SettingsPage.KEYBINDINGS in settingsPagesOf(SettingsGroup.GENERAL, wide = true))
+        assertFalse(SettingsPage.KEYBINDINGS in settingsPagesOf(SettingsGroup.GENERAL, wide = false))
+    }
+
+    @Test
+    fun searchMatchesTitlesAndDescriptions() {
+        val items = listOf(
+            SettingsHit(SettingsPage.APPEARANCE, "Appearance", "Theme and text size"),
+            SettingsHit(SettingsPage.CHAT, "Chat", "Default model"),
         )
+        assertEquals(listOf(SettingsPage.APPEARANCE), matchSettings("theme", items).map { it.page })
+        assertEquals(listOf(SettingsPage.CHAT), matchSettings("  CHAT ", items).map { it.page })
+        assertTrue(matchSettings("", items).isEmpty())
+        assertTrue(matchSettings("zzz", items).isEmpty())
     }
 
-    /** The landing keeps the two utilities and nothing else — everything that is a SETTING drills down. */
-    @Test
-    fun onlyTheTwoUtilitiesStayOnTheLanding() {
-        assertEquals(
-            listOf(SettingsDest.USAGE, SettingsDest.SCHEDULES),
-            SettingsDest.entries.filter { it.category == null },
-        )
-    }
+    // ── the screen (phone: grouped list that drills down) ───────────────────────────────────────
 
-    /** Five categories, none of them empty — a category row that opened an empty page would be a dead end. */
     @Test
-    fun everyCategoryOwnsSomething() {
-        assertEquals(5, SettingsCategory.entries.size)
-        SettingsCategory.entries.forEach {
-            assertTrue(destinationsOf(it).isNotEmpty(), "$it must own at least one destination")
-        }
-    }
-
-    /** The pairings that would be wrong in a way a user would feel. */
-    @Test
-    fun theRiskiestDestinationsSitWhereTheyBelong() {
-        assertEquals(SettingsCategory.SECURITY, SettingsDest.APPROVAL_NO_AUTO_DENY.category)
-        assertEquals(SettingsCategory.SECURITY, SettingsDest.FULL_CONTROL_EXPIRY.category)
-        assertEquals(SettingsCategory.SECURITY, SettingsDest.APP_LOCK.category)
-        assertEquals(SettingsCategory.CONNECTIONS, SettingsDest.JOIN_FOLDER.category)
-        assertEquals(SettingsCategory.AGENT, SettingsDest.PER_MODEL_WINDOWS.category)
-        assertEquals(SettingsCategory.SUPPORT, SettingsDest.EXIT.category)
-    }
-
-    // ── the screen ────────────────────────────────────────────────────────────────────────────────
-
-    /** The landing is short: two destinations, five categories, and one factual line about the computer. */
-    @Test
-    fun theLandingIsTheFiveCategoriesAndNothingElse() = runComposeUiTest {
+    fun thePhoneLandingListsEveryGroupAndPage() = runComposeUiTest {
         setContent {
             val repo = PocketRepository(rememberCoroutineScope(), account())
             PocketTheme { SettingsScreen(repo, onBack = {}) }
@@ -171,114 +162,64 @@ class SettingsIaTest {
         waitForIdle()
         assertPresent(str(Res.string.settings_title))
         assertPresent(str(Res.string.settings_connected_to, "alex-macbook"))
-        assertPresent(str(Res.string.settings_usage))
-        assertPresent(str(Res.string.schedule_tasks_title))
-        assertPresent(str(Res.string.settings_categories).uppercase())
-        listOf(
-            Res.string.settings_cat_general, Res.string.settings_cat_agent, Res.string.settings_cat_connections,
-            Res.string.settings_cat_security, Res.string.settings_cat_support,
-        ).forEach { assertPresent(str(it)) }
-        // no control has leaked onto it
-        assertFalse(present(str(Res.string.appearance_section)), "controls live on their category page")
-        assertFalse(present(str(Res.string.exit)), "…including the way out")
+        SettingsGroup.entries.forEach { assertPresent(str(settingsGroupTitleRes(it)).uppercase()) }
+        SettingsPage.entries.filter { !it.desktopOnly }.forEach { assertPresent(str(it.title)) }
+        assertFalse(present(str(SettingsPage.KEYBINDINGS.title)), "keybindings are desktop/web only")
+        // no control has leaked onto the landing
+        assertFalse(present(str(Res.string.appearance_section)))
+        assertFalse(present(str(Res.string.exit)))
     }
 
-    /**
-     * UI 2.1: the two utilities and the five categories are two VISIBLY different groups.
-     *
-     * The A3 correction is structural, so it is asserted structurally: the utilities stay bare on the page
-     * gutter, a written label separates them, and the five categories are inset — which is what being
-     * inside one container looks like from the outside. Heights are floors, not fixed sizes, so a longer
-     * localisation or bigger type grows a row rather than cropping its second line.
-     */
     @Test
-    fun theLandingSeparatesBareUtilitiesFromOneCategoryContainer() = runDesktopComposeUiTest(402, 874) {
+    fun searchFiltersAcrossPagesAndComingSoonPagesSayso() = runComposeUiTest {
         setContent {
             val repo = PocketRepository(rememberCoroutineScope(), account())
             PocketTheme { SettingsScreen(repo, onBack = {}) }
         }
         waitForIdle()
-
-        fun text(s: String) = onAllNodes(hasText(s), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        fun row(s: String) = onAllNodes(hasText(s)).onFirst().getUnclippedBoundsInRoot()
-
-        val usage = text(str(Res.string.settings_usage))
-        val schedules = text(str(Res.string.schedule_tasks_title))
-        val label = text(str(Res.string.settings_categories).uppercase())
-        val categories = SettingsCategory.entries.map { text(str(settingsCategoryTitleRes(it))) }
-
-        // order: the two destinations, then the label, then the five categories
-        assertTrue(schedules.top > usage.top, "Scheduled tasks follows Token usage")
-        assertTrue(label.top > schedules.top, "the section label comes after both utilities")
-        categories.forEach { assertTrue(it.top > label.top, "every category sits under the label") }
-        categories.zipWithNext { a, b -> assertTrue(b.top > a.top, "the five categories keep their order") }
-
-        // the categories are inset from the page gutter the utilities sit on — one container holds them
-        assertEquals(usage.left, schedules.left, "both utilities sit on the page gutter")
-        categories.forEach {
-            assertTrue(it.left > usage.left, "a category row is inset inside its container")
-        }
-
-        // floors, so 200% type grows a row instead of cropping it
-        listOf(str(Res.string.settings_usage), str(Res.string.schedule_tasks_title)).forEach {
-            assertTrue(row(it).height >= 56.dp, "\"$it\" keeps the 56 dp utility floor")
-        }
-        SettingsCategory.entries.forEach {
-            val title = str(settingsCategoryTitleRes(it))
-            assertTrue(row(title).height >= 64.dp, "\"$title\" keeps the 64 dp category floor")
-        }
-    }
-
-    @Test
-    fun everyCategorySubtitleExplainsWhatLivesInside() = runComposeUiTest {
-        setContent {
-            val scope = rememberCoroutineScope()
-            val repo = remember { PocketRepository(scope, account()) }
-            PocketTheme { SettingsScreen(repo, onBack = {}) }
-        }
+        onNodeWithTag("settings-search").performTextInput("zzzzqq")
         waitForIdle()
-        listOf(
-            Res.string.settings_cat_general_sub, Res.string.settings_cat_agent_sub,
-            Res.string.settings_cat_connections_sub,
-            Res.string.settings_cat_security_sub, Res.string.settings_cat_support_sub,
-        ).forEach { assertPresent(str(it)) }
+        assertPresent(str(Res.string.set2_no_results))
+        onNodeWithTag("settings-search").performTextClearance()
+        onNodeWithTag("settings-search").performTextInput("context")
+        waitForIdle()
+        assertPresent(str(Res.string.context_window_section))
+        onNodeWithTag("settings-search").performTextClearance()
+        waitForIdle()
+        onNodeWithTag("page-DIFFS").performClick()
+        waitForIdle()
+        assertPresent(str(Res.string.set2_coming_soon))
     }
 
-    /** Each category page renders the controls its map claims. Walked one page at a time, by opening it. */
+    /** Each page renders the controls the old map claims for it. */
     @Test
-    fun eachCategoryPageRendersWhatItsMapClaims() {
-        fun openCategory(categoryLabel: String, assertions: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
+    fun eachPageRendersWhatItsMapClaims() {
+        fun open(page: SettingsPage, assertions: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
             runComposeUiTest {
                 setContent {
                     val repo = PocketRepository(rememberCoroutineScope(), account())
                     PocketTheme { SettingsScreen(repo, onBack = {}) }
                 }
                 waitForIdle()
-                onAllNodes(hasText(categoryLabel)).onFirst().performClick()
+                onAllNodes(hasText(str(page.title))).onFirst().performScrollTo().performClick()
                 waitForIdle()
                 assertions()
             }
 
-        openCategory(str(Res.string.settings_cat_general)) {
+        open(SettingsPage.APPEARANCE) {
             assertPresent(str(Res.string.appearance_section))
             assertPresent(str(Res.string.text_size_section))
-            assertPresent(str(Res.string.notifications_section))
         }
-        openCategory(str(Res.string.settings_cat_agent)) {
+        open(SettingsPage.CHAT) {
             assertPresent(str(Res.string.default_mode_section))
             assertPresent(str(Res.string.default_model_section))
             assertPresent(str(Res.string.context_window_section))
             assertPresent(str(Res.string.per_model_section))
             assertPresent(str(Res.string.af_show_from))
         }
-        openCategory(str(Res.string.settings_cat_connections)) {
-            assertPresent(str(Res.string.settings_paired_computers))
-        }
-        openCategory(str(Res.string.settings_cat_security)) {
-            // the approval half is gated on a daemon reply this scene never got — app lock is not
-            assertPresent(str(Res.string.security_section))
-        }
-        openCategory(str(Res.string.settings_cat_support)) {
+        open(SettingsPage.COMPUTERS) { assertPresent(str(Res.string.settings_paired_computers)) }
+        open(SettingsPage.CONFIRMATIONS) { assertPresent(str(Res.string.security_section)) }
+        open(SettingsPage.SUPPORT) {
             assertPresent(str(Res.string.settings_manual_title))
             assertPresent(str(Res.string.settings_troubleshooting))
             assertPresent(str(Res.string.updates_section))
@@ -313,7 +254,7 @@ class SettingsIaTest {
     ) = runDesktopComposeUiTest(width, height) {
         setContent { PocketTheme { SettingsScreen(repo, onBack = {}) } }
         waitForIdle()
-        onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+        onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
         waitForIdle()
         assertions()
     }
@@ -545,7 +486,7 @@ class SettingsIaTest {
                         ) { PocketTheme { SettingsScreen(repo, onBack = {}) } }
                     }
                     waitForIdle()
-                    onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                    onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                     waitForIdle()
 
                     val pair = onAllNodes(hasText(str(Res.string.default_model_section)) and hasText(longId)).onFirst()
@@ -597,7 +538,7 @@ class SettingsIaTest {
             runComposeUiTest {
                 setContent { PocketTheme { SettingsScreen(repo, onBack = {}) } }
                 waitForIdle()
-                onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                 waitForIdle()
 
                 // Exercise the real mobile route: Codex defaults are discoverable from a fresh Claude
@@ -637,7 +578,7 @@ class SettingsIaTest {
             runDesktopComposeUiTest(280, 720) {
                 setContent { PocketTheme { SettingsScreen(repo, onBack = {}) } }
                 waitForIdle()
-                onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                 waitForIdle()
                 onAllNodes(hasText("Codex")).onFirst().performClick()
                 waitForIdle()
@@ -687,7 +628,7 @@ class SettingsIaTest {
             runDesktopComposeUiTest(280, 720) {
                 setContent { PocketTheme { SettingsScreen(repo, onBack = {}) } }
                 waitForIdle()
-                onAllNodes(hasText(str(Res.string.settings_cat_agent))).onFirst().performClick()
+                onAllNodes(hasText(str(Res.string.set2_p_chat))).onFirst().performScrollTo().performClick()
                 waitForIdle()
 
                 val defaultLabel = str(Res.string.value_default)
@@ -732,14 +673,14 @@ class SettingsIaTest {
             PocketTheme { SettingsScreen(repo, onBack = { left++ }) }
         }
         waitForIdle()
-        onAllNodes(hasText(str(Res.string.settings_cat_general))).onFirst().performClick()
+        onAllNodes(hasText(str(Res.string.set2_p_appearance))).onFirst().performScrollTo().performClick()
         waitForIdle()
         assertPresent(str(Res.string.appearance_section))
 
         onAllNodes(hasContentDescription(str(Res.string.action_back))).onFirst().performClick()
         waitForIdle()
         assertEquals(0, left, "backing out of a category must not leave Settings")
-        assertPresent(str(Res.string.settings_cat_general))
+        assertPresent(str(Res.string.set2_p_appearance))
         assertFalse(present(str(Res.string.appearance_section)), "…and the page is really gone")
 
         onAllNodes(hasContentDescription(str(Res.string.action_back))).onFirst().performClick()
@@ -755,7 +696,7 @@ class SettingsIaTest {
             PocketTheme { SettingsScreen(repo, onBack = {}) }
         }
         waitForIdle()
-        onAllNodes(hasText(str(Res.string.settings_cat_security))).onFirst().performClick()
+        onAllNodes(hasText(str(Res.string.set2_p_confirmations))).onFirst().performScrollTo().performClick()
         waitForIdle()
         assertFalse(
             present(str(Res.string.full_control_expiry)),

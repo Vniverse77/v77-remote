@@ -135,156 +135,15 @@ private val CONTEXT_WINDOW_OPTS: List<Long?> = listOf(null, DEFAULT_CONTEXT_WIND
 // "A"-gradient segmented control so it reads the same in any language.
 private val FONT_SCALE_STEPS: List<Float> = listOf(0.85f, 1.0f, 1.15f, 1.3f, 1.4f)
 
-/**
- * Settings as a full screen (not a sheet).
- *
- * Mobile UI 2.0 replaces the single long scroll with a first-hop LANDING plus five focused category pages
- * (Supporting Surfaces UI 2.0 · Master v1). Every control and every repository binding is the one that was
- * here before — only where it lives moved. Token usage and scheduled tasks stay one tap from the landing
- * because they are destinations, not settings.
- *
- * Navigation is one local [SettingsCategory] beside the existing full-screen flags. Back pops a category to
- * the landing and only then leaves Settings, so a drill-down is never skipped over. [onBack] returns to the
- * screen that opened Settings.
- */
 @Composable
-fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) {
-    // Capability rows come from the installed CLI/model cache. A recomposition after the reply replaces
-    // the loading/empty state; no global max/ultra list is guessed in the client.
-    LaunchedEffect(repo.sessionDefaultAgent) { repo.fetchModels(repo.sessionDefaultAgent) }
-    // Approvals (issue #201). Daemon truth: the Security page shows the preference only once an
-    // ApprovalPrefs reply proves this daemon can honor it. Asked HERE rather than on that page, so the
-    // answer has already arrived by the time it is opened.
-    LaunchedEffect(Unit) { repo.fetchApprovalPrefs() }
-
-    // the one local route. Full-screen children below keep their own flags and return to whatever this
-    // holds, so backing out of Usage lands on the page that opened it rather than on the landing.
-    var category by remember { mutableStateOf<SettingsCategory?>(null) }
-    var showHelp by remember { mutableStateOf(false) }
-    if (showHelp) {
-        HelpCenterScreen(HelpEntryPoint.SETTINGS, onBack = { showHelp = false })
-        return
-    }
-    var showUsage by remember { mutableStateOf(false) }
-    if (showUsage) { UsageScreen(repo, onBack = { showUsage = false }); return } // full-screen usage dashboard (#26)
-    // scheduled tasks (issue #137): list + cancel, full-screen like usage
-    var showSchedules by remember { mutableStateOf(false) }
-    if (showSchedules) { ScheduleScreen(repo, onBack = { showSchedules = false }); return }
-    // back pops a category to the landing first, and only then leaves Settings — so it never falls
-    // through to the app-level navigation while a drill-down is open
-    dev.ccpocket.app.SystemBackHandler(enabled = true) { if (category != null) category = null else onBack() }
-
-    val page = category
-    // "After dictation" and its disclosure are bottom sheets: hosted here, over the whole screen and outside the
-    // page's scroll, so the disclosure's two buttons are always on screen
-    var voiceSheet by remember { mutableStateOf<AfterDictationSheet?>(null) }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(Tok.base)) {
-            FirstHopHeader(
-                title = stringResource(page?.let(::settingsCategoryTitleRes) ?: Res.string.settings_title),
-                // one factual line, and only on the landing: which computer these settings are talking to.
-                // Nothing derived, nothing secret — the paired binding's own display name or nothing at all.
-                summary = if (page != null) null else connectedToSummary(repo),
-                onBack = { if (page != null) category = null else onBack() },
-            )
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier.readableMeasure().fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(horizontal = dev.ccpocket.app.theme.Space.gutter).padding(top = 8.dp, bottom = 28.dp),
-                ) {
-                when (page) {
-                    null -> SettingsLanding(
-                        repo,
-                        onCategory = { category = it },
-                        onUsage = { showUsage = true },
-                        onSchedules = { showSchedules = true },
-                        onAgentSetup = {
-                            onBack()
-                            repo.openAgentOnboarding()
-                        },
-                    )
-
-                    SettingsCategory.GENERAL -> GeneralPage(
-                        repo,
-                        afterDictation = LocalHostsVoiceSendBar.current,
-                        onAfterDictation = { voiceSheet = AfterDictationSheet.CHOICE },
-                    )
-                    SettingsCategory.AGENT -> AgentDefaultsPage(repo)
-                    SettingsCategory.CONNECTIONS -> ConnectionsPage(
-                        repo,
-                        // switching and pairing both tear this screen down, so they leave Settings first
-                        onSwitch = { target -> onBack(); repo.switchDaemon(target) },
-                        onAdd = { onBack(); repo.beginAddDevice() },
-                    )
-
-                    SettingsCategory.SECURITY -> SecurityPage(repo)
-                    SettingsCategory.SUPPORT -> SupportPage(
-                        repo,
-                        onHelp = { showHelp = true },
-                        // Exit -> disconnect to the computer picker (ConnectScreen), where paired computers
-                        // are managed
-                        onExit = { onBack(); repo.disconnect() },
-                    )
-                }
-            }
-            }
-        }
-        AfterDictationSheets(repo, voiceSheet) { voiceSheet = it }
-    }
-}
-
-/**
- * The landing: the two utility destinations, then the five categories. Nothing here is itself a control.
- *
- * UI 2.1 (A3) splits the two groups the eye kept merging. The utilities stay BARE on the paper base —
- * they are places to go, not settings — while the five categories move into one low container under a
- * written label. One container, not five cards: the grouping is the point, and a stack of cards would
- * re-flatten it into the same undifferentiated list this replaces.
- */
-@Composable
-private fun SettingsLanding(
-    repo: PocketRepository,
-    onCategory: (SettingsCategory) -> Unit,
-    onUsage: () -> Unit,
-    onSchedules: () -> Unit,
-    onAgentSetup: () -> Unit,
-) {
-    Hairline()
-    FirstHopRow(stringResource(Res.string.settings_usage), onClick = onUsage)
-    Hairline()
-    FirstHopRow(stringResource(Res.string.schedule_tasks_title), onClick = onSchedules)
-    if (repo.supportsAgentLaunch) {
-        Hairline()
-        FirstHopRow(
-            title = stringResource(Res.string.agent_ob_menu_entry),
-            subtitle = stringResource(Res.string.agent_ob_menu_entry_sub),
-            onClick = onAgentSetup,
-        )
-    }
-    Hairline()
-    FirstHopSectionLabel(stringResource(Res.string.settings_categories))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tok.surface)) {
-        SettingsCategory.entries.forEachIndexed { index, c ->
-            if (index > 0) Hairline(Modifier.padding(horizontal = 14.dp))
-            FirstHopRow(
-                title = stringResource(settingsCategoryTitleRes(c)),
-                subtitle = stringResource(settingsCategorySubRes(c)),
-                // 64 dp floor: a two-line row inside a container needs the extra air, and at 200% type it
-                // grows past this rather than compressing the second line away
-                minHeight = 64.dp,
-                horizontalPadding = 14.dp,
-                onClick = { onCategory(c) },
-            )
-        }
-    }
-}
+fun SettingsScreen(repo: PocketRepository, onBack: () -> Unit) = SettingsShell(repo, onBack)
 
 // ══ General ════════════════════════════════════════════════════════════════════════════════════════
 
 /** Appearance, text size, notifications and voice: the Whisper switch where a native engine exists to choose against,
  *  and [afterDictation]'s row where the chat hosts the send bar ([onAfterDictation] opens its choice). */
 @Composable
-private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfterDictation: () -> Unit) {
+internal fun AppearancePage(repo: PocketRepository) {
     SectionLabel(stringResource(Res.string.appearance_section))
     // System / Light / Dark segmented control — same shape as the text-size one below (#63)
     Row(
@@ -350,13 +209,25 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
         Text(stringResource(Res.string.text_size_sample), color = Tok.tx, fontSize = 14.sp * repo.fontScale.value)
     }
 
+}
+
+/** Background alerts for finished threads and agent questions (where the platform supports them). */
+@Composable
+internal fun NotificationsPage(repo: PocketRepository) {
     if (dev.ccpocket.app.push.BackgroundNotify.platform != null) {
-        SectionLabel(stringResource(Res.string.notifications_section))
         // (the upstream cloud-push "Notify when a task finishes" switch is gone: there is no FCM/relay push here)
         // (no cloud push in V77 Remote: the push status row is intentionally not shown)
         BackgroundNotifySection()
+    } else {
+        ComingSoon(stringResource(Res.string.set2_notif_unavailable))
     }
+    SectionLabel(stringResource(Res.string.set2_in_app_toasts))
+    ComingSoon()
+}
 
+/** Voice dictation and the experimental voice-memo entry. */
+@Composable
+internal fun VoicePage(repo: PocketRepository, afterDictation: Boolean, onAfterDictation: () -> Unit) {
     val caps = dev.ccpocket.app.platformCapabilities()
     if (caps.voiceInput) {
         // The Whisper switch only where a native dictation engine exists to choose against (iOS) — elsewhere whisper is
@@ -386,6 +257,8 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
             readiness = memoReadiness,
             onToggle = { repo.setMemoFeature(it) },
         )
+    } else {
+        ComingSoon()
     }
 }
 
@@ -393,7 +266,7 @@ private fun GeneralPage(repo: PocketRepository, afterDictation: Boolean, onAfter
 
 /** What a NEW session starts with, plus the two windows that decide how its usage is measured. */
 @Composable
-private fun AgentDefaultsPage(repo: PocketRepository) {
+internal fun AgentDefaultsPage(repo: PocketRepository) {
     val defaultAgent = repo.sessionDefaultAgent
     // Claude Auto is a native Claude-only mode. Keep the stored value when the user merely inspects
     // another backend, but render that backend's real launch mode (the shared PermissionMode fallback).
@@ -714,7 +587,7 @@ private fun SummaryValue(pair: SummaryPair, modifier: Modifier) = Text(
  * computer changes only this app's local credential; it does not delete the daemon or its sessions.
  */
 @Composable
-private fun ConnectionsPage(
+internal fun ConnectionsPage(
     repo: PocketRepository,
     onSwitch: (dev.ccpocket.app.pairing.PairedDaemon) -> Unit,
     onAdd: () -> Unit,
@@ -733,7 +606,7 @@ private fun ConnectionsPage(
  * no switch at all.
  */
 @Composable
-private fun SecurityPage(repo: PocketRepository) {
+internal fun SecurityPage(repo: PocketRepository) {
     repo.approvalPrefs.value?.let { noAutoDeny ->
         SectionLabel(stringResource(Res.string.approvals_section))
         ToggleRow(
@@ -764,7 +637,7 @@ private fun SecurityPage(repo: PocketRepository) {
 
 /** Where to get help, what both sides are running, and the way out. */
 @Composable
-private fun SupportPage(repo: PocketRepository, onHelp: () -> Unit, onExit: () -> Unit) {
+internal fun SupportPage(repo: PocketRepository, onHelp: () -> Unit, onExit: () -> Unit) {
     SectionLabel(stringResource(Res.string.settings_help_section))
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Tok.surface)
@@ -1115,7 +988,7 @@ private fun autoLockText(d: AutoLockDelay): String = stringResource(
 
 /** A small uppercase group heading, shared by the settings groups. */
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text, color = Tok.muted, fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp,
@@ -1374,7 +1247,7 @@ private fun Modifier.settingsChoiceContainer(): Modifier =
  * height — the explanatory line is allowed to grow instead of being cropped at large type.
  */
 @Composable
-private fun ToggleRow(label: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Hairline()
         Row(

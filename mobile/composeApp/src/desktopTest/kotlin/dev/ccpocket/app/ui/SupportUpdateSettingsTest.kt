@@ -30,8 +30,8 @@ class SupportUpdateSettingsTest {
             } }
             PocketTheme { SettingsScreen(repo, onBack = {}) }
         }
-        val category = runBlocking { getString(Res.string.settings_cat_support) }
-        onAllNodes(hasText(category)).onFirst().performClick()
+        val category = runBlocking { getString(Res.string.set2_p_support) }
+        onAllNodes(hasText(category)).onFirst().performScrollTo().performClick()
         onNodeWithText(runBlocking { getString(Res.string.updates_daemon) }).performScrollTo().performClick()
         runOnIdle { assertEquals(0, sent.filterIsInstance<DaemonUpdateStart>().size) }
         val confirm = runBlocking { getString(Res.string.updates_daemon_confirm) }
@@ -52,8 +52,8 @@ class SupportUpdateSettingsTest {
             } }
             PocketTheme { SettingsScreen(repo, onBack = {}) }
         }
-        val category = runBlocking { getString(Res.string.settings_cat_support) }
-        onAllNodes(hasText(category)).onFirst().performClick()
+        val category = runBlocking { getString(Res.string.set2_p_support) }
+        onAllNodes(hasText(category)).onFirst().performScrollTo().performClick()
         onNodeWithText(runBlocking { getString(Res.string.updates_app) }).performScrollTo().performClick()
         onNodeWithTag("app-update-dialog").assertExists()
     }
@@ -66,8 +66,8 @@ class SupportUpdateSettingsTest {
             } }
             PocketTheme { SettingsScreen(repo, onBack = {}) }
         }
-        val category = runBlocking { getString(Res.string.settings_cat_support) }
-        onAllNodes(hasText(category)).onFirst().performClick()
+        val category = runBlocking { getString(Res.string.set2_p_support) }
+        onAllNodes(hasText(category)).onFirst().performScrollTo().performClick()
         onNodeWithText(runBlocking { getString(Res.string.updates_daemon) }).performScrollTo().performClick()
         onNodeWithTag("daemon-update-dialog").assertExists()
     }
