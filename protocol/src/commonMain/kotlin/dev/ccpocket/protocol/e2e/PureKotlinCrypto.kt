@@ -118,7 +118,11 @@ internal object PureKotlinCrypto {
         }
         data.copyInto(inner, 64)
         sha256(inner).copyInto(outer, 64)
-        return sha256(outer)
+        val mac = sha256(outer)
+        // best-effort wipe of key-derived pads (a GC'd heap can still hold copies; this just shortens exposure)
+        k0.fill(0); inner.fill(0); outer.fill(0)
+        if (normalized !== key) normalized.fill(0)
+        return mac
     }
 
     // ── AES-256-GCM ──────────────────────────────────────────────────────────────────────────────────
@@ -337,6 +341,7 @@ internal object PureKotlinCrypto {
         val out = ByteArray(ct.size + 16)
         ct.copyInto(out)
         for (i in 0 until 16) out[ct.size + i] = (s[i].toInt() xor mask[i].toInt()).toByte()
+        rk.fill(0); h.fill(0); mask.fill(0); s.fill(0); j0.fill(0); icb.fill(0)
         return out
     }
 
@@ -355,9 +360,14 @@ internal object PureKotlinCrypto {
             val actual = ciphertext[ctLen + i].toInt() and 0xff
             diff = diff or (expected xor actual)
         }
-        if (diff != 0) return null
+        if (diff != 0) {
+            rk.fill(0); h.fill(0); mask.fill(0); s.fill(0); j0.fill(0)
+            return null
+        }
         val icb = j0.copyOf().also(::inc32)
-        return gctr(rk, icb, ct)
+        val pt = gctr(rk, icb, ct)
+        rk.fill(0); h.fill(0); mask.fill(0); s.fill(0); j0.fill(0); icb.fill(0)
+        return pt
     }
 
     // ── NIST P-256 (secp256r1) ECDH ──────────────────────────────────────────────────────────────────
@@ -661,6 +671,8 @@ internal object PureKotlinCrypto {
         val shared = scalarMul(d, JacobianPoint(x, y, ONE))
         require(!shared.isInfinity) { "ECDH shared point at infinity" }
         val (sx, _) = toAffine(shared)
-        return encodeBE256(sx)
+        val out = encodeBE256(sx)
+        d.fill(0) // the decoded private scalar
+        return out
     }
 }

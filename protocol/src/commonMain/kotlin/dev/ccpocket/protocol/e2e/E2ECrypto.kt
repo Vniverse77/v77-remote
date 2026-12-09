@@ -52,6 +52,7 @@ object E2ECrypto {
             for (b in t) { if (out.size < length) out.add(b) }
             counter++
         }
+        prk.fill(0); t.fill(0)
         return out.toByteArray()
     }
 

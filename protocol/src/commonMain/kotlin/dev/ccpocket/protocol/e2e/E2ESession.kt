@@ -127,6 +127,9 @@ private fun derive(
     sInitiator: ByteArray, sResponder: ByteArray, eInitiator: ByteArray, eResponder: ByteArray,
 ): Pair<ByteArray, ByteArray> {
     val transcript = PROLOGUE + sInitiator + sResponder + eInitiator + eResponder
-    val okm = E2ECrypto.hkdf(ikm = es + ss + ee + se + psk, salt = transcript, info = KEYINFO, length = 64)
-    return okm.copyOfRange(0, 32) to okm.copyOfRange(32, 64)
+    val ikm = es + ss + ee + se + psk
+    val okm = E2ECrypto.hkdf(ikm = ikm, salt = transcript, info = KEYINFO, length = 64)
+    val keys = okm.copyOfRange(0, 32) to okm.copyOfRange(32, 64)
+    ikm.fill(0); okm.fill(0) // wipe the key material we no longer need (best effort)
+    return keys
 }
