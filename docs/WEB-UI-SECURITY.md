@@ -31,4 +31,4 @@ Put HTTPS in front of it with Tailscale:
 
     tailscale serve --bg --https=443 http://127.0.0.1:18767   # or the tailnet IP and port the daemon prints
 
-and open `https://<machine>.<tailnet>.ts.net`. With `tailscale serve` the daemon can bind loopback only.
+and open `https://<machine>.<tailnet>.ts.net`.
