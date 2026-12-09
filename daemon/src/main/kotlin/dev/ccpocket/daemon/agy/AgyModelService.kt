@@ -22,6 +22,13 @@ class AgyModelService(
 ) {
     @Volatile private var cached: Pair<Long, ModelsList>? = null
 
+    /** Model ids of the last good fetch, never blocking; a background refresh is started when none is cached. */
+    fun cachedIds(): List<String> {
+        val c = cached
+        if (c == null) kotlin.concurrent.thread(isDaemon = true, name = "agy-models") { runCatching { kotlinx.coroutines.runBlocking { fetch() } } }
+        return c?.second?.models.orEmpty()
+    }
+
     suspend fun fetch(forceRefresh: Boolean = false, timeoutMs: Long = DEFAULT_TIMEOUT_MS): ModelsList =
         withContext(Dispatchers.IO) {
             val now = clock()
