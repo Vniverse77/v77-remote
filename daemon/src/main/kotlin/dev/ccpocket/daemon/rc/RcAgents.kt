@@ -26,6 +26,8 @@ data class RcAgentConfig(
     val sessionId: String? = null,
     /** True once the pinned conversation really exists, so the next start resumes instead of creating. */
     val started: Boolean = false,
+    /** Model flag value passed on every start (V77 Remote 0.4 SessionStart); null = the agent's own default. */
+    val model: String? = null,
     val version: Int = 1,
 )
 
@@ -97,27 +99,38 @@ object RcAgents {
     fun newUuid(): String = UUID.randomUUID().toString()
 
     /** Command line that starts a BRAND NEW conversation. [id] is only used by agents that accept one. */
-    fun newArgv(agent: String, bin: String, id: String, name: String): List<String> = when (agent) {
-        "claude" -> listOf(bin, "--session-id", id, "--remote-control", name)
-        "grok" -> listOf(bin, "--session-id", id)
-        else -> listOf(bin) // codex, agy: plain start; the id is discovered afterwards
+    fun newArgv(agent: String, bin: String, id: String, name: String, model: String? = null): List<String> = (when (agent) {
+        "claude" -> listOf(bin) + modelFlags(agent, model) + listOf("--session-id", id, "--remote-control", name)
+        "grok" -> listOf(bin) + modelFlags(agent, model) + listOf("--session-id", id)
+        else -> listOf(bin) + modelFlags(agent, model) // codex, agy: plain start; the id is discovered afterwards
+    })
+
+    /** The per-agent model flag (all four CLIs take it before any subcommand); empty when no model was asked for. */
+    fun modelFlags(agent: String, model: String?): List<String> = when {
+        model.isNullOrBlank() -> emptyList()
+        agent == "codex" || agent == "grok" -> listOf("-m", model)
+        else -> listOf("--model", model)
     }
 
     /** Command line that resumes the pinned conversation [id]. */
-    fun resumeArgv(agent: String, bin: String, id: String, name: String): List<String> = when (agent) {
-        "claude" -> listOf(bin, "--resume", id, "--remote-control", name)
-        "codex" -> listOf(bin, "resume", id)
-        "agy" -> listOf(bin, "--conversation", id)
-        "grok" -> listOf(bin, "--resume", id)
-        else -> error("unsupported agent $agent")
+    fun resumeArgv(agent: String, bin: String, id: String, name: String, model: String? = null): List<String> {
+        val m = modelFlags(agent, model)
+        return when (agent) {
+            "claude" -> listOf(bin) + m + listOf("--resume", id, "--remote-control", name)
+            "codex" -> listOf(bin) + m + listOf("resume", id)
+            "agy" -> listOf(bin) + m + listOf("--conversation", id)
+            "grok" -> listOf(bin) + m + listOf("--resume", id)
+            else -> error("unsupported agent $agent")
+        }
     }
 
     /** Used only when the id could not be learned: newest conversation for this working folder (codex) / overall (agy). */
-    fun fallbackArgv(agent: String, bin: String): List<String> = when (agent) {
-        "codex" -> listOf(bin, "resume", "--last")
-        "agy" -> listOf(bin, "--continue")
-        "grok" -> listOf(bin, "--continue")
-        else -> listOf(bin, "--continue")
+    fun fallbackArgv(agent: String, bin: String, model: String? = null): List<String> {
+        val m = modelFlags(agent, model)
+        return when (agent) {
+            "codex" -> listOf(bin) + m + listOf("resume", "--last")
+            else -> listOf(bin) + m + listOf("--continue")
+        }
     }
 
     private fun shq(s: String) = "'" + s.replace("'", "'\\''") + "'"
@@ -151,9 +164,9 @@ object RcAgents {
     /** The bash script the unit's tmux session runs. Holds NO secrets; all mutable state is in [cfgPath]. */
     fun renderWrapper(cfg: RcAgentConfig, bin: String, cfgPath: String, pathEnv: String): String {
         val a = cfg.agent
-        val newW = words(newArgv(a, bin, "{ID}", cfg.name))
-        val resW = words(resumeArgv(a, bin, "{ID}", cfg.name))
-        val fbW = words(fallbackArgv(a, bin))
+        val newW = words(newArgv(a, bin, "{ID}", cfg.name, cfg.model))
+        val resW = words(resumeArgv(a, bin, "{ID}", cfg.name, cfg.model))
+        val fbW = words(fallbackArgv(a, bin, cfg.model))
         val upfront = pinsUpfront(a)
         val hasConv = if (a == "claude")
             """compgen -G "${'$'}{CLAUDE_CONFIG_DIR:-${'$'}HOME/.claude}/projects/*/${'$'}id.jsonl" >/dev/null"""
@@ -263,7 +276,7 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
      * Writes the config, wrapper and unit, then starts it. [dryRun] prints what would happen and changes nothing.
      * Re-adding an existing name keeps its pinned conversation. Returns false when it could not be started.
      */
-    fun add(agent: String, name: String, dir: String, mode: Mode = Mode.Systemd, dryRun: Boolean = false): Boolean {
+    fun add(agent: String, name: String, dir: String, mode: Mode = Mode.Systemd, dryRun: Boolean = false, model: String? = null, resume: String? = null): Boolean {
         if (!isLinux()) { out("Linux only for now."); return false }
         if (agent !in RcAgents.SUPPORTED) { out("unsupported agent '$agent' (supported: ${RcAgents.SUPPORTED.joinToString()})"); return false }
         if (!RcAgents.validName(name)) { out("invalid name '$name': use lowercase letters, digits, - and _ (max 32)"); return false }
@@ -271,7 +284,9 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
         if (bin == null) { out("$agent not found on PATH — ${RcAgents.INSTALL_HINT[agent]}"); return false }
         if (!File(dir).isDirectory) { out("working folder does not exist: $dir"); return false }
         val canon = File(dir).canonicalPath
-        val cfg = (load(name)?.takeIf { it.agent == agent }?.copy(dir = canon)) ?: RcAgents.newConfig(name, agent, canon)
+        val base = (load(name)?.takeIf { it.agent == agent }?.copy(dir = canon)) ?: RcAgents.newConfig(name, agent, canon)
+        // an explicit resume id pins that conversation (started = true so the wrapper resumes instead of creating)
+        val cfg = base.copy(model = model ?: base.model).let { c -> if (resume != null) c.copy(sessionId = resume, started = true) else c }
         val cfgWithId = if (RcAgents.pinsUpfront(agent) && cfg.sessionId == null) cfg.copy(sessionId = RcAgents.newUuid()) else cfg
         val path = pathFor(bin)
         val wrapper = RcAgents.renderWrapper(cfgWithId, bin, cfgFile(name).path, path)
