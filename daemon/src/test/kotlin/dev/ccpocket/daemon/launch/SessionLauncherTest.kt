@@ -1,0 +1,112 @@
+package dev.ccpocket.daemon.launch
+
+import dev.ccpocket.daemon.rc.RcAgents
+import dev.ccpocket.daemon.rc.RcEnv
+import dev.ccpocket.daemon.rc.RcExec
+import dev.ccpocket.daemon.rc.RcExecResult
+import dev.ccpocket.daemon.tmux.TmuxService
+import dev.ccpocket.protocol.SessionSetModel
+import dev.ccpocket.protocol.SessionStart
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class SessionLauncherTest {
+    private val tmp = Files.createTempDirectory("launch-test").toFile()
+    private val bin = File(tmp, "bin").apply { mkdirs() }
+    private val home = File(tmp, "home").apply { mkdirs() }.canonicalFile
+    private val proj = File(home, "proj").apply { mkdirs() }
+    private val tmuxTmp = File(tmp, "t").apply { mkdirs() }.path
+    private val sockets = mutableListOf<String>()
+
+    /** Runs real commands but with a private TMUX_TMPDIR so the owner's tmux servers are never touched. */
+    private inner class IsolatedExec : RcExec {
+        override fun run(argv: List<String>): RcExecResult = runCatching {
+            val pb = ProcessBuilder(argv).redirectErrorStream(true)
+            pb.environment()["TMUX_TMPDIR"] = tmuxTmp
+            val p = pb.start(); p.outputStream.close()
+            val out = p.inputStream.bufferedReader().readText()
+            p.waitFor(20, TimeUnit.SECONDS); RcExecResult(p.exitValue(), out)
+        }.getOrElse { RcExecResult(127, it.message ?: "") }
+    }
+
+    private fun fake(name: String, body: String) = File(bin, name).apply { writeText("#!/usr/bin/env bash\n$body\n"); setExecutable(true) }
+    private val env = RcEnv(home = home.path, configHome = File(tmp, "cfg").path, path = "${bin.path}:/usr/bin:/bin", exec = IsolatedExec())
+    private val catalog = AgentCatalogService(path = { env.path }, home = home.path)
+    private val uid = ProcessBuilder("id", "-u").start().inputStream.bufferedReader().readText().trim()
+    private val tmux = TmuxService(socketDir = { Path.of(tmuxTmp, "tmux-$uid").takeIf { Files.isDirectory(it) } })
+    private fun launcher(root: Boolean = false) = SessionLauncher(catalog, tmux, { env }, home.path, { root }, { false }, { "t001" })
+
+    private fun req(agent: String = "claude", dir: String = proj.path) = SessionStart("r1", agent, dir)
+
+    @AfterTest
+    fun cleanup() {
+        // only OUR private tmux servers (TMUX_TMPDIR points into the temp dir)
+        File(tmuxTmp, "tmux-$uid").listFiles().orEmpty().forEach { s ->
+            IsolatedExec().run(listOf("tmux", "-L", s.name, "kill-server"))
+        }
+        tmp.deleteRecursively()
+    }
+
+    @Test
+    fun rejects_root_unknown_missing_agent_bad_dir_and_bad_model() {
+        fake("claude", "sleep 300")
+        assertEquals("refusing to run as root", launcher(root = true).startBlocking(req()).error)
+        assertEquals("unknown agent", launcher().startBlocking(req("nope")).error)
+        assertEquals("agent not installed", launcher().startBlocking(req("codex")).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = File(home, "missing").path)).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = "relative/dir")).error)
+        val outside = File(tmp, "outside").apply { mkdirs() }
+        assertEquals("dir not under home", launcher().startBlocking(req(dir = outside.path)).error)
+        assertEquals("dir not under home", launcher().startBlocking(req(dir = "/")).error)
+        // a symlink inside home that points outside must not smuggle the dir in
+        val link = File(home, "link"); Files.createSymbolicLink(link.toPath(), outside.toPath())
+        assertEquals("dir not under home", launcher().startBlocking(req(dir = link.path)).error)
+        assertEquals("model not supported", launcher().startBlocking(SessionStart("r", "claude", proj.path, model = "x; rm -rf /")).error)
+        assertEquals("invalid name", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "Bad Name")).error)
+        assertEquals("name is reserved", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "claude")).error)
+    }
+
+    @Test
+    fun model_flags_per_agent() {
+        assertEquals(listOf("claude", "--model", "opus", "--session-id", "I", "--remote-control", "n"), RcAgents.newArgv("claude", "claude", "I", "n", "opus"))
+        assertEquals(listOf("codex", "-m", "gpt-5.6-sol", "resume", "abc"), RcAgents.resumeArgv("codex", "codex", "abc", "n", "gpt-5.6-sol"))
+        assertEquals(listOf("agy", "--model", "m", "--conversation", "c"), RcAgents.resumeArgv("agy", "agy", "c", "n", "m"))
+        assertEquals(listOf("claude", "--resume", "c", "--remote-control", "n"), RcAgents.resumeArgv("claude", "claude", "c", "n"))
+    }
+
+    @Test
+    fun start_creates_a_tmux_session_listed_by_the_session_list_with_model_and_resume() {
+        fake("claude", """case "${'$'}1" in --version) echo 2.1.0;; auth) echo '{"loggedIn":true}';; *) sleep 300;; esac""")
+        val r = launcher().startBlocking(SessionStart("rid", "claude", proj.path, model = "opus", resume = "0b6b8a52-0000-4000-8000-000000000001", keepAlive = false))
+        assertTrue(r.ok, r.error)
+        assertEquals("rid", r.requestId)
+        assertEquals("v77-claude-proj-t001:claude-proj-t001", r.sessionRef)
+        val listed = runBlocking { tmux.list() }.map { it.id }
+        assertTrue(r.sessionRef in listed, "$listed")
+        val wrapper = File(env.agentsDir, "claude-proj-t001.sh").readText()
+        assertTrue("'--model' 'opus'" in wrapper && "'--resume'" in wrapper, wrapper)
+        assertTrue("0b6b8a52-0000-4000-8000-000000000001" in File(env.agentsDir, "claude-proj-t001.json").readText())
+    }
+
+    @Test
+    fun set_model_errors_and_agent_switch() {
+        fake("claude", "sleep 300")
+        val l = launcher()
+        assertEquals("no such session", runBlocking { l.setModel(SessionSetModel("v77-x:nope", "opus")) }.error)
+        val ref = l.startBlocking(SessionStart("r", "claude", proj.path, keepAlive = false)).sessionRef!!
+        val sw = runBlocking { l.setModel(SessionSetModel(ref, "opus", agent = "codex")) }
+        assertFalse(sw.ok); assertNotNull(sw.error)
+        assertEquals("model not supported", runBlocking { l.setModel(SessionSetModel(ref, "a b")) }.error)
+        // a pane that is not a recognised agent cannot be switched: clear error, not a crash
+        assertFalse(runBlocking { l.setModel(SessionSetModel(ref, "opus")) }.ok)
+    }
+}
