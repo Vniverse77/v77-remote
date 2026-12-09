@@ -11,7 +11,10 @@ import kotlinx.serialization.Serializable
 // agent never breaks an old peer's decode. Every new field is trailing + defaulted.
 
 /** The contract version this build speaks; compare with [DaemonInfo.agentLaunchVersion]. */
-const val AGENT_LAUNCH_VERSION: Int = 1
+const val AGENT_LAUNCH_VERSION: Int = 2
+
+/** Oldest contract the app still talks to (catalog, history, start, setModel). Version 2 added newWorktree + git flow. */
+const val AGENT_LAUNCH_MIN_VERSION: Int = 1
 
 /** phone -> daemon: which coding agents exist on this computer. Reply: one [AgentCatalog]. */
 @Serializable
@@ -74,6 +77,11 @@ data class SessionStart(
     val model: String? = null,
     val resume: String? = null,
     val keepAlive: Boolean = true,
+    /**
+     * Contract 2: run the session in a NEW git worktree (`<repo>/../.v77-worktrees/<repo>-<session>` on branch
+     * `v77/<session>`). A v1 daemon ignores this key, so the app only sets it when the daemon advertises >= 2.
+     */
+    val newWorktree: Boolean = false,
 ) : ToDaemon
 
 /**
@@ -88,6 +96,9 @@ data class SessionStartResult(
     val ok: Boolean,
     val sessionRef: String? = null,
     val error: String? = null,
+    /** Contract 2: the directory the session actually runs in (the new worktree), when [SessionStart.newWorktree] was set. */
+    val dir: String? = null,
+    val branch: String? = null,
 ) : ToPhone
 
 /** phone -> daemon: change a running session's model (and, Phase 3, its agent). [sessionRef] as in [SessionStartResult]. */
