@@ -2468,4 +2468,7 @@
     <string name="sb_ctx_rename">Adyny üýtget</string>
     <string name="sb_ctx_archive">Arhiwle</string>
     <string name="sb_ctx_copy_path">Ýoly göçür</string>
+    <string name="empty_recent_projects">Soňky taslamalar</string>
+    <string name="sb_desktop_only">%1$s — diňe iş stoly programmasynda</string>
+    <string name="empty_start_hint">Täze sessiýa başlaň ýa-da gapdal setirden birini saýlaň.</string>
 </resources>

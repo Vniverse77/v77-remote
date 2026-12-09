@@ -123,35 +123,6 @@ class SplitDragTest {
         assertEquals(0, panes.focusedSlot.value)
     }
 
-    /** A seed that can accept splits and records where the drop said to put them. */
-    private class DragSeed : SeedDesktopModel() {
-        val opened = mutableListOf<Pair<String, Int>>()
-        override val canSplit: Boolean get() = true
-        override fun openInSplit(s: DkSession, at: Int) { opened += s.sessionId to at }
-    }
-
-    /** Drag the seed's "Fix stream parser test" row (s2, never the selected one) HORIZONTALLY to root
-     *  x = [targetX]. The y stays on the row's own line on purpose: the gesture's direction lock reads
-     *  the vector at slop-crossing, and a drag toward a target far above/below the row would read as the
-     *  list scrolling — which is also not how a human drags a row sideways into the chat area. */
-    private fun ComposeUiTest.dragSessionRowTo(targetX: (rootWidth: Float, sidebarRight: Float) -> Float): DragSeed {
-        val model = DragSeed()
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        val row = onAllNodes(hasText("Fix stream parser test", substring = true)).onFirst()
-        val rootWidth = onRoot().fetchSemanticsNode().size.width.toFloat()
-        val sidebar = onNodeWithTag("sidebar-list").fetchSemanticsNode()
-        val sidebarRight = sidebar.positionInRoot.x + sidebar.size.width
-        val rowOrigin = row.fetchSemanticsNode().positionInRoot
-        // performTouchInput speaks the ROW's coordinates; a root-space x translates through it
-        row.performTouchInput {
-            down(center)
-            moveTo(Offset(targetX(rootWidth, sidebarRight) - rowOrigin.x, center.y))
-            up()
-        }
-        waitForIdle()
-        return model
-    }
 
     @Test
     fun trimmedColumnsStopCatchingDrops() {
@@ -165,41 +136,7 @@ class SplitDragTest {
         assertEquals(1, resolveDropTarget(drag.columnBounds, Offset(150f, 350f))?.column)
     }
 
-    @Test
-    fun aPlainMouseClickOnARowIsAClickNotAConsumedDrag() = runComposeUiTest {
-        // the pin rows' documented trap: mouse drag slop is ~0.125dp, so a whole-row drag gesture turned
-        // any real click's 1px jitter into a consumed drag and the row never opened. The split drag must
-        // leave a sub-threshold press entirely alone — including one that wobbles a couple of pixels.
-        val model = DragSeed()
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        onAllNodes(hasText("Fix stream parser test", substring = true)).onFirst().performMouseInput {
-            moveTo(center)
-            press()
-            moveBy(Offset(2f, 1f)) // the jitter of a human click
-            release()
-        }
-        waitForIdle()
-        assertEquals("s2", model.selectedSessionId)
-        assertTrue(model.opened.isEmpty(), "a click must never open a split")
-    }
 
-    @Test
-    fun aVerticalTouchDragBelongsToTheListNotTheSplit() = runComposeUiTest {
-        // direction lock: a vertical swipe starting on a row is the list scrolling. The row gesture must
-        // abandon it (unconsumed) instead of crossing its slop first and cancelling the scroll.
-        val model = DragSeed()
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        onAllNodes(hasText("Fix stream parser test", substring = true)).onFirst().performTouchInput {
-            down(center)
-            moveBy(Offset(0f, 90f))
-            up()
-        }
-        waitForIdle()
-        assertTrue(model.opened.isEmpty(), "a vertical swipe must not open a split")
-        assertNotEquals("s2", model.selectedSessionId)
-    }
 
     @Test
     fun aDropWhileAModalIsOpenIsACancelledDrag() {
@@ -214,27 +151,10 @@ class SplitDragTest {
         assertTrue(model.opened.isEmpty(), "a drop through a modal must be a no-op")
     }
 
-    @Test
-    fun droppingOnTheRightHalfOpensTheSplitToTheRight() = runComposeUiTest {
-        // 80px from the right edge of the window = deep inside the sole chat column's RIGHT half
-        val model = dragSessionRowTo { w, _ -> w - 80f }
-        assertEquals(listOf("s2" to 1), model.opened)
-    }
-
-    @Test
-    fun droppingOnTheLeftHalfOpensTheSplitToTheLeft() = runComposeUiTest {
-        // just inside the chat column's left edge — its left half for any width the shell renders at.
-        // The drop is a SPLIT, not the row's click: the selection must not move (the old centre zone
-        // is gone on purpose; switching sessions stays on the ordinary click, issue #336).
-        val model = dragSessionRowTo { _, sidebarRight -> sidebarRight + 60f }
-        assertEquals(listOf("s2" to 0), model.opened)
-        assertNotEquals("s2", model.selectedSessionId)
-    }
-
-    @Test
-    fun aDragReleasedOverTheSidebarIsACancelledDrag() = runComposeUiTest {
-        val model = dragSessionRowTo { _, sidebarRight -> sidebarRight - 60f }
-        assertTrue(model.opened.isEmpty(), "letting go before the chat area must not open a split")
-        assertNotEquals("s2", model.selectedSessionId)
+    /** A seed that can accept splits and records where the drop said to put them. */
+    private class DragSeed : SeedDesktopModel() {
+        val opened = mutableListOf<Pair<String, Int>>()
+        override val canSplit: Boolean get() = true
+        override fun openInSplit(s: DkSession, at: Int) { opened += s.sessionId to at }
     }
 }

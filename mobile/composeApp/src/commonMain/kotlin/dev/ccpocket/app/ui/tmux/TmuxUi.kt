@@ -445,10 +445,12 @@ fun TmuxComposer(
                 when {
                     state.busy -> RoundStopButton(onClick = { repo.sendTmux(session.id, key = "Escape") })
                     uploadsBusy || compressing -> Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(Tok.raised),
+                        Modifier.size(dev.ccpocket.app.ui.chat.composerSlotSize(34.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Tok.raised), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
+                        }
                     }
                     else -> RoundSendButton(
                         enabled = canSend,

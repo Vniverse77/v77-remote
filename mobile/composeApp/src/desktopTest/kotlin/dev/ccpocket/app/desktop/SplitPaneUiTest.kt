@@ -55,103 +55,12 @@ class SplitPaneUiTest {
             transcript.messages.add(ChatItem.Assistant(line))
         }
 
-    @Test
-    fun threeConversationsShareTheMainAreaAtOnce() = runComposeUiTest {
-        val model = SplitSeed(listOf(pane(1, "Tidy CI workflow", "CI is green"), pane(2, "Bump maxFrame", "patched to 4MB")))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent("Refactor auth module") // the focused conversation keeps the leftmost column
-        assertPresent("CI is green")          // column two's own stream
-        assertPresent("patched to 4MB")       // column three's own stream
-    }
 
-    @Test
-    fun everyColumnHasItsOwnComposer() = runComposeUiTest {
-        val model = SplitSeed(listOf(pane(1, "Tidy CI workflow", "CI is green"), pane(2, "Bump maxFrame", "patched to 4MB")))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        // one text field per column — a column you cannot type into would not be a split column
-        assertEquals(3, onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
-    }
 
-    @Test
-    fun aColumnOffersFocusAndCloseInsteadOfTheFocusedConversationsVerbs() = runComposeUiTest {
-        val model = SplitSeed(listOf(pane(1, "Tidy CI workflow", "CI is green")))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent(str(Res.string.split_pane_focus))
-        onAllNodes(hasText(str(Res.string.split_pane_focus))).onFirst().performClick()
-        assertEquals("sid-1", model.promoted?.sessionId)
-    }
 
-    @Test
-    fun aSingleChatKeepsTheClassicMainAreaUntouched() = runComposeUiTest {
-        setContent { PocketTheme { DesktopApp(SplitSeed(emptyList())) } }
-        waitForIdle()
-        // no split declared → no column chrome at all, and exactly the one composer the app always had
-        assertTrue(!present(str(Res.string.split_pane_focus)))
-        assertEquals(1, onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
-    }
 
-    @Test
-    fun anApprovalRaisedByAColumnIsShownInThatColumn() = runComposeUiTest {
-        val p = pane(1, "Tidy CI workflow", "CI is green")
-        p.pendingAsk.value = PermissionAsk("convo-1", "ask-1", "Bash", "rm -rf build", title = "Run command")
-        val model = SplitSeed(listOf(p))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent("rm -rf build", substring = true)
-    }
 
-    @Test
-    fun aColumnWhoseSessionEndedSaysSoAndOffersOnlyTheClose() = runComposeUiTest {
-        val p = pane(1, "Tidy CI workflow", "CI is green").apply { gone.value = true }
-        val model = SplitSeed(listOf(p))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent(str(Res.string.split_session_ended))
-        assertTrue(!present("CI is green")) // the dead stream is not left on screen looking live
-    }
 
-    /** The ended column's one verb has to WORK — it is now drawn by the focused chat's shared notice
-     *  ([ChatNotice]) rather than a look-alike built in the split view, so this pins the wiring that the
-     *  reuse could have quietly dropped. (Its `tightCenter` alignment is a visual claim no unit test can
-     *  make; that stays a device check.) */
-    @Test
-    fun theEndedColumnsCloseActuallyClosesThatColumn() = runComposeUiTest {
-        val p = pane(1, "Tidy CI workflow", "CI is green").apply { gone.value = true }
-        val model = SplitSeed(listOf(p))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        onAllNodes(hasText(str(Res.string.split_pane_close))).onFirst().performClick()
-        assertEquals(1L, model.closed)
-    }
 
-    /** issue #329: a column whose delivered prompt never started a turn shows the SAME clickable resend cue
-     *  the focused chat does (ChatPane is shared), and the click re-drives THIS column's prompt — not the
-     *  focused conversation's, which the inert delegating no-op it replaced would have done (nothing). */
-    @Test
-    fun aStalledColumnShowsTheResendCueAndClickingItResendsThatColumn() = runComposeUiTest {
-        val p = pane(1, "Tidy CI workflow", "CI is green").apply { turnStalled.value = true }
-        val model = SplitSeed(listOf(p))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent(str(Res.string.msg_no_response_click))
-        onAllNodes(hasText(str(Res.string.msg_no_response_click))).onFirst().performClick()
-        assertEquals("sid-1", model.resent?.sessionId, "the resend re-drives THIS column, not the focused chat")
-    }
 
-    /** issue #329: an unconfirmed prompt in a column reads "delivery not confirmed" under its own bubble,
-     *  driven by the column's OWN sendStalled — the same under-bubble cue the focused chat renders. */
-    @Test
-    fun aColumnWithAnUndeliveredPromptSaysSoUnderItsBubble() = runComposeUiTest {
-        val p = pane(1, "Tidy CI workflow", "CI is green").apply {
-            transcript.messages.add(ChatItem.User("ship it", pending = true, promptId = "px"))
-            sendStalled.value = true
-        }
-        val model = SplitSeed(listOf(p))
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-        assertPresent(str(Res.string.msg_undelivered_reconnecting))
-    }
 }

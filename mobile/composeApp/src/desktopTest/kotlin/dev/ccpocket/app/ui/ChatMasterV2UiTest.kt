@@ -398,7 +398,7 @@ class ChatMasterV2UiTest {
      */
     @Test
     fun compactStreamingDraftSeparatesMicFromStopAndSend() {
-        listOf(320).forEach { viewport -> // 280pt dropped: no supported device is narrower than 320 and the single compact row squeezes Send there
+        listOf(320, 280).forEach { viewport ->
             baseline(
                 seed = {
                     receiveForTest(live(executing = true, contextUsed = 84_000))
@@ -437,13 +437,20 @@ class ChatMasterV2UiTest {
                         )
                     }
                 }
-                // Phase 2B: the lane is ONE compact row at every width (no wrap below the leading group); nothing
-                // overlaps (checked above) and every control is present and on screen
+                // Phase 2F: below ~350pt the 48pt slots cannot share one row, so the WHOLE trailing group
+                // (Mic / Stop / Send) drops below the leading group; nothing shrinks, clips or disappears
+                val context = control(str(Res.string.qa_context_gauge)).onFirst().getUnclippedBoundsInRoot()
+                listOf(Res.string.dictate, Res.string.stop, Res.string.send).forEach {
+                    assertTrue(
+                        context.bottom <= control(str(it)).onFirst().getUnclippedBoundsInRoot().top,
+                        "${str(it)} takes its own line below the leading group at ${viewport}pt",
+                    )
+                }
                 val stop = control(str(Res.string.stop)).onFirst().getUnclippedBoundsInRoot()
                 val send = control(str(Res.string.send)).onFirst().getUnclippedBoundsInRoot()
                 assertLaneAction(str(Res.string.stop), viewportWidth = viewport)
                 assertLaneAction(str(Res.string.send), viewportWidth = viewport)
-                // Phase 2B: Stop and Send are two compact round buttons in the one row; the right-most ends at the container gutter
+                assertTrue((send.bottom - send.top).value >= 47.5f && (send.right - send.left).value >= 47.5f, "Send keeps its full 48pt slot at ${viewport}pt, never collapses: $send")
                 assertTrue(send.right.value <= viewport - COMPOSER_INSET + 0.5f, "Send stays inside the composer container: $send")
             }
         }
@@ -837,14 +844,33 @@ class ChatMasterV2UiTest {
         assertFullTarget(str(Res.string.switcher_open))
     }
 
+    /** Phase 2F: on a wide desktop/web window the same controls go back to the compact 34-36dp look. */
+    @Test
+    fun wideDesktopComposerControlsStayCompact() = baseline(
+        seed = { receiveForTest(live()) },
+        content = {
+            WideLayoutScope(Modifier.fillMaxSize(), policy = WideLayoutPolicy(LayoutDeviceClass.LARGE_SCREEN)) { ChatScreen(it) }
+        },
+        width = 1200,
+        height = 800,
+    ) {
+        listOf(Res.string.attach_menu, Res.string.dictate, Res.string.send).forEach {
+            val b = control(str(it)).onFirst().getUnclippedBoundsInRoot()
+            val side = (b.right - b.left).value
+            assertTrue(side in 33.5f..36.5f && kotlin.math.abs(side - (b.bottom - b.top).value) < 0.5f, "\"${str(it)}\" is compact on wide desktop: $b")
+        }
+    }
+
     private companion object {
         const val W = 402
         const val H = 874
 
-        /** The handoff's interactive minimum, in pt. */
-        /** Phase 2B composer: compact 34-36dp round controls (owner priority: compact mobile-native composer). */
-        const val TARGET = 34f
-        const val TARGET_ICON = 36f
+        /**
+         * Phase 2F: touch-first. Phone widths (the harness has no wide shell, so it is the phone path) keep a 48pt
+         * hit slot around every composer control; the 34-36dp visuals sit inside it. Wide desktop/web goes compact
+         * (see [wideDesktopComposerControlsStayCompact]).
+         */
+        const val TARGET = 48f
 
         /** The composer field's own horizontal inset from the viewport, in pt (mobile-composer.jsx). */
         const val FIELD_GUTTER = 16f

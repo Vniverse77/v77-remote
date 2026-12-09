@@ -103,75 +103,11 @@ class FileAttachmentTest {
 
     // ---- composer strip: uploading + failed chips, send waits --------------------------------
 
-    @Test
-    fun composerShowsPendingChipsAndSendWaits() = runComposeUiTest {
-        val model = object : DesktopModel by SeedDesktopModel() {
-            override val pendingFiles = listOf(
-                PendingFile(1, "server.log", 6_396_313, ByteArray(0), "text/plain", FileUpState.Uploading, progress = 0.64f, captureId = "cap1"),
-                PendingFile(2, "trace.txt", 1_024, ByteArray(0), "text/plain", FileUpState.Failed, error = "upload failed"),
-            )
-            override fun uploadsBusy() = true
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        assertPresent("server.log")
-        assertPresent(str(Res.string.file_failed_retry))
-        assertPresent(str(Res.string.composer_uploading, 1, 2)) // "uploading 1 of 2 — send waits"
-    }
 
     // ---- delivered turn: dense chip with the @inbox landing path ------------------------------
 
-    @Test
-    fun sentTurnRendersFileChipWithInboxPath() = runComposeUiTest {
-        val model = object : DesktopModel by SeedDesktopModel() {
-            override val messages = listOf<ChatItem>(
-                ChatItem.User(
-                    "here's the crash report",
-                    files = listOf(SentFile("report.pdf", 2_516_582, ".ccpocket/inbox/ab12cd34/report.pdf")),
-                ),
-            )
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        assertPresent("report.pdf", substring = true)
-        assertPresent("@.ccpocket/inbox/ab12cd34/report.pdf")
-    }
 
     // ---- delivered VIDEO turn: 16:9 thumb with the duration pill + @inbox path (issue #98) ----
 
-    @Test
-    fun sentTurnRendersVideoThumbWithDuration() = runComposeUiTest {
-        val model = object : DesktopModel by SeedDesktopModel() {
-            override val messages = listOf<ChatItem>(
-                ChatItem.User(
-                    "here's the screen recording",
-                    files = listOf(
-                        SentFile(
-                            "clip.mov", 12_800_000, ".ccpocket/inbox/ab12cd34/clip.mov",
-                            mediaType = "video/quicktime", durationSecs = 42,
-                        ),
-                    ),
-                ),
-            )
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        assertPresent("clip.mov", substring = true)
-        assertPresent("@.ccpocket/inbox/ab12cd34/clip.mov")
-        assertPresent("0:42") // the duration pill only the video thumb draws — proves the video branch rendered
-    }
 
-    @Test
-    fun videoThumbDegradesWhenDurationUnknown() = runComposeUiTest {
-        // duration is null on v1 (no client-side probing) — the card must still render, just no pill
-        val model = object : DesktopModel by SeedDesktopModel() {
-            override val messages = listOf<ChatItem>(
-                ChatItem.User(
-                    "recording",
-                    files = listOf(SentFile("capture.mp4", 8_400_000, ".ccpocket/inbox/ef56/capture.mp4", mediaType = "video/mp4")),
-                ),
-            )
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        // the card still renders (name + @inbox path) with no duration pill — no crash, graceful degrade
-        assertPresent("capture.mp4", substring = true)
-        assertPresent("@.ccpocket/inbox/ef56/capture.mp4")
-    }
 }

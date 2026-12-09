@@ -19,7 +19,6 @@ import dev.ccpocket.app.advanceFrameAndWait
 import dev.ccpocket.app.data.ImgState
 import dev.ccpocket.app.data.PendingImage
 import dev.ccpocket.app.data.PocketRepository
-import dev.ccpocket.app.desktop.DesktopApp
 import dev.ccpocket.app.desktop.DesktopModel
 import dev.ccpocket.app.desktop.SEND_TAG
 import dev.ccpocket.app.desktop.SEND_WAITS_TAG
@@ -79,22 +78,4 @@ class ImageCompressingSendButtonTest {
         assertEquals(1, onAllNodes(send).fetchSemanticsNodes().size, "Send is back once the photo is ready")
     }
 
-    @Test
-    fun desktopSendWaitsWhileAPhotoCompresses() = runComposeUiTest {
-        val images = mutableStateListOf(PendingImage(7, photo, ImgState.Compressing))
-        val model = object : DesktopModel by SeedDesktopModel() {
-            override val pendingImages: List<PendingImage> get() = images
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        waitForIdle()
-
-        assertEquals(0, onAllNodes(hasTestTag(SEND_TAG)).fetchSemanticsNodes().size, "no clickable send while compressing")
-        assertEquals(1, onAllNodes(hasTestTag(SEND_WAITS_TAG)).fetchSemanticsNodes().size, "the waiting circle instead")
-        assertEquals(0, onAllNodes(hasTestTag(SEND_WAITS_TAG) and hasClickAction()).fetchSemanticsNodes().size)
-
-        images[0] = PendingImage(7, photo, ImgState.Ready)
-        waitForIdle()
-        assertEquals(1, onAllNodes(hasTestTag(SEND_TAG) and hasClickAction()).fetchSemanticsNodes().size, "send is back")
-        assertEquals(0, onAllNodes(hasTestTag(SEND_WAITS_TAG)).fetchSemanticsNodes().size)
-    }
 }

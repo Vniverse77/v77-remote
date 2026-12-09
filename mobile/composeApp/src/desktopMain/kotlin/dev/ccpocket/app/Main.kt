@@ -49,7 +49,6 @@ import dev.ccpocket.app.desktop.SettingsTab
 import dev.ccpocket.app.desktop.dispatchEditAction
 import dev.ccpocket.app.desktop.ConnectChromeRow
 import dev.ccpocket.app.desktop.ConnectPanel
-import dev.ccpocket.app.desktop.DesktopApp
 import dev.ccpocket.app.desktop.DesktopCrashGuard
 import dev.ccpocket.app.desktop.openFolderAction
 import dev.ccpocket.app.desktop.DesktopNotify
@@ -714,6 +713,7 @@ private fun ApplicationScope.PocketShell() {
                     if (connected) {
                         dev.ccpocket.app.desktop.DesktopShell(
                             repo = repo,
+                            model = model,
                             settingsRequested = model.showSettings,
                             onSettingsClosed = { model.showSettings = false },
                             sidebarCollapsed = model.sidebarCollapsed,

@@ -58,6 +58,7 @@ import dev.ccpocket.app.resources.home_no_sessions
 import dev.ccpocket.app.resources.sb_bottom_activity
 import dev.ccpocket.app.resources.sb_bottom_source_control
 import dev.ccpocket.app.resources.sb_search_empty
+import dev.ccpocket.app.resources.sb_desktop_only
 import dev.ccpocket.app.resources.sb_stub_coming_soon
 import dev.ccpocket.app.resources.sb_ctx_rename
 import dev.ccpocket.app.resources.sb_ctx_archive
@@ -262,7 +263,8 @@ internal fun SidebarHomeContent(
 
     val sourceControlLabel = stringResource(Res.string.sb_bottom_source_control)
     val activityLabel = stringResource(Res.string.sb_bottom_activity)
-    val sourceControlStub = stringResource(Res.string.sb_stub_coming_soon, sourceControlLabel)
+    val sourceControlOpener = dev.ccpocket.app.ui.LocalSourceControlOpener.current
+    val sourceControlStub = stringResource(Res.string.sb_desktop_only, sourceControlLabel)
     val activityStub = stringResource(Res.string.sb_stub_coming_soon, activityLabel)
 
     Column(Modifier.fillMaxSize().background(Tok.base).testTag("sidebar-home-root")) {
@@ -543,7 +545,7 @@ internal fun SidebarHomeContent(
             versionBehind = versionBehind,
             refreshing = refreshing,
             onSettings = onSettings,
-            onSourceControl = { stubNotice = sourceControlStub },
+            onSourceControl = { sourceControlOpener?.invoke() ?: run { stubNotice = sourceControlStub } },
             onActivity = {
                 if (approvalCount > 0) onOpenInbox() else stubNotice = activityStub
             },

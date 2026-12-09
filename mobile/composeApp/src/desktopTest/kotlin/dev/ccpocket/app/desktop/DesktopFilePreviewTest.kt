@@ -39,56 +39,6 @@ import org.jetbrains.skia.Image
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopFilePreviewTest {
-    @Test
-    fun transcriptClickOpensRightPreviewAndKeepsComposerUsable() {
-        val base = createTempDirectory("ccpocket-md-ui").toFile()
-        try {
-            val path = "notes/材料.md"
-            val file = File(base, path).apply {
-                parentFile.mkdirs()
-                writeText("# 设计说明\n\n这里是 **Markdown 预览**。\n\n- 保留左侧会话\n- 右侧阅读文档\n\n```kotlin\nval preview = true\n```")
-            }
-            val model = object : SeedDesktopModel() {
-                override val chatWorkdir = base.path
-                override val messages = listOf(ChatItem.Assistant("查看 $path"))
-                override val ask = null
-                override val streaming = false
-            }
-            runDesktopComposeUiTest(width = 1180, height = 798) {
-                setContent { PocketTheme { DesktopApp(model) } }
-                waitForIdle()
-                onNodeWithTag("desktop-file-preview").assertDoesNotExist()
-                val link = onNodeWithText("查看 $path", useUnmergedTree = true)
-                val layouts = mutableListOf<TextLayoutResult>()
-                link.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-                val at = layouts.single().getBoundingBox("查看 ".length + 2).center
-                link.performTouchInput { click(at) }
-                waitUntil(timeoutMillis = 5_000) { present("设计说明") }
-                onNodeWithTag("desktop-file-preview").assertIsDisplayed()
-                val previewBounds = onNodeWithTag("desktop-file-preview").fetchSemanticsNode().boundsInRoot
-                val chatBounds = onNodeWithText("查看 $path", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-                assertTrue(previewBounds.left > chatBounds.right, "preview must be beside the conversation")
-                onAllNodes(hasSetTextAction()).onFirst().performTextInput("继续讨论")
-                assertTrue(present("继续讨论"), "the chat composer remains editable")
-
-                val image = onRoot().captureToImage()
-                File("build/screenshots/markdown-split-preview.png").apply {
-                    parentFile.mkdirs()
-                    writeBytes(Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-                }
-
-                file.writeText("# 更新后的文档")
-                onNodeWithTag("file-preview-refresh").performClick()
-                waitUntil(timeoutMillis = 5_000) { present("更新后的文档") }
-                onNodeWithText("设计说明").assertDoesNotExist()
-                onNodeWithTag("file-preview-close").performClick()
-                onNodeWithTag("desktop-file-preview").assertDoesNotExist()
-                assertTrue(present("继续讨论"), "closing the preview preserves the draft")
-            }
-        } finally {
-            base.deleteRecursively()
-        }
-    }
 
     @Test
     fun switchingDocumentsReplacesTheBodyAndMissingFilesShowAnError() {

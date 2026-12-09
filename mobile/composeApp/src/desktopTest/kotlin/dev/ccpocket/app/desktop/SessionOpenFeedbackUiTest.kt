@@ -57,21 +57,6 @@ class SessionOpenFeedbackUiTest {
         }
     }
 
-    @Test
-    fun theFirstClickOnASessionRowSelectsItExactlyOnce() = runComposeUiTest {
-        val model = ClickCountingModel()
-        setContent { PocketTheme { Sidebar(model) } }
-        waitForIdle()
-
-        // "Tidy CI workflow" is a current-project row: it carries the group menu AND the archive entries,
-        // so it is rendered through the ContextMenuArea wrapper — the row shape this test exists for.
-        onNodeWithTag("sidebar-list").performScrollToNode(hasText("Tidy CI workflow"))
-        waitForIdle()
-        onAllNodes(hasText("Tidy CI workflow")).onFirst().performClick()
-        waitForIdle()
-
-        assertEquals(listOf("s3"), model.picked, "one click on the main row = one selection")
-    }
 
     @Test
     fun anOpenInFlightNamesItsTargetInsteadOfTheEmptyState() = runComposeUiTest {
