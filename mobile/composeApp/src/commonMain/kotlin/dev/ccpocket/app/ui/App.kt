@@ -472,6 +472,7 @@ fun App(scope: CoroutineScope) {
                                     onOpenFleet = { fleetOpen = true },
                                     onOpenInbox = { inboxOpen = true },
                                     onNewSession = { accountId -> newSessionTarget = accountId to null },
+                                    onNewSessionWithDir = { accountId, initialDir -> newSessionTarget = accountId to initialDir },
                                 )
                             }
                             // V77 Remote 0.4: post-pairing onboarding (shown once per paired computer, and
