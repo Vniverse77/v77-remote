@@ -143,8 +143,7 @@ internal fun agentShortBadgeForId(id: String): String = when (agentKindForId(id)
 }
 
 /**
- * Icon badge for any wire [AgentInfo] id: uses the existing [AgentGlyph] for Claude/Codex/Antigravity,
- * and falls back to a crisp monospace initial for any other agent the daemon reports.
+ * Icon badge for any wire [AgentInfo] id: the real brand mark via [AgentLogo], neutral glyph for unknown agents.
  */
 @Composable
 internal fun AgentIconBadge(
@@ -154,33 +153,7 @@ internal fun AgentIconBadge(
     boxSize: Dp = 36.dp,
     glyphSize: Int = 19,
 ) {
-    val kind = agentKindForId(agentId)
-    val baseColor = if (active) agentColorForId(agentId) else Tok.muted
-    val bgColor = if (active) baseColor.copy(alpha = 0.12f) else Tok.raised
-    val borderColor = if (active) baseColor.copy(alpha = 0.34f) else Tok.hair
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        Modifier.size(boxSize)
-            .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (kind != null) {
-            AgentGlyph(kind, color = baseColor, size = glyphSize)
-        } else {
-            val initial = displayName.trim().ifEmpty { agentId }.take(2).uppercase()
-            Text(
-                initial,
-                color = baseColor,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                style = tightCenter(12.sp),
-                maxLines = 1,
-            )
-        }
-    }
+    AgentLogo(agentId, boxSize, active = active)
 }
 
 /** Compact tinted pill for a wire agent id (used on recent project rows). */
