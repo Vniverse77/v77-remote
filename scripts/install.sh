@@ -191,12 +191,27 @@ cat <<EOF
 
   Installed V77 Remote $VERSION (command: $CLI, daemon: $BIN)
 
-  Next — pair your phone:
+  Next — guided setup (always-on agents, then pairing):
 
-      $CLI pair
+      $CLI setup
 
-  (prints a QR + 6-digit code; scan it in the V77 Remote app)
+  Or just pair your phone:  $CLI pair   (prints a QR + 6-digit code)
 
   Logs:    $logs
   Upgrade: re-run this installer (V77 Remote has no automatic updates)
 EOF
+
+# --- offer the guided setup (RC agents + pairing) when a person is at the keyboard ---
+# `curl | bash` leaves stdin on the pipe, so also accept a controlling terminal and read answers from it.
+if [ "${V77_REMOTE_NO_SERVICE:-}" != "1" ] && [ "$plat" = "linux" ]; then
+  tty_in=""
+  if [ -t 0 ]; then tty_in="/dev/stdin"; elif [ -t 1 ] && [ -r /dev/tty ]; then tty_in="/dev/tty"; fi
+  if [ -n "$tty_in" ]; then
+    printf '\nRun the guided setup now (always-on agents + pairing)? [Y/n] '
+    ans=""; read -r ans < "$tty_in" || true
+    case "${ans:-y}" in
+      [Nn]*) echo "Skipped. Run it any time:  $CLI setup" ;;
+      *) "$BINDIR/$CLI" setup < "$tty_in" || warn "setup did not finish; run it again with:  $CLI setup" ;;
+    esac
+  fi
+fi

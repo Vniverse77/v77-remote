@@ -26,20 +26,16 @@ V77 Remote lets you drive the coding agents that run on your own Linux machine f
 - An Android phone or a modern desktop/mobile web browser.
 - Tailscale on both, signed in to the same tailnet (required). Anything on your tailnet can reach the daemon's ports (default 8765, 8766, and 18767 for the web UI); pairing and end-to-end keys protect them, and Tailscale ACLs can limit who reaches them.
 
-## Install
+## Quickstart
 
-Download the Android APK and the Linux daemon tarball from [Releases](https://github.com/Vniverse77/v77-remote/releases/latest). These are prototype builds and the APK is debug-signed. Verify the files with `SHA256SUMS`. The tarball bundles its own Java runtime.
+1. **Install.** `curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash` (or unpack the tarball from [Releases](https://github.com/Vniverse77/v77-remote/releases/latest); it bundles its own Java runtime). Verify files with `SHA256SUMS`. These are prototype builds and the APK is debug-signed.
+2. **Set up.** `v77-remote setup`: checks Tailscale, finds your installed agents (Claude Code, Codex, Antigravity, Grok), makes each one an always-on "RC agent" (tmux + systemd user unit, pinned conversation, restarts after crashes and reboots), starts the daemon and shows a pairing code. Details: [docs/rc-agents.md](docs/rc-agents.md).
+3. **Pair.** Install the APK on your phone, open it and scan the QR code (or type the host and 6-digit code). `v77-remote pair` prints a new code any time.
+4. **First message.** Your agents appear in the app. Open one and send a prompt.
 
-```bash
-tar -xzf v77-remote-daemon-*-linux-x86_64.tar.gz
-cd v77-remote-daemon-*-linux-x86_64
-bin/v77-remote service-install --apply   # optional: run the daemon as a service
-bin/v77-remote pair
-```
+Without the installer: `bin/v77-remote setup` from the unpacked tarball does the same. To only run the daemon as a service: `bin/v77-remote service-install --apply`, then `bin/v77-remote pair`.
 
 **Verify the APK:** once releases are signed with the release key, `apksigner verify --print-certs <apk>` must show certificate SHA-256 `41:37:ED:76:1E:E9:95:64:8A:68:85:41:92:DD:E2:E3:13:84:AF:8E:15:11:F4:63:98:82:1F:5E:B0:97:98:46` (hex without colons in apksigner's output; see [docs/v77/android-signing.md](docs/v77/android-signing.md)).
-
-Install the APK on your phone, open it and scan the QR code that `pair` prints (or type the host and 6-digit code).
 
 ### Web UI
 

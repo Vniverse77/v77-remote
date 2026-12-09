@@ -13,24 +13,25 @@ Images (multi-arch amd64 + arm64): `ghcr.io/vniverse77/v77-remote:<version>` / `
 ## Quickstart
 
 1. Install Docker and Tailscale on the machine (the phone needs Tailscale too).
-2. Get the compose file and start a mode (see below):
+2. **On the host, run `v77-remote setup` first.** It creates the always-on agents inside tmux that attach mode (the default) shows in the app; see [rc-agents.md](rc-agents.md). Without it there is nothing to attach to.
+3. Get the compose file and start attach mode (server mode is advanced, see below):
    ```sh
    curl -O https://raw.githubusercontent.com/Vniverse77/v77-remote/main/docker/compose.yml
    export PUID=$(id -u) PGID=$(id -g) HOST_HOME=$HOME
-   docker compose --profile attach up -d      # or: --profile server
+   docker compose --profile attach up -d
    ```
-3. Pair: `docker exec -it v77-remote v77-remote pair`, then scan the QR code or type the code in the phone app or the browser web UI at `http://<tailscale-ip>:18767`.
+4. Pair: `docker exec -it v77-remote v77-remote pair`, then scan the QR code or type the code in the phone app or the browser web UI at `http://<tailscale-ip>:18767`.
 
 ## Modes
 
-**Attach mode (profile `attach`).** Your agents already run on the host inside tmux. The container uses
+**Attach mode (profile `attach`, the default).** Your agents run on the host inside tmux. Create them with `v77-remote setup` (or `v77-remote agent add claude`) on the host first. The container uses
 `network_mode: host`, `pid: host` (without it sessions show "does not report its conversation" and cannot open as a chat), the same UID/GID, the host's tmux socket directory (`/tmp/tmux-<uid>`) and your home
 directory mounted at the *same path*, so pane working directories and agent transcripts (`~/.claude`,
 `~/.codex`, ...) resolve. Antigravity (agy) is supported in this mode only: it has no non-interactive Linux
 install, so it cannot be installed in the image. If your tmux sockets are elsewhere, set `TMUX_TMPDIR` and
 mount that directory.
 
-**Server mode (profile `server`).** Agents run inside the container (`-agents` image). Volumes: `/data`
+**Server mode (profile `server`, advanced).** Use this only if you do not want agents on the host. Agents run inside the container (`-agents` image). Volumes: `/data`
 (daemon identity and state, keep it!), `/home/v77` (agent logins, config) and `/workspace` (your projects).
 Sign in once: `docker exec -it v77-remote claude` (and `codex login`).
 
@@ -69,7 +70,7 @@ Daemon flags can be appended to `command:` (for example `["run", "--port", "2876
 ## Upgrading
 
 ```sh
-docker compose pull && docker compose --profile attach up -d   # or --profile server
+docker compose pull && docker compose --profile attach up -d   # advanced: --profile server
 ```
 Identity and pairings live in the `v77-data` volume and survive upgrades and restarts. Do not delete that
 volume unless you want to pair every phone again.
