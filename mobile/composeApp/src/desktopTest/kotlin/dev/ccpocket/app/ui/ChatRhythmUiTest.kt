@@ -513,16 +513,24 @@ class ChatRhythmUiTest {
                 val boxes = labels.associateWith { res ->
                     assertEquals(1, control(str(res)).fetchSemanticsNodes().size, "one ${str(res)}")
                     control(str(res)).onFirst().getUnclippedBoundsInRoot().also {
-                        assertTrue(it.width.value >= 31.5f && it.height.value >= 31.5f, "${str(res)} keeps its compact target: $it")
+                        // Phase 2F: touch-first, so the controls keep a 48pt slot; the model chip is a text chip and keeps 32pt
+                        val floor = if (res == Res.string.chat_model_effort_picker_cd) 31.5f else 47.5f
+                        assertTrue(it.width.value >= 31.5f && it.height.value >= floor, "${str(res)} keeps its touch target: $it")
                         assertTrue(it.left.value >= 0f && it.right.value <= W + 0.5f, "${str(res)} stays on screen: $it")
                     }
                 }
-                val row = boxes.getValue(Res.string.stop).let { (it.top + it.bottom).value / 2f }
-                boxes.forEach { (res, b) ->
-                    assertEquals(row, (b.top + b.bottom).value / 2f, 1f, "${str(res)} shares the ONE tool row: $b")
+                // Phase 2F: 48pt slots do not fit one row at 402pt, so the tool lane is two compact rows: the leading
+                // group (attach / model / switcher / gauge) on top, the trailing group (mic / stop) right below it
+                val lead = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge)
+                val leadRow = boxes.getValue(Res.string.attach_menu).let { (it.top + it.bottom).value / 2f }
+                lead.forEach { res ->
+                    val b = boxes.getValue(res)
+                    assertEquals(leadRow, (b.top + b.bottom).value / 2f, 1f, "${str(res)} shares the leading tool row: $b")
                 }
+                val stopRow = boxes.getValue(Res.string.stop).let { (it.top + it.bottom).value / 2f }
                 val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
-                assertEquals(row, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the same ONE tool row")
+                assertEquals(stopRow, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the trailing row with Stop")
+                assertTrue(stopRow > leadRow, "the trailing group sits below the leading group")
                 assertTrue(present("~338k"), "the context number is shown")
                 assertTrue(present("9+"), "the switcher counts 9+")
                 val model = textLayout(hasAnyAncestor(hasContentDescription(str(Res.string.chat_model_effort_picker_cd))) and hasText("gpt-6-astra"))

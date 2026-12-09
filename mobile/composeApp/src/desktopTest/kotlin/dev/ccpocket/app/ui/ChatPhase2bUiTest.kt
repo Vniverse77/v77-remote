@@ -801,4 +801,60 @@ class ChatPhase2bUiTest {
             File(out, "2d-context-menu-desktop-1440.png").writeBytes(data.bytes)
         }
     }
+
+    // ── Phase 2F screenshots (V77_2F_SHOTS=/abs/dir) ──────────────────────────────────────────────
+
+    @Test
+    fun render2fScreenshots() {
+        val dir = System.getenv("V77_2F_SHOTS") ?: return
+        val out = File(dir).apply { mkdirs() }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val now = dev.ccpocket.app.epochMillis()
+        fun repoWith(chat: Boolean) = PocketRepository(scope, demoAccount()).apply {
+            enterDemo()
+            if (chat) seedRichChat(this)
+            receiveForTest(DaemonInfo(agentLaunchVersion = AGENT_LAUNCH_VERSION))
+            receiveForTest(
+                dev.ccpocket.protocol.ProjectHistory(
+                    listOf(
+                        dev.ccpocket.protocol.ProjectEntry("/home/alex/projects/cloud-api", "cloud-api", now - 300_000L, listOf("claude"), 12),
+                        dev.ccpocket.protocol.ProjectEntry("/home/alex/projects/web-console", "web-console", now - 3 * 3_600_000L, listOf("codex"), 4),
+                        dev.ccpocket.protocol.ProjectEntry("/home/alex/projects/docs-site", "docs-site", now - 26 * 3_600_000L, listOf("claude"), 2),
+                    ),
+                ),
+            )
+        }
+        fun shot(name: String, w: Int, h: Int, scale: Float, cls: LayoutDeviceClass, content: @androidx.compose.runtime.Composable () -> Unit) {
+            val scene = ImageComposeScene(width = (w * scale).toInt(), height = (h * scale).toInt(), density = Density(scale)) {
+                PocketTheme(dark = true) {
+                    WideLayoutScope(Modifier.fillMaxSize().background(Tok.base), policy = WideLayoutPolicy(cls)) { content() }
+                }
+            }
+            try {
+                Snapshot.sendApplyNotifications(); scene.render(0L)
+                Snapshot.sendApplyNotifications(); scene.render(250_000_000L)
+                Snapshot.sendApplyNotifications()
+                val png = scene.render(350_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")
+                File(out, name).writeBytes(png.bytes)
+            } finally { scene.close() }
+        }
+        val big = LayoutDeviceClass.LARGE_SCREEN
+        try {
+            val repo = repoWith(true)
+            shot("2f-desktop-empty-1440.png", 1440, 900, 1f, big) {
+                dev.ccpocket.app.desktop.DesktopShellHost(dev.ccpocket.app.desktop.SeedDesktopModel(), repo = repoWith(false))
+            }
+            shot("2f-desktop-terminal-1440.png", 1440, 900, 1f, big) {
+                val m = dev.ccpocket.app.desktop.SeedDesktopModel()
+                m.terminalPanel.openEmbedded(m.chatWorkdir, m.chatBranch)
+                dev.ccpocket.app.desktop.DesktopShellHost(m, repo = repo)
+            }
+            shot("2f-desktop-diff-1440.png", 1440, 900, 1f, big) {
+                val m = dev.ccpocket.app.desktop.SeedDesktopModel()
+                m.showChanges = true
+                dev.ccpocket.app.desktop.DesktopShellHost(m, repo = repo)
+            }
+            shot("2f-phone-composer-390.png", 390, 844, 2f, LayoutDeviceClass.PHONE) { ChatScreen(repoWith(true)) }
+        } finally { scope.cancel() }
+    }
 }

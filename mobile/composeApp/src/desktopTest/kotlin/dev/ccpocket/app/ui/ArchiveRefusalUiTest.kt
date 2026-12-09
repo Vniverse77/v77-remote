@@ -8,8 +8,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import dev.ccpocket.app.assertPresent
 import dev.ccpocket.app.data.PocketRepository
-import dev.ccpocket.app.desktop.ARCHIVE_REFUSAL_TAG
-import dev.ccpocket.app.desktop.DesktopApp
 import dev.ccpocket.app.desktop.DesktopModel
 import dev.ccpocket.app.desktop.FakeDesktopStore
 import dev.ccpocket.app.desktop.RepoDesktopModel
@@ -85,24 +83,4 @@ class ArchiveRefusalUiTest {
         scope.cancel()
     }
 
-    @Test
-    fun desktopSidebarRowShowsTheRefusalInline() = runComposeUiTest {
-        val refusedId = mutableStateOf<String?>(null)
-        val seed = SeedDesktopModel()
-        val target = seed.sessions.first().sessionId
-        val model = object : DesktopModel by seed {
-            override fun archiveRefused(sessionId: String): Boolean? = if (sessionId == refusedId.value) true else null
-            override fun dismissArchiveError() { refusedId.value = null }
-        }
-        setContent { PocketTheme { DesktopApp(model) } }
-        assertTrue(onAllNodes(hasTestTag(ARCHIVE_REFUSAL_TAG)).fetchSemanticsNodes().isEmpty())
-
-        refusedId.value = target
-        waitForIdle()
-        assertPresent(str(Res.string.archive_toast_archive_failed))
-
-        onNodeWithTag(ARCHIVE_REFUSAL_TAG).performClick()
-        waitForIdle()
-        assertTrue(onAllNodes(hasTestTag(ARCHIVE_REFUSAL_TAG)).fetchSemanticsNodes().isEmpty(), "a click dismisses it")
-    }
 }

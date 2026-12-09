@@ -2465,4 +2465,7 @@
     <string name="sb_ctx_rename">Rename</string>
     <string name="sb_ctx_archive">Archive</string>
     <string name="sb_ctx_copy_path">Copy path</string>
+    <string name="empty_recent_projects">Recent projects</string>
+    <string name="sb_desktop_only">%1$s — desktop app only</string>
+    <string name="empty_start_hint">Start a new session or pick one from the sidebar.</string>
 </resources>

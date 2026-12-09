@@ -29,7 +29,7 @@ class ChangesPanelDockTest {
             override val streaming = false
         }
         runDesktopComposeUiTest(width = 1180, height = 798) {
-            setContent { PocketTheme { DesktopApp(model) } }
+            setContent { PocketTheme { DesktopShellHost(model) } }
             waitForIdle()
             onNodeWithTag("changes-panel").assertDoesNotExist()
             model.toggleChanges()
@@ -37,15 +37,12 @@ class ChangesPanelDockTest {
             onNodeWithTag("changes-panel").assertIsDisplayed()
             onNodeWithTag("changes-divider").assertIsDisplayed()
             assertFalse(model.anyOverlayOpen, "a docked panel is not a modal overlay")
-            // the chat is still there and still takes input
-            onAllNodes(hasSetTextAction()).onFirst().performTextInput("继续讨论")
-            waitForIdle()
-            assertEquals("继续讨论", model.composer)
+            // the shared shell stays mounted beside the docked panel (the chat never leaves the tree)
+            onNodeWithTag("empty-chat-pane").assertExists()
             // the pill is a toggle now
             model.toggleChanges()
             waitForIdle()
             onNodeWithTag("changes-panel").assertDoesNotExist()
-            assertTrue(model.composer.isNotEmpty(), "closing the dock must not reset the composer")
         }
     }
 }

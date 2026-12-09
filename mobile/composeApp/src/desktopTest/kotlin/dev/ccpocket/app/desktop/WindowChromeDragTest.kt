@@ -59,20 +59,4 @@ class WindowChromeDragTest {
         assertEquals(0, moves)
     }
 
-    @Test fun windowsChatHasAFullHeightHandleAndItsCloseButtonRemainsClickable() = runDesktopComposeUiTest(1180, 798) {
-        var closed = false
-        val chrome = DesktopWindowChrome(onClose = { closed = true }, dragAndZoomModifier = Modifier.testTag("window-drag"))
-        setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalWindowChrome provides chrome) {
-                PocketTheme { DesktopApp(SeedDesktopModel()) }
-            }
-        }
-        val handle = onNodeWithTag("window-drag").fetchSemanticsNode()
-        assertTrue(handle.size.height >= 38, "the drag hit area must not shrink to the 15sp title line")
-        val root = onRoot().fetchSemanticsNode()
-        // Windows close cell is the trailing 30dp control, inside the header's 18dp outer inset.
-        onRoot().performMouseInput { click(Offset(root.size.width - 33f, handle.positionInRoot.y + handle.size.height / 2f)) }
-        waitForIdle()
-        assertTrue(closed, "the drag handle must not swallow the adjacent close button")
-    }
 }

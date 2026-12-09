@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 
 /**
  * Chrome-level tests for the embedded terminal dock (issue #153), rendered headless through the
- * real DesktopApp with [SeedDesktopModel]. The seed model has no engine factory, so no PTY or Swing
+ * real DesktopShell with [SeedDesktopModel]. The seed model has no engine factory, so no PTY or Swing
  * widget ever spawns — exactly the fallback body the panel shows when an engine can't exist.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -38,7 +38,7 @@ class TerminalDockUiTest {
     fun dockOpensCollapsesRestoresAndCloses() = runComposeUiTest {
         val model = SeedDesktopModel()
         model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
-        setContent { PocketTheme { DesktopApp(model) } }
+        setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
 
         // open: header cwd + the engineless fallback body + the header controls
@@ -68,7 +68,7 @@ class TerminalDockUiTest {
         val model = SeedDesktopModel()
         model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
         model.terminalPanel.collapse()
-        setContent { PocketTheme { DesktopApp(model) } }
+        setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
 
         onNode(hasContentDescription(str(Res.string.term_menu))).performClick() // the strip's glyph
@@ -92,7 +92,7 @@ class TerminalDockUiTest {
         val model = SeedDesktopModel()
         model.terminalDefaultEmbedded = false
         model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
-        setContent { PocketTheme { DesktopApp(model) } }
+        setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
 
         onNode(hasContentDescription(str(Res.string.term_menu))).performClick() // the panel header's glyph

@@ -33,7 +33,7 @@ class DesktopUsageSheetTest {
                 override val sidebarCollapsed: Boolean get() = collapsedState
                 override fun setSidebarCollapsed(v: Boolean) { collapsedState = v }
             }
-            setContent { PocketTheme { DesktopApp(model) } }
+            setContent { PocketTheme { DesktopShellHost(model, sidebarCollapsed = model.sidebarCollapsed, repo = repo) } }
             val title = runBlocking { getString(Res.string.quota_title_generic) }
             runOnIdle { repo.usageSheetRequested.value = true }
             onAllNodesWithText(title).assertCountEquals(1)

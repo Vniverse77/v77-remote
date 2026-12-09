@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -2227,11 +2228,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 val showSend = stagedContent && !sendWaits
                                 val showStop = repo.streaming.value
                                 val wideComposer = LocalWideLayout.current
-                                Row(
-                                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, bottom = 6.dp, top = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
+                                val touchTargets = dev.ccpocket.app.ui.chat.composerTouchTargets()
+                                // 48 dp touch slots do not fit one row on a narrow phone: the Mic / Stop / Send group
+                                // drops to its own right-aligned row below the leading group, nothing shrinks or clips
+                                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val stacked = touchTargets && maxWidth < 400.dp
+                                val leading: @Composable RowScope.() -> Unit = {
                                     dev.ccpocket.app.ui.chat.AttachPaperclipButton(
                                         active = attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
                                         onClick = { attachSheet = !attachSheet },
@@ -2252,6 +2254,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                             onToast = showToast,
                                         )
                                     }
+                                }
+                                val trailing: @Composable RowScope.() -> Unit = {
                                     if (dev.ccpocket.app.platformCapabilities().voiceInput) {
                                         val retry = failed != null || stillWaiting
                                         dev.ccpocket.app.ui.chat.ComposerMicButton(
@@ -2272,11 +2276,13 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                             )
                                         } else stringResource(Res.string.composer_compressing)
                                         Box(
-                                            Modifier.size(34.dp).clip(CircleShape).background(Tok.raised)
+                                            Modifier.size(dev.ccpocket.app.ui.chat.composerSlotSize(34.dp)).clip(CircleShape)
                                                 .semantics { contentDescription = waitName },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
+                                            Box(Modifier.size(34.dp).clip(CircleShape).background(Tok.raised), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
+                                            }
                                         }
                                     } else if (!showStop || showSend) {
                                         dev.ccpocket.app.ui.chat.RoundSendButton(
@@ -2291,6 +2297,32 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                             onLongClick = { if (composer.text.isNotBlank()) showScheduleSheet = true },
                                         )
                                     }
+                                }
+                                if (stacked) {
+                                    Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, bottom = 6.dp, top = 2.dp)) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            content = leading,
+                                        )
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                            content = trailing,
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, bottom = 6.dp, top = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        leading()
+                                        trailing()
+                                    }
+                                }
                                 }
                             }
                         }

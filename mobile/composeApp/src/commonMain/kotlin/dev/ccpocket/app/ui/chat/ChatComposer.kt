@@ -82,6 +82,7 @@ import dev.ccpocket.app.resources.value_model_default
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.AgentGlyph
+import dev.ccpocket.app.ui.LocalWideLayout
 import dev.ccpocket.app.ui.MicIcon
 import dev.ccpocket.app.ui.SendArrowIcon
 import dev.ccpocket.app.ui.agentColor
@@ -133,6 +134,52 @@ internal fun agentKindFromWire(agent: String?): AgentKind = when (agent?.trim()?
     else -> AgentKind.CLAUDE
 }
 
+/** Touch-first on phones/Android (and any narrow window): every composer control gets a 48 dp hit slot. */
+@Composable
+internal fun composerTouchTargets(): Boolean = !(LocalWideLayout.current && !dev.ccpocket.app.platformCapabilities().touchFirst)
+
+/** The slot (hit area) of a composer control: 48 dp when touch targets apply, the compact visual size otherwise. */
+@Composable
+internal fun composerSlotSize(visual: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    if (composerTouchTargets()) maxOf(visual, 48.dp) else visual
+
+/**
+ * One composer control: the clickable semantics node is the whole slot (>= 48 dp on touch, compact on wide
+ * desktop/web), the coloured circle inside keeps the compact 34-36 dp look either way.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ComposerSlot(
+    visual: androidx.compose.ui.unit.Dp,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    tag: String,
+    label: String,
+    background: Color,
+    onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val slot = composerSlotSize(visual)
+    Box(
+        modifier
+            .size(slot)
+            .clip(CircleShape)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                },
+            )
+            .testTag(tag)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(visual).clip(CircleShape).background(background), contentAlignment = Alignment.Center) { content() }
+    }
+}
+
 /**
  * Paperclip attach button inside the bottom row of the composer.
  */
@@ -143,15 +190,13 @@ fun AttachPaperclipButton(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.attach_menu)
-    Box(
-        modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (active) Tok.accent.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag(COMPOSER_ATTACH_BTN_TAG)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+    ComposerSlot(
+        visual = 36.dp,
+        modifier = modifier,
+        onClick = onClick,
+        tag = COMPOSER_ATTACH_BTN_TAG,
+        label = label,
+        background = if (active) Tok.accent.copy(alpha = 0.14f) else Color.Transparent,
     ) {
         Icon(
             Icons.Rounded.AttachFile,
@@ -172,15 +217,13 @@ fun ComposerMicButton(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(if (retry) Res.string.retry_voice_input else Res.string.dictate)
-    Box(
-        modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (retry) Tok.danger.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag(COMPOSER_MIC_BTN_TAG)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+    ComposerSlot(
+        visual = 36.dp,
+        modifier = modifier,
+        onClick = onClick,
+        tag = COMPOSER_MIC_BTN_TAG,
+        label = label,
+        background = if (retry) Tok.danger.copy(alpha = 0.14f) else Color.Transparent,
     ) {
         Icon(
             MicIcon,
@@ -213,21 +256,15 @@ fun RoundSendButton(
         animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "roundSendFg",
     )
-    Box(
-        modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-                } else {
-                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                },
-            )
-            .testTag(COMPOSER_SEND_BTN_TAG)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+    ComposerSlot(
+        visual = 34.dp,
+        modifier = modifier,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        enabled = enabled,
+        tag = COMPOSER_SEND_BTN_TAG,
+        label = label,
+        background = bg,
     ) {
         Icon(SendArrowIcon, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
     }
@@ -240,15 +277,13 @@ fun RoundStopButton(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.stop)
-    Box(
-        modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(Tok.tx)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag(COMPOSER_STOP_BTN_TAG)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+    ComposerSlot(
+        visual = 34.dp,
+        modifier = modifier,
+        onClick = onClick,
+        tag = COMPOSER_STOP_BTN_TAG,
+        label = label,
+        background = Tok.tx,
     ) {
         Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.5.dp)).background(Tok.base))
     }

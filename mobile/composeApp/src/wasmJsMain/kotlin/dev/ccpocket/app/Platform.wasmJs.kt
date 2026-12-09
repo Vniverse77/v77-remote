@@ -33,6 +33,7 @@ actual fun platformCapabilities(): PlatformCapabilities = PlatformCapabilities(
     appLock = false,
     skipInstallOnboarding = true,
     wsNativePingAndFrameCap = false,
+    touchFirst = false,
 )
 
 actual fun isPreviewMode(): Boolean = false

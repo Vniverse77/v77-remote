@@ -2468,4 +2468,7 @@
     <string name="sb_ctx_rename">Yeniden adlandır</string>
     <string name="sb_ctx_archive">Arşivle</string>
     <string name="sb_ctx_copy_path">Yolu kopyala</string>
+    <string name="empty_recent_projects">Son projeler</string>
+    <string name="sb_desktop_only">%1$s — yalnızca masaüstü uygulamasında</string>
+    <string name="empty_start_hint">Yeni bir oturum başlat ya da kenar çubuğundan birini seç.</string>
 </resources>

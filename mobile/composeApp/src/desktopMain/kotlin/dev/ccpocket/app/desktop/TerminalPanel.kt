@@ -201,8 +201,9 @@ fun DesktopModel.openTerminalPreferred(external: (TerminalApp, String) -> Unit =
  *  Same locality contract as the header button — a remote session's cwd can't host a local shell. */
 fun DesktopModel.toggleEmbeddedTerminal() {
     val panel = terminalPanel ?: return
-    val dir = chatWorkdir
-    if (panel.dockedAt(dir)) {
+    // no session open (empty state): the shell starts in the home folder
+    val dir = chatWorkdir.ifBlank { System.getProperty("user.home") ?: "~" }
+    if (panel.mode != TermPanelMode.CLOSED && (chatWorkdir.isBlank() || panel.dockedAt(dir))) {
         if (panel.mode == TermPanelMode.OPEN) panel.collapse() else panel.restore()
     } else if (TerminalLauncher.canOpen(dir)) {
         panel.openEmbedded(dir, chatBranch)
@@ -249,9 +250,11 @@ fun TerminalDock(
     interopHidden: Boolean,
     onOpenMenu: (TermMenuAnchor) -> Unit,
     menuAnchor: TermMenuAnchor?,
+    /** The shared shell has ONE window-level dock (not one per chat pane): show it whatever session is open. */
+    windowLevel: Boolean = false,
 ) {
     val tp = model.terminalPanel ?: return
-    if (!tp.dockedAt(model.chatWorkdir)) return
+    if (windowLevel) { if (tp.mode == TermPanelMode.CLOSED) return } else if (!tp.dockedAt(model.chatWorkdir)) return
     when (tp.mode) {
         TermPanelMode.OPEN -> {
             TerminalDivider(tp)

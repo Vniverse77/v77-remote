@@ -1,6 +1,24 @@
 package dev.ccpocket.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import dev.ccpocket.app.resources.empty_recent_projects
+import dev.ccpocket.app.resources.empty_start_hint
+import dev.ccpocket.app.resources.new_session_title
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.ui.fleet.fleetMachines
 import dev.ccpocket.app.resources.wide_pick_session
 import dev.ccpocket.app.theme.LocalFontScale
 import dev.ccpocket.app.theme.Metric
@@ -224,7 +243,15 @@ internal fun ContentRouter(
                 ChatScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox, listStateForTest = chatListStateForTest)
             }
         } else if (wide) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { EmptyChatPane() }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                EmptyChatPane(
+                    repo,
+                    onNewSession = { shortcutScope.launch { AppShortcutBus.events.emit(AppShortcut.NEW_SESSION) } },
+                    onOpenProject = { accountId, path ->
+                        if (onNewSessionWithDir != null) onNewSessionWithDir(accountId, path) else onNewSession(accountId)
+                    },
+                )
+            }
         }
     }
 }
@@ -241,15 +268,74 @@ private fun Modifier.listPaneWidth(): Modifier = layout { measurable, constraint
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/** The right pane with nothing open. Deliberately quiet — the left pane is where the next tap is. */
+/**
+ * Desktop/web hook for the sidebar's Source Control button: the desktop shell provides the Git overlay,
+ * the web build leaves it null and the button shows a "desktop app only" notice.
+ */
+val LocalSourceControlOpener = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * The right pane with nothing open: a centered V77 mark, a New session button (with its Ctrl+N hint) and up to three
+ * recent projects from the daemon's project history. Quiet on purpose: the sidebar is where the next tap usually is.
+ */
 @Composable
-private fun EmptyChatPane() {
-    Box(Modifier.fillMaxSize().background(Tok.base), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(Res.string.wide_pick_session),
-            color = Tok.muted,
-            fontSize = 14.sp * LocalFontScale.current,
-        )
+private fun EmptyChatPane(
+    repo: PocketRepository,
+    onNewSession: () -> Unit,
+    onOpenProject: (accountId: String, path: String) -> Unit,
+) {
+    val fs = LocalFontScale.current
+    val recent = repo.projectHistory.toList().take(3)
+    val accountId = repo.fleetMachines().let { m -> (m.firstOrNull { it.current } ?: m.firstOrNull())?.accountId }
+    val canLaunch = repo.supportsAgentLaunch
+    Box(Modifier.fillMaxSize().background(Tok.base).testTag("empty-chat-pane"), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 360.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Tok.raised)
+                    .border(1.dp, Tok.hair, RoundedCornerShape(18.dp)).testTag("empty-v77-mark"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("V77", color = Tok.accent, fontSize = 22.sp * fs, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(stringResource(Res.string.wide_pick_session), color = Tok.tx, fontSize = 16.sp * fs, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(Res.string.empty_start_hint), color = Tok.muted, fontSize = 13.sp * fs,
+                textAlign = TextAlign.Center,
+            )
+            if (canLaunch) {
+                Spacer(Modifier.height(18.dp))
+                val shape = RoundedCornerShape(10.dp)
+                Row(
+                    Modifier.clip(shape).background(Tok.accent).clickable(role = Role.Button, onClick = onNewSession)
+                        .testTag("empty-new-session").padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(stringResource(Res.string.new_session_title), color = Tok.base, fontSize = 14.sp * fs, fontWeight = FontWeight.SemiBold)
+                    Text("Ctrl+N", color = Tok.base.copy(alpha = 0.7f), fontSize = 12.sp * fs)
+                }
+            }
+            if (canLaunch && recent.isNotEmpty() && accountId != null) {
+                Spacer(Modifier.height(26.dp))
+                Text(
+                    stringResource(Res.string.empty_recent_projects), color = Tok.muted, fontSize = 11.sp * fs,
+                    fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.Start).padding(bottom = 6.dp),
+                )
+                recent.forEach { p ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onOpenProject(accountId, p.path) }
+                            .testTag("empty-recent-project")
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    ) {
+                        Text(p.name, color = Tok.tx, fontSize = 13.sp * fs, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.path, color = Tok.muted, fontSize = 11.sp * fs, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }
 

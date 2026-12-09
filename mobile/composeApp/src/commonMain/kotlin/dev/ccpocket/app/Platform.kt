@@ -34,6 +34,8 @@ data class PlatformCapabilities(
     val appLock: Boolean = true,
     val skipInstallOnboarding: Boolean = false,
     val wsNativePingAndFrameCap: Boolean = true,
+    /** Touch is the primary input (Android, iOS). Desktop and web are pointer-first and may go compact on wide windows. */
+    val touchFirst: Boolean = true,
 )
 
 expect fun platformCapabilities(): PlatformCapabilities
