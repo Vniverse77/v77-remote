@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
@@ -126,9 +127,13 @@ private class AgentRunCmd : AgentSubCmd("run", "submit one task to an authorised
 }
 
 private class AgentStatusCmd : AgentSubCmd("status", "where one run currently is") {
-    private val runId by argument("run-id")
+    private val runId by argument("run-id", help = "run to look up; omit it to show this computer's own RC agents (v77-remote setup)").optional()
 
     override fun run() = runBlocking {
+        if (runId == null) {
+            if (!dev.ccpocket.daemon.rc.printRcStatus()) throw com.github.ajalt.clikt.core.ProgramResult(1)
+            return@runBlocking
+        }
         val res = client.get("/execution/runs/$runId", LocalExecStatusRes.serializer())
         out(LocalExecStatusRes.serializer(), res)
         if (res.approvalPending) note("waiting for the TARGET owner to answer a permission prompt — you cannot answer it from here.")
@@ -284,6 +289,8 @@ private class AgentGrantJoinCmd : AgentSubCmd("join", "accept an authorisation a
 /** Assembled here rather than in Main, so the whole #367 CLI lives in one file. */
 internal fun agentCommand(): CliktCommand = AgentCmd().subcommands(
     AgentTargetsCmd(), AgentRunCmd(), AgentStatusCmd(), AgentResultCmd(), AgentCancelCmd(),
+    // host RC agents (`v77-remote setup`): always-on claude/codex/agy/grok in tmux under systemd
+    dev.ccpocket.daemon.rc.RcAgentListCmd(), dev.ccpocket.daemon.rc.RcAgentAddCmd(), dev.ccpocket.daemon.rc.RcAgentRemoveCmd(),
     AgentGrantCmd().subcommands(
         AgentGrantApproveCmd(), AgentGrantConfirmCmd(), AgentGrantRevokeCmd(), AgentGrantListCmd(), AgentGrantJoinCmd(),
     ),

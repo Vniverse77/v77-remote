@@ -908,7 +908,7 @@ fun main(args: Array<String>) {
     System.setProperty("org.slf4j.simpleLogger.showDateTime", "true")
     System.setProperty("org.slf4j.simpleLogger.dateTimeFormat", "MM-dd HH:mm:ss.SSS")
     Root().subcommands(
-        RunCmd(), TestClientCmd(), PairCmd(), BridgesCmd(), StatusCmd(), VersionCmd(),
+        RunCmd(), TestClientCmd(), PairCmd(), dev.ccpocket.daemon.rc.SetupCmd(), BridgesCmd(), StatusCmd(), VersionCmd(),
         UpdateCmd(), ConfigCmd(), ServiceInstallCmd(), dev.ccpocket.daemon.diagnostics.DiagnosticsCommand(),
         // retired names, hidden: they only say so and exit non-zero (see RetiredCli)
         retiredCollaboratorCommand(), retiredReviewCommand(), retiredShareCommand(),
