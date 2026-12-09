@@ -115,7 +115,7 @@ class ChatPresentationTest {
         assertEquals(3, p.rows.size)
         val g = p.rows[1] as ChatRow.ProcessGroup
         assertEquals(1..4, g.sourceIndices)
-        assertEquals(ProcessSummary(tools = 2, thoughts = 2, images = 0, imagesTruncated = false), g.summary)
+        assertEquals(ProcessSummary(tools = 2, thoughts = 2, images = 0, imagesTruncated = false, durationSeconds = 4), g.summary)
         assertFalse(g.expanded)
         assertEquals(0, p.rowOfSource(0))
         (1..4).forEach { assertEquals(1, p.rowOfSource(it), "every folded source row maps to its group row") }
@@ -256,7 +256,7 @@ class ChatPresentationTest {
         assertEquals(3, p.rows.size, "a failing test the agent then fixes no longer cuts the process in three")
         val g = p.rows[1] as ChatRow.ProcessGroup
         assertEquals(1..5, g.sourceIndices)
-        assertEquals(ProcessSummary(tools = 4, thoughts = 1, images = 0, imagesTruncated = false, failed = 1, unknown = 1), g.summary)
+        assertEquals(ProcessSummary(tools = 4, thoughts = 1, images = 0, imagesTruncated = false, failed = 1, unknown = 1, durationSeconds = 2), g.summary)
         assertEquals(null, g.live, "outside a running turn an outcome that never arrived is unknown — not running")
     }
 
@@ -381,7 +381,7 @@ class ChatPresentationTest {
         shapes.forEach { assertEquals(3, it.rows.size, "a step starting or finishing adds no row and removes none") }
         val last = shapes.last().rows.last() as ChatRow.ProcessGroup
         assertEquals(listOf(5, 6), last.live?.inFlight, "parallel steps are all in flight, in transcript order")
-        assertEquals(ProcessSummary(tools = 2, thoughts = 1, images = 0, imagesTruncated = false), last.summary)
+        assertEquals(ProcessSummary(tools = 2, thoughts = 1, images = 0, imagesTruncated = false, durationSeconds = 2), last.summary)
         val between = shapes[3].rows.last() as ChatRow.ProcessGroup
         assertEquals(emptyList(), between.live?.inFlight, "between steps the fold stays live with nothing in flight")
     }

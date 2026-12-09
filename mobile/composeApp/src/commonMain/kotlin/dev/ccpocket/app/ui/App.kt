@@ -473,6 +473,7 @@ fun App(scope: CoroutineScope) {
                                     onOpenInbox = { inboxOpen = true },
                                     onNewSession = { accountId -> newSessionTarget = accountId to null },
                                     onNewSessionWithDir = { accountId, initialDir -> newSessionTarget = accountId to initialDir },
+                                    modalOpen = newSessionTarget != null,
                                 )
                             }
                             // V77 Remote 0.4: post-pairing onboarding (shown once per paired computer, and
@@ -1663,7 +1664,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     onStubAction = { label -> showToast(stubNoticeFmt.replace("%s", label), false) },
                 )
                 val newSessionAvailable = repo.phase.value == ConnPhase.Ready
-                if (tmuxId == null && wideHeader) NewSessionHeaderButton(
+                if (tmuxId == null) NewSessionHeaderButton(
                     available = newSessionAvailable,
                     onClick = {
                         when {
@@ -1701,6 +1702,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
             // The block is actionless by design — Secure Approval (modal) and QuestionCard own their decisions.
             chatStateUi(repo.pendingAsk.value, repo.sessionDegraded.value, repo.streaming.value)
                 ?.let { ChatStateBlock(it) }
+            // in flow: the banner owns its own row above the transcript, so it never covers messages
+            dev.ccpocket.app.ui.fleet.CrossMachineBanner(
+                repo.crossMachineAttention(),
+                onReview = onOpenInbox,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
             Box(Modifier.weight(1f)) {
                 // plain breathing room under the last message. This used to be a MEASURED reserve for the
                 // floating context pill, which covered the last line + its copy button (issues #15, #81);
@@ -1947,11 +1954,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 }
                 // approvals waiting on OTHER machines pull you over without reflowing this stream —
                 // floats under the connection bar; this machine's own ask keeps its sheet (Fleet ⑤)
-                dev.ccpocket.app.ui.fleet.CrossMachineBanner(
-                    repo.crossMachineAttention(),
-                    onReview = onOpenInbox,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp).padding(top = 8.dp),
-                )
             }
             // session health (issue #65) no longer gets its own strip here: `sessionDegraded` is the
             // Failure rung of the shared state ladder, so the pinned block above states it once, in the
@@ -2234,15 +2236,14 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                         active = attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
                                         onClick = { attachSheet = !attachSheet },
                                     )
-                                    if (wideComposer) {
-                                        SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
-                                        ContextGauge(
-                                            repo.contextUsed.value,
-                                            repo.contextWindow.value,
-                                            reserveEnd = 0.dp,
-                                            flat = true,
-                                        ) { showSessionInfo = true }
-                                    }
+                                    // the chip renders nothing at zero, and is the phone's only way to jump between projects' sessions
+                                    SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
+                                    ContextGauge(
+                                        repo.contextUsed.value,
+                                        repo.contextWindow.value,
+                                        reserveEnd = 0.dp,
+                                        flat = true,
+                                    ) { showSessionInfo = true }
                                     Spacer(Modifier.width(2.dp))
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                                         dev.ccpocket.app.ui.chat.StandardInlineModelEffortPicker(
@@ -2262,8 +2263,17 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                         dev.ccpocket.app.ui.chat.RoundStopButton(onClick = { repo.cancelTurn() })
                                     }
                                     if (uploadsBusy || sendWaits) {
+                                        // the wait slot keeps its accessible name (a status, never a control)
+                                        val waitName = if (uploadsBusy) {
+                                            stringResource(
+                                                Res.string.composer_uploading,
+                                                repo.pendingFiles.count { it.state == FileUpState.Uploading || it.state == FileUpState.Queued },
+                                                repo.pendingFiles.size,
+                                            )
+                                        } else stringResource(Res.string.composer_compressing)
                                         Box(
-                                            Modifier.size(34.dp).clip(CircleShape).background(Tok.raised),
+                                            Modifier.size(34.dp).clip(CircleShape).background(Tok.raised)
+                                                .semantics { contentDescription = waitName },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)

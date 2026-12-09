@@ -24,6 +24,7 @@ import dev.ccpocket.app.assertPresent
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.chat_worked_for
 import dev.ccpocket.app.resources.chat_src_tool
 import dev.ccpocket.app.resources.chat_tool_failed
 import dev.ccpocket.app.resources.done
@@ -217,7 +218,8 @@ class ToolProcessLiveUiTest {
         assertEquals(0, onAllNodesWithTag(TOOL_PROCESS_LIVE_TAG).fetchSemanticsNodes().size)
         assertEquals(1, groups())
         assertPresent(plural(Res.plurals.tool_process_failed, 1), substring = true)
-        assertPresent(plural(Res.plurals.tool_process_tools, 6), substring = true)
+        // Phase 2B: a finished run's fold leads with how long it worked, not with a tool count
+        assertPresent(str(Res.string.chat_worked_for, "").trim(), substring = true)
     }
 
     @Test

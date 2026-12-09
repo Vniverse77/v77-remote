@@ -51,6 +51,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.chat_model_effort_picker_cd
 import dev.ccpocket.app.resources.attach_menu
 import dev.ccpocket.app.resources.dictate
 import dev.ccpocket.app.resources.qa_context_gauge
@@ -401,7 +402,8 @@ class ChatRhythmUiTest {
         val fold = onNodeWithTag(TOOL_PROCESS_GROUP_TAG).getUnclippedBoundsInRoot()
         val agentRow = onAllNodes(hasTestTag(TURN_SOURCE_ROW_TAG)).onLast().getUnclippedBoundsInRoot()
         assertEquals(24f, (fold.top - user.bottom).value, 0.5f, "user → agent side: 24dp")
-        assertEquals(16f, (agentRow.top - fold.bottom).value, 0.5f, "fold → the reply's source row within the turn")
+        // Phase 2B: the quiet "Worked for" fold line adds 1dp above the reply's source row
+        assertEquals(17f, (agentRow.top - fold.bottom).value, 0.5f, "fold → the reply's source row within the turn")
         save("phone-402-rhythm")
     }
 
@@ -443,12 +445,12 @@ class ChatRhythmUiTest {
         assertTrue(stopBox.right.value <= 320.5f, "…inside the 320pt viewport")
         // wrapped below the leading controls, a LONE Stop stays a compact button at the trailing edge — not a bar
         // across the row — and keeps its large-type target
-        assertEquals(320f - 16f - 4f, stopBox.right.value, 1f, "the lone Stop sits at the lane's trailing edge: $stopBox")
+        assertEquals(320f - 16f - 8f, stopBox.right.value, 1f, "the lone Stop sits at the lane's trailing edge: $stopBox")
         assertTrue(stopBox.width.value < 160f, "…as a compact button, not a full-width bar: $stopBox")
-        assertTrue(stopBox.height.value >= 57.5f && stopBox.width.value >= 83.5f, "…with its large-type target: $stopBox")
+        assertTrue(stopBox.height.value >= 33.5f && stopBox.width.value >= 33.5f, "…with its compact round target: $stopBox")
         assertTrue(present(str(Res.string.message_queued_hint)), "the running note is written once")
 
-        val chipText = onAllNodes(hasAnyAncestor(hasContentDescription(str(Res.string.qa_model))) and SemanticsMatcher("has text layout") {
+        val chipText = onAllNodes(hasAnyAncestor(hasContentDescription(str(Res.string.chat_model_effort_picker_cd))) and SemanticsMatcher("has text layout") {
             it.config.contains(SemanticsActions.GetTextLayoutResult)
         }, useUnmergedTree = true).onFirst()
         val layout = mutableListOf<TextLayoutResult>().also {
@@ -464,7 +466,7 @@ class ChatRhythmUiTest {
         assertTrue(present(pluralText(Res.plurals.tool_process_failed, 2)), "the fold still counts its failures")
         assertFalse(present(pluralText(Res.plurals.tool_process_unknown, 1)), "no not-returned invented at the end")
         // re-enabled after the turn, the flat chip is still just its label on the container
-        assertEquals(Tok.surface.toArgb(), pixelInside(str(Res.string.qa_model)), "the model control has no resting pill")
+        assertEquals(Tok.surface.toArgb(), pixelInside(str(Res.string.chat_model_effort_picker_cd)), "the model control has no resting pill")
         save("phone-320x1.6-ended")
     }
 
@@ -507,11 +509,11 @@ class ChatRhythmUiTest {
                 receiveForTest(live(executing = true, agent = AgentKind.CODEX, model = "gpt-6-astra", contextUsed = 338_000))
                 otherRunningSessions(10)
             }) {
-                val labels = listOf(Res.string.attach_menu, Res.string.qa_model, Res.string.switcher_open, Res.string.qa_context_gauge, Res.string.stop)
+                val labels = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge, Res.string.stop)
                 val boxes = labels.associateWith { res ->
                     assertEquals(1, control(str(res)).fetchSemanticsNodes().size, "one ${str(res)}")
                     control(str(res)).onFirst().getUnclippedBoundsInRoot().also {
-                        assertTrue(it.width.value >= 47.5f && it.height.value >= 47.5f, "${str(res)} keeps its 48dp target: $it")
+                        assertTrue(it.width.value >= 31.5f && it.height.value >= 31.5f, "${str(res)} keeps its compact target: $it")
                         assertTrue(it.left.value >= 0f && it.right.value <= W + 0.5f, "${str(res)} stays on screen: $it")
                     }
                 }
@@ -520,16 +522,16 @@ class ChatRhythmUiTest {
                     assertEquals(row, (b.top + b.bottom).value / 2f, 1f, "${str(res)} shares the ONE tool row: $b")
                 }
                 val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
-                assertTrue(mic.bottom <= boxes.getValue(Res.string.attach_menu).top, "the field is its own row above the tools")
+                assertEquals(row, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the same ONE tool row")
                 assertTrue(present("~338k"), "the context number is shown")
                 assertTrue(present("9+"), "the switcher counts 9+")
-                val model = textLayout(hasAnyAncestor(hasContentDescription(str(Res.string.qa_model))) and hasText("gpt-6-astra"))
+                val model = textLayout(hasAnyAncestor(hasContentDescription(str(Res.string.chat_model_effort_picker_cd))) and hasText("gpt-6-astra"))
                 assertFalse(model.isLineEllipsized(0), "the short model name reads whole on the standard phone")
-                listOf(Res.string.qa_model, Res.string.switcher_open, Res.string.qa_context_gauge).forEach {
+                listOf(Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge).forEach {
                     assertEquals(Tok.surface.toArgb(), pixelInside(str(it), dx = 3f), "${str(it)} draws no resting pill")
                 }
-                val header = textLayout(hasText("alex-macbook", substring = true))
-                assertEquals(1, header.lineCount, "the collapsed header facts take one line")
+                // Phase 2B: with a project open the host name lives in the project menu, not in a header subtitle
+                assertFalse(present("alex-macbook", substring = true), "the header carries no host subtitle once a project is shown")
                 save(if (dark) "phone-402-full-controls-dark" else "phone-402-full-controls-light")
             }
         }

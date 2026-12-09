@@ -164,6 +164,9 @@ internal fun ContentRouter(
     onNewSession: (accountId: String) -> Unit = {},
     onNewSessionWithDir: ((accountId: String, initialDir: String?) -> Unit)? = null,
     sidebarCollapsed: Boolean = false,
+    /** True while a modal (new-session dialog…) is over the shell; when it goes false the window-level
+     *  shortcut focus target takes focus back, so Ctrl+K / Ctrl+N work again without a click. */
+    modalOpen: Boolean = false,
     chatListStateForTest: LazyListState? = null,
 ) {
     val wide = LocalWideLayout.current
@@ -177,6 +180,11 @@ internal fun ContentRouter(
     val shortcutFocus = remember { FocusRequester() }
     val shortcutScope = rememberCoroutineScope()
     if (wide && !chatOpen) LaunchedEffect(Unit) { runCatching { shortcutFocus.requestFocus() } }
+    var wasModalOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(modalOpen) {
+        if (wasModalOpen && !modalOpen && wide) runCatching { shortcutFocus.requestFocus() }
+        wasModalOpen = modalOpen
+    }
     if (wide && settingsOpen) {
         Box(Modifier.fillMaxSize().background(Tok.base)) { SettingsScreen(repo, onBack = { settingsOpen = false }) }
         return

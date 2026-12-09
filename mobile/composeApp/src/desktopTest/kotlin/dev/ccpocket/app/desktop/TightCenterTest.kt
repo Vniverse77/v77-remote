@@ -28,12 +28,10 @@ class TightCenterTest {
     private val sizes = listOf(9f, 9.5f, 10f, 10.5f, 11f, 11.5f, 12f, 12.5f)
     private val measurer by lazy { TextMeasurer(createFontFamilyResolver(), Density(2f), LayoutDirection.Ltr) }
 
-    /** 桌面端 chip 会碰到的四种度量来源：两个随包字体族 × 拉丁文（走本体）/ 中文（走系统 fallback）。 */
+    /** 桌面端 chip 会碰到的四种度量来源：两个随包字体族 × 拉丁文（项目只发布 EN/TR/TK 三种语言，不再测系统 CJK fallback）。 */
     private val cases: List<Triple<String, FontFamily, String>> = listOf(
         Triple("ui/latin", Dk.ui, "Restart"),
-        Triple("ui/cjk", Dk.ui, "正在打开"),
         Triple("mono/latin", Dk.mono, "Restart"),
-        Triple("mono/cjk", Dk.mono, "正在打开"),
     )
 
     @Test

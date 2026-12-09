@@ -158,11 +158,11 @@ class NewSessionEntryTest {
         plus().assertExists().assertIsEnabled().assertHasClickAction().assert(isButton)
             .assertWidthIsEqualTo(Metric.touch).assertHeightIsEqualTo(Metric.touch)
         ellipsis().assertExists()
-        // left of "⋯", in the same row, 6dp apart — the ellipsis keeps the slot's end it always had
+        // left of "⋯", in the same row, 4dp apart — the ellipsis keeps the slot's end it always had
         val p = plus().getUnclippedBoundsInRoot()
         val e = ellipsis().getUnclippedBoundsInRoot()
-        assertTrue(abs((e.left - p.right).value - 6f) < 0.5f, "6dp between + and ⋯, was ${e.left - p.right}")
-        assertTrue(abs((e.top - p.top).value) < 0.5f, "+ and ⋯ share the row: tops ${p.top} vs ${e.top}")
+        assertTrue(abs((e.left - p.right).value - 4f) < 0.5f, "4dp between + and ⋯, was ${e.left - p.right}")
+        assertTrue(abs(((e.top + e.bottom) - (p.top + p.bottom)).value) < 1f, "+ and ⋯ share the row: ${p.top}..${p.bottom} vs ${e.top}..${e.bottom}")
     }
 
     // ── 2. observing ─────────────────────────────────────────────────────────────────────────────────

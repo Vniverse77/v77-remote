@@ -704,7 +704,14 @@ private fun ApplicationScope.PocketShell() {
                     // screen has neither, and this window is undecorated — so it keeps a bare bar of its
                     // own, or a user who hasn't paired yet cannot move, zoom or close the app at all.
                     if (connected) {
-                        DesktopApp(model, onActivateWindow = activateMainWindow, settingsTab = settingsTab)
+                        dev.ccpocket.app.desktop.DesktopShell(
+                            repo = repo,
+                            settingsRequested = model.showSettings,
+                            onSettingsClosed = { model.showSettings = false },
+                            sidebarCollapsed = model.sidebarCollapsed,
+                            newSessionOpen = newAgentSessionTarget != null,
+                            onNewSession = { accId, dir -> newAgentSessionTarget = accId to dir },
+                        )
                         repo.showAgentOnboardingFor.value?.let { onboardingAccId ->
                             dev.ccpocket.app.ui.WideLayoutScope(Modifier.fillMaxSize()) {
                                 dev.ccpocket.app.ui.AgentOnboardingScreen(

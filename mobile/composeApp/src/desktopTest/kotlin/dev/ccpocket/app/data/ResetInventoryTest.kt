@@ -341,6 +341,10 @@ class ResetInventoryTest {
             put("leanHistory", "platform capability (which chat UI is running) / test seam, not session state")
             put("tmuxModelPicked", "per-pane model chip override; self-corrects whenever the daemon-reported model changes")
             put("tmuxLastSentText", "ephemeral last-sent text scratch for dialog-refusal restore")
+            listOf("daemonAgentLaunchVersion", "agentCatalog", "agentCatalogLoading", "agentCatalogLoaded", "projectHistory",
+                "projectHistoryLoading", "projectHistoryLoaded", "showAgentOnboardingFor", "agentCatalogTimeoutJob",
+                "projectHistoryTimeoutJob", "sessionStartSeq", "pendingSessionStarts", "pendingSessionSetModels")
+                .forEach { put(it, "0.4 agent-launch state: per-daemon truth cleared by the same disconnect path (see the agentLaunchVersion block in PocketRepository.disconnect); covered by AgentLaunch tests") }
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
             listOf("uploadAcked", "uploadProgressSeen", "uploadSendDone")
                 .forEach { put(it, "per-upload scratch: re-initialized when each upload starts, read only while a file is Uploading") }

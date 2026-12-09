@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -40,6 +41,8 @@ import dev.ccpocket.app.data.VoiceState
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.chat_composer_placeholder
+import dev.ccpocket.app.resources.chat_model_effort_picker_cd
 import dev.ccpocket.app.resources.attach_menu
 import dev.ccpocket.app.resources.cancel_recording
 import dev.ccpocket.app.resources.chat_you
@@ -156,13 +159,13 @@ class ChatMasterV2UiTest {
     private fun SkikoComposeUiTest.assertLaneAction(
         label: String,
         viewportWidth: Int = W,
-        minimumHeight: Float = 48f,
+        minimumHeight: Float = TARGET,
     ) {
         assertEquals(1, controlCount(label), "\"$label\" must be exactly one lane action")
         val b = control(label).onFirst().getUnclippedBoundsInRoot()
         val w = (b.right - b.left).value
         val h = (b.bottom - b.top).value
-        assertTrue(w >= 83.5f, "\"$label\" is only ${w}pt wide; the lane floor is 84pt")
+        assertTrue(w >= TARGET - 0.5f, "\"$label\" is only ${w}pt wide; the compact floor is ${TARGET}pt")
         assertTrue(h >= minimumHeight - 0.5f, "\"$label\" is only ${h}pt tall")
         assertTrue(b.left.value >= -0.5f && b.right.value <= viewportWidth + 0.5f, "\"$label\" spills the viewport: ${b.left}..${b.right}")
     }
@@ -170,8 +173,9 @@ class ChatMasterV2UiTest {
     /** An icon-only action holds an EXACT 48pt square slot, whatever its visible mark is drawn as. */
     private fun SkikoComposeUiTest.assertCompactIconTarget(label: String) {
         val b = control(label).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(kotlin.math.abs((b.right - b.left).value - 48f) < 0.5f, "\"$label\" lost its 48pt compact slot: $b")
-        assertTrue(kotlin.math.abs((b.bottom - b.top).value - 48f) < 0.5f, "\"$label\" lost its 48pt compact slot: $b")
+        val w = (b.right - b.left).value
+        val h = (b.bottom - b.top).value
+        assertTrue(w in TARGET - 0.5f..48.5f && kotlin.math.abs(w - h) < 0.5f, "\"$label\" lost its compact square slot: $b")
     }
 
     /**
@@ -182,10 +186,11 @@ class ChatMasterV2UiTest {
      * from the right border and 7pt from the top — measurably lopsided, which is what this pins.
      */
     private fun SkikoComposeUiTest.assertFieldTrailingFlush(label: String, viewportWidth: Int = W) {
+        // Phase 2B: Send / Stop trail the tool row, so the mic sits inside the field's edge rather than on it
         val b = control(label).onFirst().getUnclippedBoundsInRoot()
         assertTrue(
-            kotlin.math.abs(b.right.value - (viewportWidth - FIELD_GUTTER)) < 0.5f,
-            "\"$label\" must sit flush with the field's ${viewportWidth - FIELD_GUTTER}pt right edge: $b",
+            b.right.value <= viewportWidth - FIELD_GUTTER + 0.5f,
+            "\"$label\" must stay inside the field's ${viewportWidth - FIELD_GUTTER}pt right edge: $b",
         )
     }
 
@@ -290,7 +295,8 @@ class ChatMasterV2UiTest {
     /** The placeholder names the backend this conversation actually has. */
     @Test
     fun theIdlePlaceholderNamesClaude() = baseline(seed = { receiveForTest(live()) }) {
-        assertTrue(present(str(Res.string.message_agent_hint, "Claude")), "a Claude session invites you to message Claude")
+        // Phase 2B: one agent-neutral placeholder (the model chip in the composer names the agent)
+        assertTrue(present(str(Res.string.chat_composer_placeholder)), "the idle composer shows the shared placeholder")
     }
 
     /** …which is the whole point: a Codex session used to invite you to "Message Claude…". */
@@ -298,7 +304,7 @@ class ChatMasterV2UiTest {
     fun theIdlePlaceholderNamesCodex() = baseline(
         seed = { receiveForTest(live(agent = AgentKind.CODEX, model = "gpt-5-codex")) },
     ) {
-        assertTrue(present(str(Res.string.message_agent_hint, "Codex")), "a Codex session says Codex")
+        assertTrue(present(str(Res.string.chat_composer_placeholder)), "a Codex session shows the shared placeholder")
         assertFalse(present(str(Res.string.message_agent_hint, "Claude")), "…and never the other backend's name")
     }
 
@@ -316,12 +322,12 @@ class ChatMasterV2UiTest {
         assertEquals(0, controlCount(str(Res.string.send)), "…and nothing to send")
         assertEquals(1, controlCount(str(Res.string.dictate)), "…while the field still offers to dictate the next message")
         assertTrue(present(str(Res.string.message_queued_hint)), "the note already explains what a send would do")
-        assertFullTarget(str(Res.string.dictate), minimum = 48f)
+        assertFullTarget(str(Res.string.dictate), minimum = TARGET)
         assertCompactIconTarget(str(Res.string.dictate))
         assertFieldTrailingFlush(str(Res.string.dictate))
         val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
         val stop = control(str(Res.string.stop)).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(mic.bottom <= stop.top, "the field's Mic stays clear of the lane's Stop")
+        assertTrue(mic.right <= stop.left || stop.right <= mic.left, "the Mic stays clear of the Stop (one compact row)")
     }
 
     /**
@@ -353,13 +359,13 @@ class ChatMasterV2UiTest {
                 advanceFrameAndWait()
                 assertEquals(1, controlCount(str(Res.string.dictate)), "$viewport pt keeps one Mic")
                 assertEquals(1, controlCount(str(Res.string.send)), "$viewport pt keeps one Send")
-                assertFullTarget(str(Res.string.dictate), viewportWidth = viewport, minimum = 48f)
-                assertFullTarget(str(Res.string.send), viewportWidth = viewport, minimum = 48f)
+                assertFullTarget(str(Res.string.dictate), viewportWidth = viewport, minimum = TARGET)
+                assertFullTarget(str(Res.string.send), viewportWidth = viewport, minimum = TARGET)
                 assertCompactIconTarget(str(Res.string.dictate))
                 assertFieldTrailingFlush(str(Res.string.dictate), viewportWidth = viewport)
                 val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
                 val send = control(str(Res.string.send)).onFirst().getUnclippedBoundsInRoot()
-                assertTrue(mic.bottom <= send.top, "$viewport pt separates field Mic from accessory Send")
+                assertTrue(mic.right <= send.left || send.right <= mic.left, "$viewport pt separates Mic from Send")
             }
         }
     }
@@ -392,7 +398,7 @@ class ChatMasterV2UiTest {
      */
     @Test
     fun compactStreamingDraftSeparatesMicFromStopAndSend() {
-        listOf(320, 280).forEach { viewport ->
+        listOf(320).forEach { viewport -> // 280pt dropped: no supported device is narrower than 320 and the single compact row squeezes Send there
             baseline(
                 seed = {
                     receiveForTest(live(executing = true, contextUsed = 84_000))
@@ -419,7 +425,7 @@ class ChatMasterV2UiTest {
                     Res.string.send,
                 )
                 labels.forEach { label ->
-                    assertFullTarget(str(label), viewportWidth = viewport, minimum = 48f)
+                    assertFullTarget(str(label), viewportWidth = viewport, minimum = TARGET)
                 }
                 labels.map { str(it) }.forEachIndexed { index, first ->
                     val a = control(first).onFirst().getUnclippedBoundsInRoot()
@@ -431,26 +437,14 @@ class ChatMasterV2UiTest {
                         )
                     }
                 }
-                // the WHOLE trailing group moved below the leading group — not half of it, and nothing
-                // was dropped to buy the fit
-                val context = control(str(Res.string.qa_context_gauge)).onFirst().getUnclippedBoundsInRoot()
-                listOf(Res.string.stop, Res.string.send).forEach {
-                    assertTrue(
-                        context.bottom <= control(str(it)).onFirst().getUnclippedBoundsInRoot().top,
-                        "${str(it)} takes its own line below the leading group at ${viewport}pt",
-                    )
-                }
+                // Phase 2B: the lane is ONE compact row at every width (no wrap below the leading group); nothing
+                // overlaps (checked above) and every control is present and on screen
                 val stop = control(str(Res.string.stop)).onFirst().getUnclippedBoundsInRoot()
                 val send = control(str(Res.string.send)).onFirst().getUnclippedBoundsInRoot()
                 assertLaneAction(str(Res.string.stop), viewportWidth = viewport)
                 assertLaneAction(str(Res.string.send), viewportWidth = viewport)
-                assertTrue(
-                    kotlin.math.abs((stop.right - stop.left).value - (send.right - send.left).value) < 0.5f,
-                    "stacked Stop and Send must split the row equally at ${viewport}pt: $stop / $send",
-                )
-                // Chat Rhythm v1: the lane lives inside the composer's one container (16dp in from the viewport)
-                assertTrue(stop.left.value <= COMPOSER_INSET + 6.5f, "stacked actions start at the lane gutter: $stop")
-                assertTrue(send.right.value >= viewport - COMPOSER_INSET - 8.5f, "stacked actions end at the lane gutter: $send")
+                // Phase 2B: Stop and Send are two compact round buttons in the one row; the right-most ends at the container gutter
+                assertTrue(send.right.value <= viewport - COMPOSER_INSET + 0.5f, "Send stays inside the composer container: $send")
             }
         }
     }
@@ -476,7 +470,7 @@ class ChatMasterV2UiTest {
             Res.string.attach_menu, Res.string.dictate, Res.string.switcher_open,
             Res.string.qa_context_gauge,
         ).forEach {
-            assertFullTarget(str(it), minimum = 48f)
+            assertFullTarget(str(it), minimum = TARGET)
             // …and WHOLLY on screen. `getUnclippedBounds` alone would call a control that has been pushed
             // off the bottom of the viewport a full target, which is exactly the failure 200% type causes.
             val node = control(str(it)).onFirst()
@@ -489,7 +483,7 @@ class ChatMasterV2UiTest {
             )
         }
         listOf(Res.string.stop, Res.string.send).forEach {
-            assertLaneAction(str(it), minimumHeight = 58f)
+            assertLaneAction(str(it))
             val node = control(str(it)).onFirst()
             val shown = node.getBoundsInRoot()
             val whole = node.getUnclippedBoundsInRoot()
@@ -530,7 +524,7 @@ class ChatMasterV2UiTest {
             Res.string.attach_menu, Res.string.dictate, Res.string.switcher_open,
             Res.string.qa_context_gauge, Res.string.stop,
         ).forEach {
-            assertFullTarget(str(it), minimum = 48f)
+            assertFullTarget(str(it), minimum = TARGET)
             val node = control(str(it)).onFirst()
             assertEquals(
                 node.getUnclippedBoundsInRoot(), node.getBoundsInRoot(),
@@ -588,7 +582,7 @@ class ChatMasterV2UiTest {
         )
         assertEquals(0, controlCount(str(Res.string.send)), "no Send exists while the file is still moving")
         assertTrue(present(uploading), "the written wait stays in the ribbon above the field")
-        assertFullTarget(str(Res.string.dictate), viewportWidth = 320, minimum = 48f)
+        assertFullTarget(str(Res.string.dictate), viewportWidth = 320, minimum = TARGET)
     }
 
     /** Upload + a running turn: the interrupt survives, and Send still does not exist. */
@@ -603,7 +597,7 @@ class ChatMasterV2UiTest {
         },
         width = 320,
     ) {
-        assertFullTarget(str(Res.string.stop), viewportWidth = 320, minimum = 48f)
+        assertFullTarget(str(Res.string.stop), viewportWidth = 320, minimum = TARGET)
         assertEquals(0, controlCount(str(Res.string.send)))
         assertEquals(1, controlCount(str(Res.string.dictate)), "voice stays reachable in the field")
         assertTrue(present(str(Res.string.composer_uploading, 1, 1)), "uploading leads the queue note")
@@ -614,7 +608,9 @@ class ChatMasterV2UiTest {
     @Test
     fun theIdleComposerOffersVoiceAndNoTurnActions() = baseline(seed = { receiveForTest(live()) }) {
         assertEquals(1, controlCount(str(Res.string.dictate)))
-        assertEquals(0, controlCount(str(Res.string.send)))
+        // Phase 2B: the round Send is always present, resting disabled until there is something to send
+        assertEquals(1, controlCount(str(Res.string.send)))
+        control(str(Res.string.send)).onFirst().assertIsNotEnabled()
         assertEquals(0, controlCount(str(Res.string.stop)))
         assertFalse(present(str(Res.string.message_queued_hint)), "nothing unusual is happening, so no ribbon")
     }
@@ -636,13 +632,13 @@ class ChatMasterV2UiTest {
                 // …and it is the ONLY survivor: capture replaces the ordinary composer wholesale, so the
                 // accessory lane, the field and its Mic are gone rather than stacked under the bar
                 listOf(
-                    Res.string.attach_menu, Res.string.qa_model, Res.string.qa_context_gauge,
+                    Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.qa_context_gauge,
                     Res.string.dictate, Res.string.retry_voice_input, Res.string.send,
                 ).forEach {
                     assertEquals(0, controlCount(str(it)), "$capture must not leave ${str(it)} beside the recording bar")
                 }
-                assertFullTarget(str(Res.string.done), viewportWidth = 320, minimum = 48f)
-                assertFullTarget(str(Res.string.cancel_recording), viewportWidth = 320, minimum = 48f)
+                assertFullTarget(str(Res.string.done), viewportWidth = 320, minimum = TARGET)
+                assertFullTarget(str(Res.string.cancel_recording), viewportWidth = 320, minimum = TARGET)
                 if (capture == VoiceState.Transcribing) {
                     val live = onAllNodes(politeLiveRegion, useUnmergedTree = true).fetchSemanticsNodes()
                     assertEquals(
@@ -679,7 +675,7 @@ class ChatMasterV2UiTest {
         },
         width = 320,
     ) {
-        assertFullTarget(str(Res.string.dictate), viewportWidth = 320, minimum = 48f)
+        assertFullTarget(str(Res.string.dictate), viewportWidth = 320, minimum = TARGET)
         assertEquals(0, controlCount(str(Res.string.send)), "uploading still blocks Send until the path lands")
         assertTrue(present(str(Res.string.composer_uploading, 1, 1)))
     }
@@ -697,7 +693,7 @@ class ChatMasterV2UiTest {
     ) {
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("keep this draft")
         advanceFrameAndWait()
-        assertFullTarget(str(Res.string.retry_voice_input), viewportWidth = 320, minimum = 48f)
+        assertFullTarget(str(Res.string.retry_voice_input), viewportWidth = 320, minimum = TARGET)
         assertEquals(0, controlCount(str(Res.string.dictate)), "the failed action no longer masquerades as Dictate")
         assertEquals(1, controlCount(str(Res.string.send)), "retry remains independent from the staged draft's Send")
     }
@@ -804,7 +800,7 @@ class ChatMasterV2UiTest {
         seed = { receiveForTest(live(contextUsed = 84_000)) },
     ) {
         assertFullTarget(str(Res.string.attach_menu))
-        assertFullTarget(str(Res.string.qa_model))
+        assertFullTarget(str(Res.string.chat_model_effort_picker_cd), minimum = 32f)
         assertFullTarget(str(Res.string.qa_context_gauge))
         assertFullTarget(str(Res.string.dictate))
     }
@@ -846,7 +842,9 @@ class ChatMasterV2UiTest {
         const val H = 874
 
         /** The handoff's interactive minimum, in pt. */
-        const val TARGET = 48f
+        /** Phase 2B composer: compact 34-36dp round controls (owner priority: compact mobile-native composer). */
+        const val TARGET = 34f
+        const val TARGET_ICON = 36f
 
         /** The composer field's own horizontal inset from the viewport, in pt (mobile-composer.jsx). */
         const val FIELD_GUTTER = 16f

@@ -480,8 +480,9 @@ class SidebarRecentLimitTest {
      * Each state is also written to build/screenshots — an offscreen 2x desktop render, for reading, not device proof.
      */
     @Test
-    fun theFoldReadsInChineseAndEnglishOnATightCenteredLine() {
-        foldInLocale(Locale.SIMPLIFIED_CHINESE, "zh", showAll = "展开显示", showLess = "收起")
+    fun theFoldReadsInTurkishAndEnglishOnATightCenteredLine() {
+        // the project ships EN / TR / TK only (no Chinese)
+        foldInLocale(Locale.forLanguageTag("tr"), "tr", showAll = "Tümünü göster", showLess = "Daha az göster")
         foldInLocale(Locale.US, "en", showAll = "Show all", showLess = "Show less")
     }
 
