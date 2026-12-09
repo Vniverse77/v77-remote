@@ -1,6 +1,7 @@
 package dev.ccpocket.app.ui.fleet
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import dev.ccpocket.app.data.ConnPhase
 import dev.ccpocket.app.data.FleetRuntime
 import dev.ccpocket.app.data.PocketRepository
@@ -193,6 +194,54 @@ fun PocketRepository.refreshFleetTmux() {
     if (fleet != null) fleet.refreshAllTmux() else refreshTmux()
 }
 
+/** The live repository for [accountId] (primary or satellite), or `this` in single-repo / demo mode. */
+fun PocketRepository.fleetRepoFor(accountId: String): PocketRepository? {
+    if (demoMode.value) return this
+    val fleet = FleetRuntime.forPrimary(this)
+    if (fleet != null) return fleet.repoFor(accountId)
+    return this.takeIf { paired.value?.accountId == accountId || paired.value == null }
+}
+
+/** True when [accountId]'s daemon advertises 0.4 agent launch (`agentLaunchVersion >= 1`). */
+fun PocketRepository.fleetSupportsAgentLaunch(accountId: String): Boolean {
+    if (demoMode.value) return supportsAgentLaunch
+    return fleetRepoFor(accountId)?.supportsAgentLaunch == true
+}
+
+/** Human display name for [accountId] across the fleet. */
+fun PocketRepository.fleetMachineName(accountId: String): String =
+    fleetMachines().firstOrNull { it.accountId == accountId }?.name
+        ?: pairedList.firstOrNull { it.accountId == accountId }?.displayName()
+        ?: paired.value?.displayName()
+        ?: accountId
+
+/**
+ * Start a session on [accountId] via the 0.4 [dev.ccpocket.protocol.SessionStart] contract.
+ * On success, refreshes that machine's tmux session list and opens the new session's chat.
+ */
+suspend fun PocketRepository.startFleetAgentSession(
+    accountId: String,
+    agent: String,
+    dir: String,
+    model: String? = null,
+    name: String? = null,
+): dev.ccpocket.protocol.SessionStartResult {
+    val targetRepo = fleetRepoFor(accountId)
+        ?: return dev.ccpocket.protocol.SessionStartResult("", ok = false, error = "computer offline")
+    val result = targetRepo.startAgentSession(agent = agent, dir = dir, model = model, name = name)
+    if (result.ok && !result.sessionRef.isNullOrBlank()) {
+        val ref = result.sessionRef!!
+        val found = targetRepo.awaitStartedTmuxSession(ref)
+        if (found != null) {
+            if (demoMode.value) DemoFleet.addTmux(accountId, found)
+            openFleetTmux(accountId, found)
+        } else {
+            refreshFleetTmux()
+        }
+    }
+    return result
+}
+
 /**
  * Approvals waiting across every live link. Each daemon snapshot is account-wide, so this stays complete
  * even when a bridge-created conversation has no ordinary session row and its push never reached the phone.
@@ -303,7 +352,15 @@ object DemoFleet {
         ),
     )
 
-    fun tmuxFor(accountId: String): List<TmuxSession> = demoTmux[accountId].orEmpty()
+    private val extraDemoTmux = mutableStateMapOf<String, List<TmuxSession>>()
+
+    fun tmuxFor(accountId: String): List<TmuxSession> =
+        extraDemoTmux[accountId].orEmpty() + demoTmux[accountId].orEmpty()
+
+    fun addTmux(accountId: String, session: TmuxSession) {
+        val prev = extraDemoTmux[accountId].orEmpty().filterNot { it.id == session.id }
+        extraDemoTmux[accountId] = listOf(session) + prev
+    }
 
     fun attention(): List<AttentionEntry> = allAttention.filterNot { it.askId in resolved }
 

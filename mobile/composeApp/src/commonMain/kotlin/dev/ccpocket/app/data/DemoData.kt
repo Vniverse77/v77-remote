@@ -1,10 +1,12 @@
 package dev.ccpocket.app.data
 
 import dev.ccpocket.app.epochMillis
+import dev.ccpocket.protocol.AgentInfo
 import dev.ccpocket.protocol.ChatRole
 import dev.ccpocket.protocol.CommandSource
 import dev.ccpocket.protocol.DirectoryEntry
 import dev.ccpocket.protocol.HistoryMessage
+import dev.ccpocket.protocol.ProjectEntry
 import dev.ccpocket.protocol.SessionSummary
 import dev.ccpocket.protocol.SlashCommand
 
@@ -126,5 +128,84 @@ object DemoData {
         "Got it. ",
         "Here's what I'd do:\n\n1. Make the change in the relevant module\n2. Add a small test\n3. Run the build to confirm\n\n",
         "Should I go ahead?",
+    )
+
+    /** Sample 0.4 agent catalog for Demo mode and previews. */
+    fun agentCatalog(): List<AgentInfo> = listOf(
+        AgentInfo(
+            id = "claude",
+            displayName = "Claude",
+            installed = true,
+            version = "2.1.4",
+            loggedIn = true,
+            account = "Claude Pro subscription",
+            models = listOf("claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5"),
+            defaultModel = "claude-sonnet-4-6",
+        ),
+        AgentInfo(
+            id = "codex",
+            displayName = "Codex",
+            installed = true,
+            version = "0.42.0",
+            loggedIn = true,
+            account = "ChatGPT Plus subscription",
+            models = listOf("gpt-5.4", "gpt-5.3-codex", "o4-mini"),
+            defaultModel = "gpt-5.4",
+        ),
+        AgentInfo(
+            id = "agy",
+            displayName = "Antigravity",
+            installed = true,
+            version = "1.8.0",
+            loggedIn = true,
+            account = "Google account",
+            models = listOf("gemini-4-neon", "gemini-3.5-pro", "gemini-3.5-flash"),
+            defaultModel = "gemini-4-neon",
+        ),
+        AgentInfo(
+            id = "grok",
+            displayName = "Grok",
+            installed = false,
+            installHint = "npm install -g @xai/grok-cli",
+        ),
+    )
+
+    /** Sample 0.4 recent project history for Demo mode and previews. */
+    fun projectHistory(): List<ProjectEntry> = listOf(
+        ProjectEntry(
+            path = "/home/vniverse/projects/v77-remote",
+            name = "v77-remote",
+            lastUsedEpochMs = ago(4 * MIN),
+            agents = listOf("claude", "agy"),
+            threadCount = 12,
+        ),
+        ProjectEntry(
+            path = "/home/vniverse/projects/relay-core",
+            name = "relay-core",
+            lastUsedEpochMs = ago(45 * MIN),
+            agents = listOf("claude", "codex"),
+            threadCount = 5,
+        ),
+        ProjectEntry(
+            path = "/home/vniverse/projects/v77-web",
+            name = "v77-web",
+            lastUsedEpochMs = ago(3 * HOUR),
+            agents = listOf("agy"),
+            threadCount = 3,
+        ),
+        ProjectEntry(
+            path = "/home/vniverse/projects/notes-cli",
+            name = "notes-cli",
+            lastUsedEpochMs = ago(26 * HOUR),
+            agents = listOf("codex"),
+            threadCount = 2,
+        ),
+        ProjectEntry(
+            path = "/home/vniverse/dotfiles",
+            name = "dotfiles",
+            lastUsedEpochMs = ago(4 * DAY),
+            agents = listOf("claude"),
+            threadCount = 1,
+        ),
     )
 }

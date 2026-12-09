@@ -208,8 +208,19 @@ import dev.ccpocket.protocol.ActivatePreset
 import dev.ccpocket.protocol.DeletePreset
 import dev.ccpocket.protocol.FetchAuthStatus
 import dev.ccpocket.protocol.FetchModels
+import dev.ccpocket.protocol.AGENT_LAUNCH_VERSION
 import dev.ccpocket.protocol.AGENT_WIRE_AGY
+import dev.ccpocket.protocol.AgentCatalog
+import dev.ccpocket.protocol.AgentCatalogGet
+import dev.ccpocket.protocol.AgentInfo
 import dev.ccpocket.protocol.DAEMON_SUPPORTED_AGENT_WIRES
+import dev.ccpocket.protocol.ProjectEntry
+import dev.ccpocket.protocol.ProjectHistory
+import dev.ccpocket.protocol.ProjectHistoryGet
+import dev.ccpocket.protocol.SessionSetModel
+import dev.ccpocket.protocol.SessionSetModelResult
+import dev.ccpocket.protocol.SessionStart
+import dev.ccpocket.protocol.SessionStartResult
 import dev.ccpocket.protocol.ClientCaps
 import dev.ccpocket.protocol.FetchPresets
 import dev.ccpocket.protocol.ModelsList
@@ -1225,6 +1236,145 @@ class PocketRepository(
     val tmuxLiveStates = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxAgentState>()
     /** A tapped agent row whose conversation id the daemon could not tell yet (the agent runs without `--resume`). */
     val tmuxUnresolved = mutableStateOf<String?>(null)
+
+    // ── V77 Remote 0.4: agent catalog, project history, session start/setModel ──────────────────────
+    /** DaemonInfo.agentLaunchVersion on this connection (0 = absent / older daemon). */
+    val daemonAgentLaunchVersion = mutableStateOf(0)
+    /** True when this daemon advertises 0.4 agent launch and this binding is allowed to use it. */
+    val supportsAgentLaunch: Boolean
+        get() = daemonAgentLaunchVersion.value >= AGENT_LAUNCH_VERSION &&
+            (demoMode.value || paired.value == null || paired.value?.role == BindingRole.OWNER)
+    /** Known coding agents on the active computer (from [AgentCatalog]). */
+    val agentCatalog = mutableStateListOf<AgentInfo>()
+    val agentCatalogLoading = mutableStateOf(false)
+    val agentCatalogLoaded = mutableStateOf(false)
+    /** Recent projects across agents on the active computer (from [ProjectHistory], newest first). */
+    val projectHistory = mutableStateListOf<ProjectEntry>()
+    val projectHistoryLoading = mutableStateOf(false)
+    val projectHistoryLoaded = mutableStateOf(false)
+    /** Non-null accountId when the post-pairing agent onboarding screen should be displayed. */
+    val showAgentOnboardingFor = mutableStateOf<String?>(null)
+    private var agentCatalogTimeoutJob: Job? = null
+    private var projectHistoryTimeoutJob: Job? = null
+    private var sessionStartSeq = 0L
+    private val pendingSessionStarts = HashMap<String, kotlinx.coroutines.CompletableDeferred<SessionStartResult>>()
+    private val pendingSessionSetModels = LinkedHashMap<String, kotlinx.coroutines.CompletableDeferred<SessionSetModelResult>>()
+
+    fun hasSeenAgentOnboarding(accountId: String): Boolean =
+        SecureStore.getString(K_AGENT_ONBOARDING_SEEN_PREFIX + accountId) == "1"
+
+    fun markAgentOnboardingSeen(accountId: String) {
+        SecureStore.putString(K_AGENT_ONBOARDING_SEEN_PREFIX + accountId, "1")
+        if (showAgentOnboardingFor.value == accountId) showAgentOnboardingFor.value = null
+    }
+
+    fun openAgentOnboarding(accountId: String? = paired.value?.accountId) {
+        val id = accountId ?: if (demoMode.value) "demo-mbp" else return
+        showAgentOnboardingFor.value = id
+        val targetRepo = FleetRuntime.forPrimary(this)?.repoFor(id) ?: this
+        targetRepo.refreshAgentCatalog()
+        targetRepo.refreshProjectHistory()
+    }
+
+    fun refreshAgentCatalog() {
+        if (!supportsAgentLaunch) return
+        agentCatalogLoading.value = true
+        agentCatalogTimeoutJob?.cancel()
+        agentCatalogTimeoutJob = scope.launch {
+            delay(5_000)
+            agentCatalogLoading.value = false
+        }
+        scope.launch { runCatching { send(AgentCatalogGet) } }
+    }
+
+    fun refreshProjectHistory(limit: Int = 50) {
+        if (!supportsAgentLaunch) return
+        val clamped = limit.coerceIn(1, 200)
+        projectHistoryLoading.value = true
+        projectHistoryTimeoutJob?.cancel()
+        projectHistoryTimeoutJob = scope.launch {
+            delay(6_000)
+            projectHistoryLoading.value = false
+        }
+        scope.launch { runCatching { send(ProjectHistoryGet(limit = clamped)) } }
+    }
+
+    /**
+     * Start (or resume) a coding agent session via the 0.4 contract. Never sends to an older daemon.
+     * On `ok = true`, caller refreshes tmux sessions and opens `sessionRef`.
+     */
+    suspend fun startAgentSession(
+        agent: String,
+        dir: String,
+        model: String? = null,
+        name: String? = null,
+        resume: String? = null,
+        keepAlive: Boolean = true,
+    ): SessionStartResult {
+        val reqId = "ss-${++sessionStartSeq}-${epochMillis()}"
+        if (!supportsAgentLaunch) {
+            return SessionStartResult(requestId = reqId, ok = false, error = "unsupported")
+        }
+        val deferred = kotlinx.coroutines.CompletableDeferred<SessionStartResult>()
+        pendingSessionStarts[reqId] = deferred
+        return try {
+            val sent = runCatching {
+                send(
+                    SessionStart(
+                        requestId = reqId,
+                        agent = agent,
+                        dir = dir,
+                        name = name,
+                        model = model,
+                        resume = resume,
+                        keepAlive = keepAlive,
+                    ),
+                )
+            }
+            if (sent.isFailure) {
+                SessionStartResult(requestId = reqId, ok = false, error = sent.exceptionOrNull()?.message ?: "launch failed")
+            } else {
+                withTimeoutOrNull(22_000L) { deferred.await() }
+                    ?: SessionStartResult(requestId = reqId, ok = false, error = "timeout")
+            }
+        } finally {
+            pendingSessionStarts.remove(reqId)
+        }
+    }
+
+    /** Change a running session's model (and optionally agent) via the 0.4 contract. One in flight per [sessionRef]. */
+    suspend fun setSessionModel(sessionRef: String, model: String, agent: String? = null): SessionSetModelResult {
+        if (!supportsAgentLaunch) return SessionSetModelResult(ok = false, error = "unsupported")
+        if (sessionRef in pendingSessionSetModels) return SessionSetModelResult(ok = false, error = "busy")
+        val deferred = kotlinx.coroutines.CompletableDeferred<SessionSetModelResult>()
+        pendingSessionSetModels[sessionRef] = deferred
+        return try {
+            val sent = runCatching { send(SessionSetModel(sessionRef = sessionRef, model = model, agent = agent)) }
+            if (sent.isFailure) {
+                SessionSetModelResult(ok = false, error = sent.exceptionOrNull()?.message ?: "failed")
+            } else {
+                withTimeoutOrNull(12_000L) { deferred.await() }
+                    ?: SessionSetModelResult(ok = false, error = "timeout")
+            }
+        } finally {
+            pendingSessionSetModels.remove(sessionRef)
+        }
+    }
+
+    /** Refresh tmux sessions and locate [sessionRef] (retrying briefly until resolved). */
+    suspend fun awaitStartedTmuxSession(sessionRef: String, timeoutMs: Long = 6_000L): dev.ccpocket.protocol.TmuxSession? {
+        refreshTmux()
+        var found = tmuxSessions.firstOrNull { it.id == sessionRef }
+        if (found != null && found.sessionId != null) return found
+        val deadline = epochMillis() + timeoutMs
+        while (epochMillis() < deadline) {
+            delay(500)
+            found = tmuxSessions.firstOrNull { it.id == sessionRef }
+            if (found != null && found.sessionId != null) return found
+            refreshTmux()
+        }
+        return tmuxSessions.firstOrNull { it.id == sessionRef }
+    }
     /** Remembered target session while opening across machines before the fresh TmuxSessions list lands. */
     private val openingTmuxSession = mutableStateOf<dev.ccpocket.protocol.TmuxSession?>(null)
     /** Last typed text dispatched via SendTmux, kept briefly so a dialog refusal can restore it in the composer. */
@@ -3318,6 +3468,16 @@ class PocketRepository(
         // per-daemon truth too: the next machine's skills/plugins are a fresh fetch (issue #132)
         skillCatalogDeadline?.cancel()
         skillCatalog.value = null; skillCatalogLoading.value = false; skillCatalogUnavailable.value = false
+        agentCatalogTimeoutJob?.cancel(); agentCatalogTimeoutJob = null
+        projectHistoryTimeoutJob?.cancel(); projectHistoryTimeoutJob = null
+        pendingSessionStarts.values.forEach { it.complete(SessionStartResult("", ok = false, error = "disconnected")) }
+        pendingSessionStarts.clear()
+        pendingSessionSetModels.values.forEach { it.complete(SessionSetModelResult(ok = false, error = "disconnected")) }
+        pendingSessionSetModels.clear()
+        daemonAgentLaunchVersion.value = 0
+        agentCatalog.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
+        projectHistory.clear(); projectHistoryLoading.value = false; projectHistoryLoaded.value = false
+        showAgentOnboardingFor.value = null
         // per-daemon truth as well: the schedule list (cancel would send this machine's ids to the next one,
         // and a next daemon too old to answer would leave "loaded" pinned on these rows), the usage snapshot,
         // the archive rows (restore would target this machine's paths) and the filesystem roots (#176)
@@ -3845,6 +4005,9 @@ class PocketRepository(
         daemonAgentsKnown = true // #276: demo asserts a current daemon's caps — the guard may act on them
         daemonUsageAgentFilter.value = true // a current daemon honors the usage filter (issue #258)
         daemonOwnsPromptRecovery = true // demo emulates the current daemon's prompt-lifecycle contract
+        daemonAgentLaunchVersion.value = AGENT_LAUNCH_VERSION
+        replace(agentCatalog, DemoData.agentCatalog()); agentCatalogLoaded.value = true; agentCatalogLoading.value = false
+        replace(projectHistory, DemoData.projectHistory()); projectHistoryLoaded.value = true; projectHistoryLoading.value = false
         demoAsked = false
         sessionActive.value = true
         replace(slashCommands, DemoData.commands())
@@ -3947,6 +4110,26 @@ class PocketRepository(
             is FileChunk -> if (frame.last) {
                 handle(FileUploaded(frame.convoId, frame.captureId, path = ".ccpocket/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
             }
+            is AgentCatalogGet -> handle(AgentCatalog(DemoData.agentCatalog()))
+            is ProjectHistoryGet -> handle(ProjectHistory(DemoData.projectHistory().take(frame.limit.coerceIn(1, 200))))
+            is SessionStart -> {
+                val slug = frame.dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { "session" }
+                val ref = "${frame.agent}:$slug-${++demoNewOpens}"
+                val newSession = dev.ccpocket.protocol.TmuxSession(
+                    id = ref,
+                    label = frame.name ?: "${frame.agent.replaceFirstChar { it.uppercase() }} · $slug",
+                    socket = frame.agent,
+                    session = "$slug-$demoNewOpens",
+                    agent = frame.agent,
+                    cwd = frame.dir,
+                    sessionId = "demo-started-$demoNewOpens",
+                    workdir = frame.dir,
+                    state = dev.ccpocket.protocol.TmuxAgentState(model = frame.model, modelId = frame.model),
+                )
+                tmuxSessions.add(0, newSession)
+                handle(SessionStartResult(requestId = frame.requestId, ok = true, sessionRef = ref))
+            }
+            is SessionSetModel -> handle(SessionSetModelResult(ok = true))
             else -> {} // CloseSession / SwitchDirectory / AudioCancel / FileUploadCancel — nothing to echo
         }
     }
@@ -4164,6 +4347,25 @@ class PocketRepository(
                 f.items.forEach { s ->
                     s.state?.let { st -> if (tmuxLiveStates[s.id] != st) tmuxLiveStates[s.id] = st }
                 }
+            }
+            is AgentCatalog -> {
+                agentCatalogTimeoutJob?.cancel(); agentCatalogTimeoutJob = null
+                replace(agentCatalog, f.agents)
+                agentCatalogLoading.value = false
+                agentCatalogLoaded.value = true
+            }
+            is ProjectHistory -> {
+                projectHistoryTimeoutJob?.cancel(); projectHistoryTimeoutJob = null
+                replace(projectHistory, f.projects)
+                projectHistoryLoading.value = false
+                projectHistoryLoaded.value = true
+            }
+            is SessionStartResult -> {
+                pendingSessionStarts.remove(f.requestId)?.complete(f)
+            }
+            is SessionSetModelResult -> {
+                val firstKey = pendingSessionSetModels.keys.firstOrNull()
+                if (firstKey != null) pendingSessionSetModels.remove(firstKey)?.complete(f)
             }
             is dev.ccpocket.protocol.TmuxScreen -> {
                 if (tmuxScreens[f.id] != f) tmuxScreens[f.id] = f
@@ -4457,6 +4659,19 @@ class PocketRepository(
                 // the advertisement (an older daemon without the list is asked when a surface opens), never for a
                 // daemon that lacks the agent, and cheap on the daemon side (its own reuse window answers from memory).
                 if ("codex" in f.supportedAgents && supportsAgent(AgentKind.CODEX)) fetchModels(AgentKind.CODEX)
+                // V77 Remote 0.4: agent launch contract (docs/dev/protocol-04.md)
+                val prevLaunchVersion = daemonAgentLaunchVersion.value
+                daemonAgentLaunchVersion.value = f.agentLaunchVersion
+                if (supportsAgentLaunch) {
+                    if (prevLaunchVersion < AGENT_LAUNCH_VERSION || !agentCatalogLoaded.value) {
+                        refreshAgentCatalog()
+                        refreshProjectHistory()
+                    }
+                    val accId = paired.value?.accountId
+                    if (pinnedTo == null && !demoMode.value && accId != null && !hasSeenAgentOnboarding(accId)) {
+                        showAgentOnboardingFor.value = accId
+                    }
+                }
             }
             // #219 identity guard: a SessionLive that fails [acceptsSessionLive] is a BACKGROUND
             // conversation's announce (turn start / relaunch / mode expiry, fanned out because this
@@ -9383,6 +9598,7 @@ class PocketRepository(
                 NonSessionRequest.OTHER, ListDirectories::class, ListSessions::class, ListManagedSessions::class,
                 ListArchivedSessions::class, ListPathEntries::class, FetchModels::class, FetchAuthStatus::class,
                 FetchPresets::class, SetPushPrefs::class, SetApprovalPrefs::class,
+                AgentCatalogGet::class, ProjectHistoryGet::class, SessionStart::class, SessionSetModel::class,
             )
         }
 
@@ -9516,6 +9732,7 @@ class PocketRepository(
         const val K_VOICE_AFTER_DICTATION = "voice_after_dictation" // SecureStore: "send" = ✓ refines then sends (voice input v2); anything else = into the composer
         const val K_VOICE_REFINE_ACK = "voice_refine_ack"     // SecureStore flag: "1" = the voice-refine disclosure was accepted on this device
         const val K_FILES_HIDDEN_PREFIX = "files_show_hidden:" // SecureStore: "files_show_hidden:<workdir>" → "1" = 文件浏览显示 . 开头的隐藏项
+        const val K_AGENT_ONBOARDING_SEEN_PREFIX = "agent_onboarding_seen:" // SecureStore: "agent_onboarding_seen:<accountId>" → "1" (V77 0.4)
         const val FILE_TREE_LIMIT = 2_000                      // 文件浏览每层的条目上限（= daemon listPathEntries 的硬上限）
         const val FONT_SCALE_MIN = 0.85f                       // smallest chat text scale (Settings slider lower bound)
         const val FONT_SCALE_MAX = 1.4f                        // largest chat text scale (eye-comfort upper bound)
