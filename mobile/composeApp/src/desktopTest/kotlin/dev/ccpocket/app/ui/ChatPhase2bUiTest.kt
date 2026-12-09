@@ -1,5 +1,13 @@
 package dev.ccpocket.app.ui
 
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -651,6 +659,88 @@ class ChatPhase2bUiTest {
         } finally {
             scope.cancel()
             Locale.setDefault(prevLocale)
+        }
+    }
+
+    // ── Phase 2D screenshots (V77_2D_SHOTS=/abs/dir) ──────────────────────────────────────────────
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun render2dScreenshots() {
+        val dir = System.getenv("V77_2D_SHOTS") ?: return
+        val out = File(dir).apply { mkdirs() }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val now = dev.ccpocket.app.epochMillis()
+        fun catalogRepo(chat: Boolean) = PocketRepository(scope, demoAccount()).apply {
+            enterDemo()
+            if (chat) seedRichChat(this, withScrollableOverflow = false)
+            receiveForTest(dev.ccpocket.protocol.DaemonInfo(agentLaunchVersion = dev.ccpocket.protocol.AGENT_LAUNCH_VERSION))
+            receiveForTest(
+                dev.ccpocket.protocol.AgentCatalog(
+                    listOf(
+                        dev.ccpocket.protocol.AgentInfo("claude", "Claude", true, "2.1.4", true, "Claude Pro subscription"),
+                        dev.ccpocket.protocol.AgentInfo("codex", "Codex", true, "0.42.0", false),
+                        dev.ccpocket.protocol.AgentInfo("agy", "Antigravity", true, "1.8.0", true, "Google account"),
+                        dev.ccpocket.protocol.AgentInfo("grok", "Grok", false, installHint = "install the Grok Build CLI: https://x.ai/cli"),
+                    ),
+                ),
+            )
+            receiveForTest(
+                dev.ccpocket.protocol.ProjectHistory(
+                    listOf(
+                        dev.ccpocket.protocol.ProjectEntry("/home/alex/projects/cloud-api", "cloud-api", now - 300_000L, listOf("claude", "agy"), 12),
+                        dev.ccpocket.protocol.ProjectEntry("/home/alex/projects/web-console", "web-console", now - 3 * 3_600_000L, listOf("codex"), 4),
+                    ),
+                ),
+            )
+        }
+        fun shot(name: String, w: Int, h: Int, scale: Float, cls: LayoutDeviceClass, content: @androidx.compose.runtime.Composable () -> Unit) {
+            val scene = ImageComposeScene(width = (w * scale).toInt(), height = (h * scale).toInt(), density = Density(scale)) {
+                PocketTheme(dark = true) {
+                    WideLayoutScope(Modifier.fillMaxSize().background(Tok.base), policy = WideLayoutPolicy(cls)) { content() }
+                }
+            }
+            try {
+                Snapshot.sendApplyNotifications(); scene.render(0L)
+                Snapshot.sendApplyNotifications(); scene.render(250_000_000L)
+                Snapshot.sendApplyNotifications()
+                val png = scene.render(350_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")
+                File(out, name).writeBytes(png.bytes)
+            } finally { scene.close() }
+        }
+        val agents = catalogRepo(false).agentCatalog.toList().map {
+            if (it.id == "claude") it.copy(models = listOf("opus-5-5", "sonnet-5-5", "haiku-5")) else it
+        }
+        val big = LayoutDeviceClass.LARGE_SCREEN
+        val phone = LayoutDeviceClass.PHONE
+        try {
+            shot("2d-home-desktop-1440.png", 1440, 900, 1f, big) { ContentRouter(catalogRepo(true)) }
+            shot("2d-home-phone-390.png", 390, 844, 2f, phone) { dev.ccpocket.app.ui.tmux.SessionsHomeScreen(catalogRepo(false)) }
+            shot("2d-chat-phone-390.png", 390, 844, 2f, phone) { ChatScreen(catalogRepo(true)) }
+            shot("2d-newsession-desktop-1440.png", 1440, 900, 1f, big) {
+                Box(Modifier.fillMaxSize()) {
+                    ContentRouter(catalogRepo(true))
+                    NewAgentSessionContent(computerName = "workstation-01", agents = agents, projects = catalogRepo(false).projectHistory.toList())
+                }
+            }
+            shot("2d-newsession-phone-390.png", 390, 844, 2f, phone) {
+                NewAgentSessionContent(computerName = "workstation-01", agents = agents, projects = catalogRepo(false).projectHistory.toList())
+            }
+            shot("2d-settings-providers-desktop-1440.png", 1440, 900, 1f, big) { SettingsShell(catalogRepo(false), {}, SettingsPage.PROVIDERS) }
+            shot("2d-settings-usage-desktop-1440.png", 1440, 900, 1f, big) { SettingsShell(catalogRepo(false), {}, SettingsPage.SCHEDULED) }
+            shot("2d-settings-providers-phone-390.png", 390, 844, 2f, phone) { SettingsShell(catalogRepo(false), {}, SettingsPage.PROVIDERS) }
+        } finally { scope.cancel() }
+        // right-click menu: needs real pointer input, so run it in the test harness
+        androidx.compose.ui.test.runDesktopComposeUiTest(1440, 900) {
+            val r = catalogRepo(true)
+            setContent { PocketTheme(dark = true) { WideLayoutScope(policy = WideLayoutPolicy(big)) { ContentRouter(r) } } }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            onAllNodesWithText("Antigravity RC", useUnmergedTree = true).onFirst().performMouseInput { rightClick() }
+            waitForIdle()
+            val img = onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureToImage().asSkiaBitmap()
+            val data = org.jetbrains.skia.Image.makeFromBitmap(img).encodeToData(EncodedImageFormat.PNG)!!
+            File(out, "2d-context-menu-desktop-1440.png").writeBytes(data.bytes)
         }
     }
 }

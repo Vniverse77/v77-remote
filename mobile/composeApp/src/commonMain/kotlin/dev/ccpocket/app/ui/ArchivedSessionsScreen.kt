@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
  *  - a running archived session keeps its green dot: archived ≠ stopped.
  */
 @Composable
-internal fun ArchivedSessionsScreen(repo: PocketRepository, onBack: () -> Unit, embedded: Boolean = false) {
+internal fun ArchivedSessionsScreen(repo: PocketRepository, embedded: Boolean = false, onBack: () -> Unit) {
     LaunchedEffect(Unit) { repo.listArchivedSessions() }
     val rows = repo.archivedSessions.toList()
     // #257: a full-screen route off Sessions — without its own handler the Android back gesture fell

@@ -79,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 // ════════════════════════════════════════════════════════════════════
 
 @Composable
-fun WorktreesScreen(repo: PocketRepository, onOpenSessionHere: (String) -> Unit, onBack: () -> Unit, embedded: Boolean = false) {
+fun WorktreesScreen(repo: PocketRepository, onOpenSessionHere: (String) -> Unit, embedded: Boolean = false, onBack: () -> Unit) {
     if (!embedded) dev.ccpocket.app.SystemBackHandler(enabled = true) { onBack() }
     val list = repo.worktrees.value
     // newest linked checkout first, main pinned on top (#294 真机反馈: fresh worktrees sank to the bottom)
