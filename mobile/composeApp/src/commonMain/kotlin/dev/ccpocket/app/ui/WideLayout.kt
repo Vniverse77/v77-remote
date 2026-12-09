@@ -176,7 +176,7 @@ internal fun ContentRouter(
     var settingsOpen by remember { mutableStateOf(false) }
     val shortcutFocus = remember { FocusRequester() }
     val shortcutScope = rememberCoroutineScope()
-    if (wide) LaunchedEffect(Unit) { runCatching { shortcutFocus.requestFocus() } }
+    if (wide && !chatOpen) LaunchedEffect(Unit) { runCatching { shortcutFocus.requestFocus() } }
     if (wide && settingsOpen) {
         Box(Modifier.fillMaxSize().background(Tok.base)) { SettingsScreen(repo, onBack = { settingsOpen = false }) }
         return

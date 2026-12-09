@@ -352,10 +352,8 @@ class DesktopShellSidebarUiTest {
         assertPresent("dev-laptop")
         assertPresent("Stream parser refactor")
         assertPresent("Audit CLI exit codes")
-        assertPresent("CC")
-        assertPresent("AG")
-        assertPresent("CX")
-        assertPresent("GR")
+        // agents are the real brand logos now (AgentLogo), not 2-letter text pills
+        for (pill in listOf("CC", "AG", "CX", "GR")) assertFalse(present(pill), "no text pill $pill")
 
         // Phone/web sidebar never renders desktop window controls
         assertTrue(onAllNodes(hasTestTag("titlebar-close")).fetchSemanticsNodes().isEmpty())
