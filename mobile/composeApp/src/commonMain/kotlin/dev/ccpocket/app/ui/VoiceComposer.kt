@@ -149,7 +149,11 @@ fun ComposerField(
         )
         if (state.text.isEmpty()) {
             Text(
-                placeholder, color = Tok.muted, fontSize = 15.sp, maxLines = 1,
+                placeholder,
+                color = Tok.muted,
+                fontSize = 14.5.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 14.dp, end = textEndInset),
             )
         }

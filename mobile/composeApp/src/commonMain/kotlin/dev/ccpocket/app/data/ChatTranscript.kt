@@ -220,6 +220,8 @@ class ChatTranscript {
                     // gets a RESULT too (issue #332), and appending a second row for it would show the
                     // same call twice. The taskId match is what makes this an update: an ordinary START
                     // card has carried its toolUseId since the beginning (see the `else` branch below).
+                    val startedAt = (f.toolUseId ?: card.taskId)?.let { ProcessStepClock.seen(stepClockKeyOf(it)) }
+                    val elapsedSec = startedAt?.let { ((epochMillis() - it) / 1000L).toInt().coerceAtLeast(1) }
                     messages[i] = card.copy(
                         ok = f.ok,
                         // a bare outcome frame (#380 live folding) carries no output: keep what the card has
@@ -228,6 +230,7 @@ class ChatTranscript {
                         // an image-bearing RESULT are different frames, and only one of them speaks here
                         images = f.images.takeIf { it.isNotEmpty() }?.let(::decodeImages) ?: card.images,
                         imageRefs = if (f.images.isNotEmpty()) decodeImageRefs(f.images) else card.imageRefs,
+                        durationSeconds = card.durationSeconds ?: elapsedSec,
                     )
                 }
             }

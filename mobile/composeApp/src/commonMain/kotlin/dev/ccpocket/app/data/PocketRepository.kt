@@ -455,6 +455,8 @@ sealed interface ChatItem {
         /** This row's transcript cursor when it was replayed (`HistoryMessage.seq`) — where the daemon can read
          *  a previewed picture's full version back from. Null on a card that only ever arrived live. */
         val seq: Long? = null,
+        /** Elapsed wall-clock seconds for this tool call when observed live or provided by history/demo data. */
+        val durationSeconds: Int? = null,
     ) : ChatItem
     data class Sys(val text: String, val isError: Boolean = true) : ChatItem
     data class RuleChip(val rule: String) : ChatItem // "Always allowing X this session" confirmation
@@ -1408,6 +1410,11 @@ class PocketRepository(
     fun tmuxModelRaw(id: String): String? {
         val picked = tmuxModelPicked[id] ?: return model.value
         return if (picked.second == model.value) picked.first else model.value
+    }
+    /** Record a model chosen via protocol 0.4 [SessionSetModel] so the composer chip reflects it immediately. */
+    fun noteTmuxModelPicked(id: String, modelArg: String) {
+        val arg = modelArg.trim()
+        if (arg.isNotEmpty()) tmuxModelPicked[id] = arg to model.value
     }
     /** Last owner-only switch outcome per tmux session (SetTmuxModel / SetTmuxMode reply); `error` is shown by the UI. */
     val tmuxSwitchResult = androidx.compose.runtime.mutableStateMapOf<String, dev.ccpocket.protocol.TmuxStateReply>()

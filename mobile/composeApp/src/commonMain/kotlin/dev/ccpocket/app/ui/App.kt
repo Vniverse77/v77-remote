@@ -1625,28 +1625,43 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
     val tmuxId = tmuxSession?.id
     val tmuxLiveState = if (tmuxSession != null) dev.ccpocket.app.ui.tmux.rememberTmuxLiveState(repo, tmuxSession) else null
     var tmuxSheet by remember(tmuxId) { mutableStateOf(dev.ccpocket.app.ui.tmux.TmuxSheet.NONE) }
+    var chatToast by remember { mutableStateOf<dev.ccpocket.app.ui.chat.ChatToast?>(null) }
+    var toastSeq by remember { mutableStateOf(0L) }
+    val showToast: (String, Boolean) -> Unit = { msg, err ->
+        toastSeq++
+        chatToast = dev.ccpocket.app.ui.chat.ChatToast(msg, isError = err, seq = toastSeq)
+    }
+    val stubNoticeFmt = stringResource(Res.string.chat_stub_coming_soon, "%s")
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             val machineName = repo.paired.value?.displayName()
             val tmuxLive = tmuxLiveState?.value
+            val projectName = (repo.workdir.value ?: tmuxSession?.workdir ?: tmuxSession?.cwd)
+                ?.let(::folderName)?.takeIf { it.isNotBlank() }
             val modelLabel = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
-            val headerSubtitle = if (tmuxSession != null) {
-                // the model lives in the composer chip; the header only names the computer
+            val headerSubtitle = if (projectName != null) {
+                null
+            } else if (tmuxSession != null) {
                 machineName?.trim()?.takeIf { it.isNotEmpty() }
             } else {
                 listOfNotNull(
                     machineName?.takeIf { it.isNotBlank() },
                     modelLabel.takeIf { it.isNotBlank() },
-                    repo.workdir.value?.let(::folderName)?.takeIf { it.isNotBlank() },
                 ).joinToString(CONTEXT_SEP).takeIf { it.isNotEmpty() }
             }
             ChatHeader(
                 title = tmuxSession?.label ?: repo.chatTitle.value ?: stringResource(Res.string.chat_title),
                 subtitle = headerSubtitle,
+                projectName = projectName,
                 onBack = { repo.saveDraft(repo.workdir.value, composer.text); repo.backToBrowse() },
             ) {
+                val wideHeader = LocalWideLayout.current
+                dev.ccpocket.app.ui.chat.ChatProjectMenuButton(
+                    hostName = machineName,
+                    onStubAction = { label -> showToast(stubNoticeFmt.replace("%s", label), false) },
+                )
                 val newSessionAvailable = repo.phase.value == ConnPhase.Ready
-                if (tmuxId == null) NewSessionHeaderButton(
+                if (tmuxId == null && wideHeader) NewSessionHeaderButton(
                     available = newSessionAvailable,
                     onClick = {
                         when {
@@ -1658,9 +1673,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 )
                 if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive?.busy == true) { showSessionInfo = true }
                 if (!repo.observing.value) {
-                    Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.size(Metric.touch).clip(CircleShape).clickable { showQuickActions = true },
+                        Modifier.size(if (wideHeader) Metric.touch else 38.dp).clip(CircleShape).clickable { showQuickActions = true },
                         contentAlignment = Alignment.Center,
                     ) { Text("⋯", color = Tok.tx2, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -1920,7 +1934,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     }
                 }
                 }
-                if (!pinned) {
+                val showScrollToEnd = !pinned || (landed && listState.canScrollForward && !repo.streaming.value)
+                if (showScrollToEnd) {
                     JumpToLatestPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
                         pinned = true
                         jumpScope.launch {
@@ -2008,6 +2023,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     },
                     onOpenSheet = { tmuxSheet = it },
                     modifier = Modifier.align(wideColumnAlignment).readableMeasure(),
+                    onToast = showToast,
                 )
             } else {
                 val hasReady = repo.hasReadyImages()
@@ -2192,134 +2208,89 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                             ) {
                                 ComposerField(
                                     composer,
-                                    // the placeholder names the REAL backend of this session — a Codex/OpenCode/Kimi
-                                    // conversation invited you to "Message Claude…" for as long as it was hardcoded
                                     placeholder = if (repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty()) {
                                         stringResource(Res.string.add_message_hint)
                                     } else {
-                                        stringResource(Res.string.message_agent_hint, agentName(repo.sessionAgent.value ?: AgentKind.CLAUDE))
+                                        stringResource(Res.string.chat_composer_placeholder)
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     focusRequester = composerFocus,
                                     framed = false,
                                     onPasteImages = repo::attachImages,
-                                    // #238: neither Send nor Stop may evict voice. Mic lives inside the
-                                    // full-width field rather than competing for the accessory lane's width, so
-                                    // the ordinary composer offers it in every state it is shown — idle, staged,
-                                    // uploading, and mid-turn with nothing typed, which is precisely when you
-                                    // want to dictate the message the ribbon above promises to queue.
-                                    trailingAction = if (dev.ccpocket.app.platformCapabilities().voiceInput) {
-                                        {
-                                            val retry = failed != null || stillWaiting
-                                            VoiceActionButton(retry) { if (retry) repo.retryVoice() else repo.startVoice() }
-                                        }
-                                    } else {
-                                        null
-                                    },
                                 )
-                                // one tap to any other session you're juggling, across projects (issue #165).
-                                // Came DOWN here from the header, which had no width left to give and made a
-                                // bare count square read as a badge — same cure the model chip got, so the two
-                                // shallow entrances share the lane.
                                 val workingSet = repo.workingSet()
-                                // uploads still moving → send WAITS: the landing must finish before the
-                                // @-references exist. Staged content earns Send even mid-turn, because Claude's
-                                // stream-json input queues a mid-turn user message and weaves it into the
-                                // running turn at the next tool boundary (verified on 2.1.201).
-                                // a compressing photo holds the send the same way (sendPrompt refuses it): the
-                                // status slot stands in Send's place instead of a Send that does nothing
                                 val sendWaits = uploadsBusy || (compressing && stagedContent)
                                 val showSend = stagedContent && !sendWaits
                                 val showStop = repo.streaming.value
-                                ComposerAccessoryLane(
-                                    actionCount = (if (showStop) 1 else 0) + (if (sendWaits || showSend) 1 else 0),
-                                    leading = {
-                                        val attachInteraction = remember { MutableInteractionSource() }
-                                        val attachPressed by attachInteraction.collectIsPressedAsState()
-                                        // "+" now opens the attach sheet (Photo · File) and rotates into "×" while
-                                        // it's up (issue #90, design: file-attach.jsx); the image flow is one tap
-                                        // deeper but unchanged. The glyph is drawn, so the button has to carry the
-                                        // name itself — icon-only actions get an accessible name (Chat Master v2).
-                                        val attachLabel = stringResource(Res.string.attach_menu)
-                                        IconButton(
-                                            onClick = { attachSheet = !attachSheet }, interactionSource = attachInteraction,
-                                            modifier = Modifier.size(Metric.touch).semantics { contentDescription = attachLabel },
-                                        ) {
-                                            AttachPlusGlyph(
-                                                open = attachSheet,
-                                                tint = if (attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty() || attachPressed) Tok.accent else Tok.tx2,
-                                            )
-                                        }
-                                        // model chip (issue #157): the high-frequency switch rides the composer — one tap
-                                        // straight to the picker (the ⋯ → Model path stays; this is the shallow entrance).
-                                        // Dimmed mid-turn: the running turn keeps its model, so the entrance rests until
-                                        // the next turn can take a switch.
-                                        ModelChip(
-                                            label = modelChipLabel(repo.model.value).ifBlank { stringResource(Res.string.value_model_default) },
-                                            open = showModelSheet,
-                                            enabled = !repo.streaming.value && repo.tmuxBoundId == null,
-                                            contentDescription = stringResource(Res.string.qa_model),
-                                            // relaxed on the accessory row (mobile-composer.jsx; desktop keeps 82), and
-                                            // lowered by the lane itself when that keeps the tool row on one line
-                                            labelMax = LocalComposerModelLabelMax.current,
-                                            flat = true, // Chat Rhythm v1: a text control inside the one container
-                                        ) { showModelSheet = true }
+                                val wideComposer = LocalWideLayout.current
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, bottom = 6.dp, top = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    dev.ccpocket.app.ui.chat.AttachPaperclipButton(
+                                        active = attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
+                                        onClick = { attachSheet = !attachSheet },
+                                    )
+                                    if (wideComposer) {
                                         SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
-                                        // context occupancy came IN here from a pill that floated over the message
-                                        // tail — unreadable as a control, and it covered the last line (design:
-                                        // context-occupancy.jsx, Option C). Last in the leading group, so it is the
-                                        // first thing to WRAP — never the first thing to be dropped.
                                         ContextGauge(
                                             repo.contextUsed.value,
                                             repo.contextWindow.value,
-                                            // the actions are a sibling group with their own width now, so nothing
-                                            // outside this group is hidden from the gauge's own constraints
                                             reserveEnd = 0.dp,
                                             flat = true,
                                         ) { showSessionInfo = true }
-                                    },
-                                    actions = { actionModifier ->
-                                        // the ■ stays put while a turn runs; typed text adds Send NEXT TO it instead
-                                        // of replacing it — mirrors Claude Code, where interrupt (Esc) and
-                                        // queue-a-message (Enter) coexist
-                                        if (showStop) StopButton(actionModifier) { repo.cancelTurn() }
-                                        if (uploadsBusy) {
-                                            UploadStatusSlot(
-                                                stringResource(
-                                                    Res.string.composer_uploading,
-                                                    repo.pendingFiles.count { it.state == FileUpState.Uploading || it.state == FileUpState.Queued },
-                                                    repo.pendingFiles.size,
-                                                ),
-                                                modifier = actionModifier,
-                                            )
-                                        } else if (sendWaits) {
-                                            UploadStatusSlot(stringResource(Res.string.composer_compressing), modifier = actionModifier)
-                                        } else if (showSend) {
-                                            val sendLabel = stringResource(Res.string.send)
-                                            ComposerLaneActionButton(
-                                                onClick = {
-                                                    // read the state at TAP time (composer.text), not the composition-captured
-                                                    // `input` — a same-frame IME commit racing the tap must still be sent
-                                                    val t = composer.text.trim()
-                                                    // a gated send (degraded session, issue #65) returns false — keep the text for the retry
-                                                    if ((t.isNotBlank() || hasReady || hasLanded) && repo.sendPrompt(t)) { composer.clear(); repo.clearDraft(draftKey) }
-                                                },
-                                                filled = true, contentDescription = sendLabel, modifier = actionModifier,
-                                                // long-press → schedule this message for later (issue #137). Text-only:
-                                                // images/files can't ride a schedule (nothing is uploaded at fire time).
-                                                onLongClick = { if (composer.text.isNotBlank()) showScheduleSheet = true },
-                                            )
+                                    }
+                                    Spacer(Modifier.width(2.dp))
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                        dev.ccpocket.app.ui.chat.StandardInlineModelEffortPicker(
+                                            repo = repo,
+                                            enabled = !repo.streaming.value && repo.tmuxBoundId == null,
+                                            onToast = showToast,
+                                        )
+                                    }
+                                    if (dev.ccpocket.app.platformCapabilities().voiceInput) {
+                                        val retry = failed != null || stillWaiting
+                                        dev.ccpocket.app.ui.chat.ComposerMicButton(
+                                            retry = retry,
+                                            onClick = { if (retry) repo.retryVoice() else repo.startVoice() },
+                                        )
+                                    }
+                                    if (showStop) {
+                                        dev.ccpocket.app.ui.chat.RoundStopButton(onClick = { repo.cancelTurn() })
+                                    }
+                                    if (uploadsBusy || sendWaits) {
+                                        Box(
+                                            Modifier.size(34.dp).clip(CircleShape).background(Tok.raised),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tok.accent)
                                         }
-                                    },
-                                    // inside the container: its border is the edge, so the 48dp slots sit close to it
-                                    contentPadding = PaddingValues(start = 2.dp, end = 4.dp, bottom = 4.dp),
-                                )
+                                    } else if (!showStop || showSend) {
+                                        dev.ccpocket.app.ui.chat.RoundSendButton(
+                                            enabled = showSend,
+                                            onClick = {
+                                                val t = composer.text.trim()
+                                                if ((t.isNotBlank() || hasReady || hasLanded) && repo.sendPrompt(t)) {
+                                                    composer.clear()
+                                                    repo.clearDraft(draftKey)
+                                                }
+                                            },
+                                            onLongClick = { if (composer.text.isNotBlank()) showScheduleSheet = true },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        dev.ccpocket.app.ui.chat.ChatToastBanner(
+            toast = chatToast,
+            onDismiss = { chatToast = null },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp),
+        )
         viewer?.let { (set, idx) ->
             // lean history: a row's pictures may be previews. Each page shows the full version once the
             // repository holds it, and the page in view asks for it — reading the two state maps here is what
@@ -2757,6 +2728,7 @@ private fun MessageItem(
                     // ExitPlanMode's payload actually is
                     tool = if (isPlan) "Plan" else m.tool,
                     preview = m.preview,
+                    output = m.output,
                     // ONLY a real outcome. `ok == null` means running or unknown, and neither is a result
                     // worth claiming — the row simply carries no status rather than inventing one.
                     status = m.ok,
@@ -3078,20 +3050,31 @@ internal fun PulseDot(color: Color, size: Dp = 6.dp) {
     )
 }
 
-/** Floating pill over the message list when the user has scrolled away from the bottom (Claude app style: a solid
- *  surface with a soft shadow, centered just above the composer). */
+/** Floating pill over the message list when the user has scrolled away from the bottom ("Scroll to end"). */
 @Composable
 private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(percent = 50)
     Row(
-        modifier.height(40.dp).shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
-            .background(Tok.raised).border(1.dp, Tok.hair, shape).clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 16.dp),
+        modifier
+            .height(34.dp)
+            .shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Tok.surface)
+            .border(1.dp, Tok.hair, shape)
+            .clickable(onClick = onClick)
+            .testTag("scroll-to-end-pill")
+            .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx, modifier = Modifier.size(20.dp))
-        Text(stringResource(Res.string.jump_to_latest), color = Tok.tx, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = tightCenter(14.sp))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.tx2, modifier = Modifier.size(16.dp))
+        Text(
+            stringResource(Res.string.jump_to_latest),
+            color = Tok.tx,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            style = tightCenter(12.5.sp),
+        )
     }
 }
 
