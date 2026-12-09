@@ -142,12 +142,28 @@ object ProjectPaths {
      * folder claude named differently from [dirKey] (the Windows/lossy case) also takes the full read
      * and, finding no relocated record, answers the first cwd exactly as before.
      */
-    fun homeCwd(transcript: Path): String? = runCatching {
+    fun homeCwd(transcript: Path): String? = homeCwd(transcript, Long.MAX_VALUE, { false }, followLinks = true)
+
+    /**
+     * Bounded variant for untrusted scans (ProjectHistoryGet): reads at most [maxBytes] of the file, checks
+     * [expired] inside the line loop, and with [followLinks] = false refuses a symlinked transcript.
+     */
+    fun homeCwd(transcript: Path, maxBytes: Long, expired: () -> Boolean, followLinks: Boolean): String? = runCatching {
         val folder = transcript.parent?.fileName?.toString()
         var first: String? = null
         var relocated: String? = null
-        transcript.bufferedReader().useLines { lines ->
+        val raw0 = java.nio.file.Files.newInputStream(transcript, *(if (followLinks) emptyArray<java.nio.file.OpenOption>() else arrayOf(java.nio.file.LinkOption.NOFOLLOW_LINKS)))
+        val limited = object : java.io.FilterInputStream(raw0) {
+            var left = maxBytes
+            override fun read(): Int { if (left <= 0) return -1; val r = super.read(); if (r >= 0) left--; return r }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) return -1
+                val r = super.read(b, off, minOf(len.toLong(), left).toInt()); if (r > 0) left -= r; return r
+            }
+        }
+        limited.bufferedReader().useLines { lines ->
             for (raw in lines) {
+                if (expired()) return@useLines
                 val obj = runCatching { json.parseToJsonElement(raw.trim()) }.getOrNull() as? JsonObject ?: continue
                 if ((obj["type"] as? JsonPrimitive)?.contentOrNull == RELOCATED_TYPE) {
                     (obj[RELOCATED_CWD] as? JsonPrimitive)?.contentOrNull?.let { relocated = it }

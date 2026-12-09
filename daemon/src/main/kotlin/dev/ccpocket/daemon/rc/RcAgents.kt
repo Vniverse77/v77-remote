@@ -41,13 +41,23 @@ data class RcExecResult(val code: Int, val out: String) {
 }
 
 object SystemExec : RcExec {
-    override fun run(argv: List<String>): RcExecResult = runCatching {
-        val p = ProcessBuilder(argv).redirectErrorStream(true).start()
-        p.outputStream.close()
-        val out = p.inputStream.bufferedReader().readText()
-        if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return RcExecResult(124, out) }
-        RcExecResult(p.exitValue(), out)
-    }.getOrElse { RcExecResult(127, it.message ?: "") }
+    /** Interruptible: cancelling the calling thread destroys the child process (no orphan keeps running). */
+    override fun run(argv: List<String>): RcExecResult {
+        val p = try { ProcessBuilder(argv).redirectErrorStream(true).start() } catch (e: Exception) { return RcExecResult(127, e.message ?: "") }
+        try {
+            p.outputStream.close()
+            val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { p.inputStream.bufferedReader().readText() }.getOrDefault("") }
+            if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return RcExecResult(124, reader.getNow("")) }
+            return RcExecResult(p.exitValue(), reader.get(2, TimeUnit.SECONDS))
+        } catch (e: InterruptedException) {
+            p.destroyForcibly()
+            Thread.currentThread().interrupt()
+            return RcExecResult(130, "interrupted")
+        } catch (e: Exception) {
+            p.destroyForcibly()
+            return RcExecResult(127, e.message ?: "")
+        }
+    }
 }
 
 /** The pieces of the environment the manager reads; tests point them at a temp dir. */
@@ -72,7 +82,19 @@ object RcAgents {
         "grok" to "install the Grok Build CLI: https://x.ai/cli",
     )
 
+    /** Most live RC agents the daemon will hold; further phone-driven starts are refused. */
+    const val MAX_AGENTS = 16
+
     private val NAME_RE = Regex("[a-z0-9][a-z0-9_-]{0,31}")
+    /** Folder characters allowed for an agent's working dir: no quotes, `$`, backtick, backslash, `%`, `;`, control chars. */
+    private val SAFE_DIR_RE = Regex("[\\p{L}\\p{N} ._/@+=,:~#-]+")
+    fun safeDir(d: String) = d.isNotEmpty() && SAFE_DIR_RE.matches(d)
+
+    /** Rejects newline / control characters (they would start a new unit directive). */
+    fun unitSafe(s: String): String {
+        require(s.none { it.isISOControl() }) { "control character in unit value" }
+        return s
+    }
     fun validName(n: String) = NAME_RE.matches(n)
 
     val JSON = Json { prettyPrint = true; prettyPrintIndent = "  "; encodeDefaults = true; explicitNulls = true; ignoreUnknownKeys = true }
@@ -224,7 +246,8 @@ exit "${'$'}rc"
 """
     }
 
-    private fun sdq(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%") + "\""
+    /** systemd double-quoted word: `$` is doubled (no variable expansion), `%` doubled, newline/control chars refused. */
+    private fun sdq(s: String) = "\"" + unitSafe(s).replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%").replace("\$", "\$\$") + "\""
 
     fun renderUnit(cfg: RcAgentConfig, tmuxBin: String, wrapperPath: String, pathEnv: String): String = """[Unit]
 Description=V77 Remote RC agent ${cfg.name} (${cfg.agent})
@@ -232,10 +255,10 @@ After=default.target
 
 [Service]
 Type=forking
-Environment=${sdq("PATH=$pathEnv")}
-ExecStartPre=-$tmuxBin -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
-ExecStart=$tmuxBin -L ${sdq(cfg.socket)} new-session -d -s ${sdq(cfg.session)} -x 200 -y 50 -c ${sdq(cfg.dir)} ${sdq("/usr/bin/env bash " + wrapperPath)}
-ExecStop=-$tmuxBin -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
+Environment=${sdq("PATH=" + pathEnv.also { require('$' !in it) { "unsafe PATH" } })}
+ExecStartPre=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
+ExecStart=${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} new-session -d -s ${sdq(cfg.session)} -x 200 -y 50 -c ${sdq(cfg.dir)} ${sdq("/usr/bin/env bash " + wrapperPath)}
+ExecStop=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
 Restart=always
 RestartSec=15
 
@@ -282,15 +305,21 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
         if (!RcAgents.validName(name)) { out("invalid name '$name': use lowercase letters, digits, - and _ (max 32)"); return false }
         val bin = RcAgents.which(agent, env.path)
         if (bin == null) { out("$agent not found on PATH — ${RcAgents.INSTALL_HINT[agent]}"); return false }
+        if (!RcAgents.safeDir(dir)) { out("working folder has unsupported characters: $dir"); return false }
         if (!File(dir).isDirectory) { out("working folder does not exist: $dir"); return false }
         val canon = File(dir).canonicalPath
+        // re-checked on the FINAL canonical path (a symlink swapped in after the caller's own check must not escape home)
+        val homeCanon = runCatching { File(env.home).canonicalPath }.getOrNull()
+        if (homeCanon == null || !(canon == homeCanon || canon.startsWith("$homeCanon/"))) { out("working folder is not under home: $dir"); return false }
+        if (!RcAgents.safeDir(canon)) { out("working folder has unsupported characters: $canon"); return false }
         val base = (load(name)?.takeIf { it.agent == agent }?.copy(dir = canon)) ?: RcAgents.newConfig(name, agent, canon)
         // an explicit resume id pins that conversation (started = true so the wrapper resumes instead of creating)
         val cfg = base.copy(model = model ?: base.model).let { c -> if (resume != null) c.copy(sessionId = resume, started = true) else c }
         val cfgWithId = if (RcAgents.pinsUpfront(agent) && cfg.sessionId == null) cfg.copy(sessionId = RcAgents.newUuid()) else cfg
         val path = pathFor(bin)
         val wrapper = RcAgents.renderWrapper(cfgWithId, bin, cfgFile(name).path, path)
-        val unit = RcAgents.renderUnit(cfgWithId, tmux(), wrapperFile(name).path, path)
+        val unit = try { RcAgents.renderUnit(cfgWithId, tmux(), wrapperFile(name).path, path) }
+        catch (e: IllegalArgumentException) { out("unsafe value for the unit file: ${e.message}"); return false }
         val json = RcAgents.JSON.encodeToString(RcAgentConfig.serializer(), cfgWithId)
 
         if (dryRun) {

@@ -122,6 +122,12 @@ class AgentCatalogService(
         private fun AgentCatalogService.claudeDefault(): String? =
             runCatching { dev.ccpocket.daemon.claude.ClaudeDefaultModel.resolve(home, null, home = File(home)) }.getOrNull()
 
+        /** Only a known plan name is echoed; anything else (raw/untrusted value) becomes "signed in". */
+        internal fun planLabel(raw: String?): String? = when (raw?.trim()?.lowercase()) {
+            "pro" -> "Pro"; "max" -> "Max"; "team" -> "Team"; "enterprise" -> "Enterprise"
+            else -> null
+        }
+
         private fun AgentCatalogService.claudeLogin(bin: String): Pair<Boolean?, String?> {
             val r = cmd(listOf(bin, "auth", "status"))
             if (r != null && r.code == 0) {
@@ -131,7 +137,7 @@ class AgentCatalogService(
                     val sub = (o["subscriptionType"] as? JsonPrimitive)?.contentOrNull
                     val account = when {
                         ok != true -> null
-                        !sub.isNullOrBlank() -> "Claude ${sub.replaceFirstChar { it.uppercase() }} subscription"
+                        planLabel(sub) != null -> "Claude ${planLabel(sub)} subscription"
                         else -> "signed in"
                     }
                     if (ok != null) return ok to account

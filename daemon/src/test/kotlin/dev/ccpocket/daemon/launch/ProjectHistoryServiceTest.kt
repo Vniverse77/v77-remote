@@ -25,7 +25,8 @@ class ProjectHistoryServiceTest {
         }
     }
 
-    private fun svc() = ProjectHistoryService({ claude.toPath() }, { codex.toPath() })
+    private fun svc(clock: () -> Long = System::currentTimeMillis, ttl: Long = 0, maxDirs: Int = 400, maxBytes: Long = 256 * 1024) =
+        ProjectHistoryService({ claude.toPath() }, { codex.toPath() }, clock, maxClaudeDirs = maxDirs, home = { tmp.path }, ttlMs = ttl, maxTranscriptBytes = maxBytes)
 
     @Test
     fun merges_agents_per_path_newest_first_and_drops_missing_dirs() {
@@ -60,5 +61,40 @@ class ProjectHistoryServiceTest {
     @Test
     fun empty_or_missing_roots_give_an_empty_list() {
         assertEquals(emptyList(), ProjectHistoryService({ File(tmp, "nope").toPath() }, { File(tmp, "nope2").toPath() }).get(5))
+    }
+
+    @Test
+    fun ttl_cache_serves_repeat_calls_without_rescanning() {
+        var now = 1_000_000L
+        val s = svc({ now }, ttl = 30_000)
+        claudeSession(proj("a"), 1_000L)
+        assertEquals(1, s.get(10).size)
+        claudeSession(proj("b"), 2_000L)
+        assertEquals(1, s.get(10).size) // cached
+        now += 31_000
+        assertEquals(2, s.get(10).size)
+    }
+
+    @Test
+    fun paths_outside_home_symlinked_transcripts_and_oversized_files_are_skipped() {
+        val outside = Files.createTempDirectory("outside").toFile().canonicalPath
+        claudeSession(outside, 5_000L)
+        val ok = proj("ok"); claudeSession(ok, 4_000L)
+        // a symlinked transcript must not be followed
+        val real = File(tmp, "real.jsonl").apply { writeText("{\"cwd\":\"${proj("linked")}\"}\n") }
+        val d = File(claude, "linkdir").apply { mkdirs() }
+        Files.createSymbolicLink(File(d, "x.jsonl").toPath(), real.toPath())
+        // cwd line only after the byte cap
+        val big = File(claude, "big").apply { mkdirs() }
+        File(big, "b.jsonl").writeText("{\"type\":\"x\",\"pad\":\"" + "a".repeat(600) + "\"}\n{\"cwd\":\"${proj("late")}\"}\n")
+        val paths = svc(maxBytes = 300).get(50).map { it.path }
+        assertEquals(listOf(ok), paths)
+        File(outside).deleteRecursively()
+    }
+
+    @Test
+    fun dir_cap_applies_before_stat() {
+        repeat(5) { claudeSession(proj("p$it"), 1_000L + it) }
+        assertTrue(svc(maxDirs = 2).get(50).size <= 2)
     }
 }

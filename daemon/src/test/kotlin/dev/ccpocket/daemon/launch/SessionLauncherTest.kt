@@ -1,5 +1,6 @@
 package dev.ccpocket.daemon.launch
 
+import dev.ccpocket.daemon.rc.RcAgentManager
 import dev.ccpocket.daemon.rc.RcAgents
 import dev.ccpocket.daemon.rc.RcEnv
 import dev.ccpocket.daemon.rc.RcExec
@@ -7,6 +8,7 @@ import dev.ccpocket.daemon.rc.RcExecResult
 import dev.ccpocket.daemon.tmux.TmuxService
 import dev.ccpocket.protocol.SessionSetModel
 import dev.ccpocket.protocol.SessionStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -43,7 +45,7 @@ class SessionLauncherTest {
     private val catalog = AgentCatalogService(path = { env.path }, home = home.path)
     private val uid = ProcessBuilder("id", "-u").start().inputStream.bufferedReader().readText().trim()
     private val tmux = TmuxService(socketDir = { Path.of(tmuxTmp, "tmux-$uid").takeIf { Files.isDirectory(it) } })
-    private fun launcher(root: Boolean = false) = SessionLauncher(catalog, tmux, { env }, home.path, { root }, { false }, { "t001" })
+    private fun launcher(root: Boolean = false, maxAgents: Int = 16, e: RcEnv = env) = SessionLauncher(catalog, tmux, { e }, home.path, { root }, { false }, { "t001" }, maxAgents)
 
     private fun req(agent: String = "claude", dir: String = proj.path) = SessionStart("r1", agent, dir)
 
@@ -108,5 +110,86 @@ class SessionLauncherTest {
         assertEquals("model not supported", runBlocking { l.setModel(SessionSetModel(ref, "a b")) }.error)
         // a pane that is not a recognised agent cannot be switched: clear error, not a crash
         assertFalse(runBlocking { l.setModel(SessionSetModel(ref, "opus")) }.ok)
+    }
+
+    @Test
+    fun refuses_when_agent_cap_reached() {
+        fake("claude", "sleep 300")
+        assertTrue(launcher(maxAgents = 1).startBlocking(SessionStart("r", "claude", proj.path, name = "one")).ok)
+        val r = launcher(maxAgents = 1).startBlocking(SessionStart("r", "claude", proj.path, name = "two"))
+        assertFalse(r.ok); assertTrue(r.error!!.startsWith("too many agents"))
+    }
+
+    @Test
+    fun duplicate_name_is_refused_and_first_agent_survives() {
+        fake("claude", "sleep 300")
+        assertTrue(launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "dup")).ok)
+        assertEquals("name already in use", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "dup")).error)
+        assertNotNull(RcAgentManager(env) { }.load("dup"))
+        assertTrue(env.exec.run(listOf("tmux", "-L", "v77-dup", "has-session", "-t", "=dup")).ok)
+    }
+
+    @Test
+    fun dir_with_shell_or_unit_metacharacters_is_refused() {
+        fake("claude", "sleep 300")
+        val bad = File(home, "a\$(x)").apply { mkdirs() }
+        assertEquals("dir has unsupported characters", launcher().startBlocking(req(dir = bad.path)).error)
+    }
+
+    @Test
+    fun add_refuses_a_dir_that_resolves_outside_home() {
+        fake("claude", "sleep 300")
+        val outside = File(tmp, "out").apply { mkdirs() }
+        val link = File(home, "swap"); Files.createSymbolicLink(link.toPath(), outside.toPath())
+        val log = mutableListOf<String>()
+        assertFalse(RcAgentManager(env) { log += it }.add("claude", "sw", link.path, RcAgentManager.Mode.Foreground))
+        assertTrue(log.any { "not under home" in it })
+        assertEquals(null, RcAgentManager(env) { }.load("sw"))
+    }
+
+    @Test
+    fun timeout_rolls_back_the_unit_this_call_created() {
+        fake("claude", "sleep 300")
+        val slow = object : RcExec { // blocks (interruptibly) on the tmux start, after the files were written
+            override fun run(argv: List<String>): RcExecResult {
+                if ("new-session" in argv) { try { Thread.sleep(60_000) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return RcExecResult(130, "") } }
+                return IsolatedExec().run(argv)
+            }
+        }
+        val e = env.copy(exec = slow)
+        val l = SessionLauncher(catalog, tmux, { e }, home.path, { false }, { false }, { "t001" }, 16)
+        val r = runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { l.start(SessionStart("r", "claude", proj.path, name = "slow")) } }
+        // start() itself times out at 20 s; here the outer cancel exercises the same rollback path
+        assertEquals(null, r)
+        assertEquals(null, RcAgentManager(env) { }.load("slow"))
+        assertFalse(File(env.agentsDir, "slow.sh").exists())
+    }
+
+    @Test
+    fun at_most_two_starts_in_flight() {
+        fake("claude", "sleep 300")
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val blocking = object : RcExec {
+            override fun run(argv: List<String>): RcExecResult {
+                if ("new-session" in argv) gate.await(10, TimeUnit.SECONDS)
+                return IsolatedExec().run(argv)
+            }
+        }
+        val e = env.copy(exec = blocking)
+        val l = launcher(e = e)
+        val r = runBlocking {
+            val a = this.async { l.start(SessionStart("a", "claude", proj.path, name = "ia")) }
+            val b = this.async { l.start(SessionStart("b", "claude", proj.path, name = "ib")) }
+            kotlinx.coroutines.delay(800)
+            val third = l.start(SessionStart("c", "claude", proj.path, name = "ic"))
+            gate.countDown(); a.await(); b.await()
+            third
+        }
+        assertFalse(r.ok); assertTrue(r.error!!.startsWith("too many session starts"))
+    }
+
+    @Test
+    fun root_check_is_by_uid_not_name() {
+        assertEquals(uid == "0", SessionLauncher.effectiveUidIsRoot())
     }
 }

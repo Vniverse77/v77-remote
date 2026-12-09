@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /**
@@ -23,15 +24,32 @@ class ProjectHistoryService(
     private val budgetMs: Long = 4_000,
     private val maxClaudeDirs: Int = 400,
     private val maxCodexFiles: Int = 800,
+    private val home: () -> String = { System.getProperty("user.home") },
+    private val ttlMs: Long = 30_000,
+    private val maxTranscriptBytes: Long = 256 * 1024,
 ) {
+    @Volatile private var cached: Pair<Long, List<ProjectEntry>>? = null
+
     private class Acc(var last: Long = 0, val agents: MutableSet<String> = linkedSetOf(), var threads: Int = 0)
 
+    /** Scans at most every [ttlMs]; repeated phone requests are served from the cache (each scan reads many files). */
     fun get(limit: Int): List<ProjectEntry> {
         val n = limit.coerceIn(1, 200)
+        val now = clock()
+        cached?.takeIf { now - it.first in 0 until ttlMs }?.let { return it.second.take(n) }
+        val all = scan()
+        cached = now to all
+        return all.take(n)
+    }
+
+    private fun scan(): List<ProjectEntry> {
+        val n = 200
         val deadline = clock() + budgetMs
+        val homeCanon = runCatching { File(home()).canonicalPath }.getOrNull() ?: return emptyList()
         val by = LinkedHashMap<String, Acc>()
         fun add(path: String, agent: String, mtime: Long, threads: Int) {
             val canon = runCatching { File(path).canonicalPath }.getOrNull() ?: return
+            if (canon != homeCanon && !canon.startsWith("$homeCanon/")) return // never leak paths outside home
             if (!File(canon).isDirectory) return
             val a = by.getOrPut(canon) { Acc() }
             a.last = maxOf(a.last, mtime); a.agents += agent; a.threads += threads
@@ -44,19 +62,21 @@ class ProjectHistoryService(
         }
     }
 
-    private fun mtime(p: Path) = runCatching { Files.getLastModifiedTime(p).toMillis() }.getOrDefault(0L)
+    private val noFollow = LinkOption.NOFOLLOW_LINKS
+    private fun mtime(p: Path) = runCatching { Files.getLastModifiedTime(p, noFollow).toMillis() }.getOrDefault(0L)
 
     private fun scanClaude(deadline: Long, add: (String, String, Long, Int) -> Unit) {
         val root = claudeProjects()
         if (!Files.isDirectory(root)) return
-        val dirs = Files.newDirectoryStream(root).use { s -> s.filter { Files.isDirectory(it) }.toList() }
+        // cap BEFORE any stat: never stat more than maxClaudeDirs entries of a huge folder
+        val dirs = Files.newDirectoryStream(root).use { s -> s.asSequence().take(maxClaudeDirs).toList() }
+            .filter { Files.isDirectory(it, noFollow) }
             .sortedByDescending { mtime(it) }
-            .take(maxClaudeDirs)
         for (d in dirs) {
             if (clock() > deadline) return
-            val files = runCatching { Files.newDirectoryStream(d, "*.jsonl").use { it.toList() } }.getOrNull().orEmpty()
+            val files = runCatching { Files.newDirectoryStream(d, "*.jsonl").use { it.asSequence().take(maxFilesPerDir).filter { f -> Files.isRegularFile(f, noFollow) }.toList() } }.getOrNull().orEmpty()
             val newest = files.maxByOrNull { mtime(it) } ?: continue
-            val cwd = ProjectPaths.homeCwd(newest) ?: continue
+            val cwd = ProjectPaths.homeCwd(newest, maxTranscriptBytes, { clock() > deadline }, followLinks = false) ?: continue
             add(cwd, "claude", mtime(newest), files.size)
         }
     }
@@ -64,7 +84,7 @@ class ProjectHistoryService(
     private fun scanCodex(deadline: Long, add: (String, String, Long, Int) -> Unit) {
         for (f in CodexPaths.sessionFiles(maxCodexFiles, codexSessions())) {
             if (clock() > deadline) return
-            val head = runCatching { Files.newInputStream(f).use { it.readNBytes(8192).toString(Charsets.UTF_8) } }.getOrNull() ?: continue
+            val head = runCatching { Files.newInputStream(f, noFollow).use { it.readNBytes(8192).toString(Charsets.UTF_8) } }.getOrNull() ?: continue
             val raw = CWD_RE.find(head)?.groupValues?.get(1) ?: continue
             val cwd = runCatching { (Json.parseToJsonElement("\"$raw\"") as JsonPrimitive).content }.getOrNull() ?: continue
             add(cwd, "codex", mtime(f), 1)
@@ -72,6 +92,7 @@ class ProjectHistoryService(
     }
 
     private companion object {
+        const val maxFilesPerDir = 2000
         val CWD_RE = Regex("\"cwd\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
     }
 }
