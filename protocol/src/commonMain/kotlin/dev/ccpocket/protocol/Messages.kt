@@ -1368,6 +1368,12 @@ data class DaemonInfo(
     val voiceMemoAgents: List<String> = emptyList(),
     val voiceMemoStatus: String = "unknown",
     /**
+     * Capability advertisement (V77 Remote 0.4, see AgentLaunch.kt / docs/dev/protocol-04.md): the HIGHEST agent-launch
+     * contract this daemon serves (0 = none). At least 1 means it answers [AgentCatalogGet], [ProjectHistoryGet],
+     * [SessionStart] and [SessionSetModel]. ABSENT (older daemon) decodes to 0: the app hides the new-session UI.
+     */
+    val agentLaunchVersion: Int = 0,
+    /**
      * Capability advertisement (docs/design/DOTS-SESSION-OBSERVABILITY.md): this daemon honours
      * [OpenSession.observeOnly], [ImportSession.observation] and [SetSessionObservation], persists read-only
      * bindings and refuses control requests on bound sessions server-side. ABSENT (older daemon) decodes to false:
