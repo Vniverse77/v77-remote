@@ -1067,6 +1067,7 @@ internal fun ChatNotice(
 @Composable
 internal fun EmptyChatChromeRow(model: DesktopModel) {
     val chrome = LocalWindowChrome.current
+    if (chrome.integratedTitleBar) return
     val edge = LocalPaneEdge.current
     Row(
         Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 12.dp),
@@ -1122,7 +1123,7 @@ private fun TrailingWindowControls(model: DesktopModel, chrome: DesktopWindowChr
             .clickable { model.showTray = !model.showTray },
         contentAlignment = Alignment.Center,
     ) { PulseDot(Tok.ok, 7.dp) }
-    if (!chrome.mac && !chrome.fullscreen) WinControls(chrome.onMinimize, chrome.onToggleMax, chrome.onClose)
+    if (!chrome.mac && !chrome.fullscreen && !chrome.integratedTitleBar) WinControls(chrome.onMinimize, chrome.onToggleMax, chrome.onClose)
 }
 
 /**
@@ -1139,7 +1140,7 @@ private fun TrailingWindowControls(model: DesktopModel, chrome: DesktopWindowChr
 private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) {
     val chrome = LocalWindowChrome.current
     val edge = LocalPaneEdge.current
-    val clusterHere = model.sidebarCollapsed && edge.leftmost
+    val clusterHere = model.sidebarCollapsed && edge.leftmost && !chrome.integratedTitleBar
     // Start 12 while the cluster is home (the sidebar row's own inset) so the lights land at the same x
     // they left. The row's HEIGHT deliberately never changes — an earlier cut animated the vertical
     // padding too and the whole header (title, meta line and all) bounced 10dp on every toggle; the

@@ -150,6 +150,8 @@ internal fun ContentRouter(
     onOpenFleet: () -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onNewSession: (accountId: String) -> Unit = {},
+    onNewSessionWithDir: ((accountId: String, initialDir: String?) -> Unit)? = null,
+    sidebarCollapsed: Boolean = false,
     chatListStateForTest: LazyListState? = null,
 ) {
     val wide = LocalWideLayout.current
@@ -157,9 +159,10 @@ internal fun ContentRouter(
     // openSession nulls convoId while it waits for the daemon, and without
     // this the switcher bounced you out to a session list for a beat (#165)
     val chatOpen = repo.convoId.value != null || repo.switchingSession.value
+    val showListPane = if (wide) !sidebarCollapsed else !chatOpen
     Row(Modifier.fillMaxSize()) {
-        // the list column: beside the chat when wide, the whole width with nothing open, and gone under a narrow chat
-        if (wide || !chatOpen) {
+        // the list column: beside the chat when wide (unless collapsed), the whole width with nothing open, and gone under a narrow chat
+        if (showListPane) {
             Box((if (wide) Modifier.listPaneWidth() else Modifier.weight(1f)).fillMaxHeight()) {
                 // the phone's list derivation in both shapes, so a sessions list opened in the wide left pane is the
                 // sessions list, with its own Back to Projects
@@ -169,10 +172,11 @@ internal fun ContentRouter(
                     onOpenFleet = onOpenFleet,
                     onOpenInbox = onOpenInbox,
                     onNewSession = onNewSession,
+                    onNewSessionWithDir = onNewSessionWithDir,
                 )
             }
         }
-        if (wide) Box(Modifier.width(Metric.hairline).fillMaxHeight().background(Tok.hair))
+        if (wide && showListPane) Box(Modifier.width(Metric.hairline).fillMaxHeight().background(Tok.hair))
         // the chat's one call site: nothing here may wrap, key or branch it on the width, or a crossing takes it out
         // of the tree again
         if (chatOpen) {
