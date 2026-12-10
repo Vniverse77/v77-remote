@@ -34,7 +34,7 @@ class UsageSheetTest {
         limits = listOf(
             ClaudeQuotaLimit(kind = CLAUDE_QUOTA_KIND_SESSION, group = "session", percent = sessionPct, resetsAt = now + sessionLeftH * h),
             ClaudeQuotaLimit(kind = CLAUDE_QUOTA_KIND_WEEKLY_ALL, group = "weekly", percent = 31, resetsAt = now + 60 * h),
-            ClaudeQuotaLimit(kind = "weekly_scoped", group = "weekly", percent = 12, resetsAt = now + 60 * h, modelDisplayName = "Model X"),
+            ClaudeQuotaLimit(kind = "weekly_scoped", group = "weekly", percent = 12, resetsAt = now + 60 * h, modelDisplayName = "Opus"),
         ),
         fetchedAt = now,
     )
@@ -66,7 +66,7 @@ class UsageSheetTest {
         setContent { PocketTheme(dark = true) { UsageSheetContent(usageSheetData(quota(80, 4), 179_600, 400_000, now), {}, {}) } }
         waitForIdle()
         assertPresent("Plan usage".uppercase()); assertPresent("Current session"); assertPresent("80% used")
-        assertPresent("Weekly limits".uppercase()); assertPresent("All models"); assertPresent("Model X")
+        assertPresent("Weekly limits".uppercase()); assertPresent("All models"); assertPresent("Opus")
         assertPresent("Heads up", substring = true)
     }
 
@@ -74,13 +74,13 @@ class UsageSheetTest {
     @Test fun renderScreenshots() {
         val out = System.getenv("V77_043_SHOTS") ?: return
         val dir = File(out).apply { mkdirs() }
-        val variants = listOf("plan" to usageSheetData(quota(80, 4), 179_600, 400_000, now), "context-only" to usageSheetData(null, 179_600, 400_000, now))
+        val variants = listOf("plan" to usageSheetData(quota(34, 2), 179_600, 400_000, now), "pace" to usageSheetData(quota(80, 4), 179_600, 400_000, now), "context-only" to usageSheetData(null, 179_600, 400_000, now))
         for ((tag, data) in variants) for ((name, w, hh, wide) in listOf(Dev("phone-390", 390, 780, false), Dev("desktop-1280", 1280, 800, true))) {
             val scale = 2f
             val scene = ImageComposeScene((w * scale).toInt(), (hh * scale).toInt(), Density(scale)) {
                 PocketTheme(dark = true) {
                     WideLayoutScope(Modifier.fillMaxSize(), policy = WideLayoutPolicy(if (wide) LayoutDeviceClass.LARGE_SCREEN else LayoutDeviceClass.PHONE)) {
-                        Box(Modifier.fillMaxSize().background(Tok.base)) { UsageSheet(data, {}, {}) }
+                        Box(Modifier.fillMaxSize().background(Tok.base)) { UsageSheet(data, {}, {}, onDetails = {}) }
                     }
                 }
             }

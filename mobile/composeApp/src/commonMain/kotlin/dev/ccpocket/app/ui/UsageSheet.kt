@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.localClock
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.header_usage_details
 import dev.ccpocket.app.resources.header_usage_percent
 import dev.ccpocket.app.resources.usage_card_all_models
 import dev.ccpocket.app.resources.usage_card_context
@@ -92,7 +93,7 @@ fun usageSheetData(quota: ClaudeQuota?, ctxUsed: Long?, ctxWindow: Long?, now: L
 }
 
 /** "At this pace you run out at [runOutAt], before the window resets at [resetsAt]". */
-data class PaceWarning(val runOutAt: Long, val resetsAt: Long)
+data class PaceWarning(val runOutAt: Long, val resetsAt: Long, val weekly: Boolean)
 
 /**
  * Linear projection from REAL numbers only: percent consumed so far over the time elapsed in the window.
@@ -102,17 +103,17 @@ data class PaceWarning(val runOutAt: Long, val resetsAt: Long)
  */
 fun usagePace(data: UsageSheetData): PaceWarning? {
     val candidates = buildList {
-        data.session?.takeIf { it.modelDisplayName == null }?.let { add(it to SESSION_WINDOW_MS) }
-        data.weekly.firstOrNull { it.modelDisplayName == null }?.let { add(it to WEEK_WINDOW_MS) }
+        data.session?.takeIf { it.modelDisplayName == null }?.let { add(Triple(it, SESSION_WINDOW_MS, false)) }
+        data.weekly.firstOrNull { it.modelDisplayName == null }?.let { add(Triple(it, WEEK_WINDOW_MS, true)) }
     }
-    return candidates.mapNotNull { (l, windowMs) ->
+    return candidates.mapNotNull { (l, windowMs, weekly) ->
         val reset = l.resetsAt ?: return@mapNotNull null
         val left = reset - data.now
         if (left <= 0 || left > windowMs || l.percent !in 1..99) return@mapNotNull null
         val elapsed = windowMs - left
         if (elapsed < windowMs / 10) return@mapNotNull null
         val runOut = data.now + ((100 - l.percent).toDouble() / l.percent * elapsed).toLong()
-        if (runOut < reset) PaceWarning(runOut, reset) else null
+        if (runOut < reset) PaceWarning(runOut, reset, weekly) else null
     }.minByOrNull { it.runOutAt }
 }
 
@@ -151,7 +152,9 @@ fun UsageSheetContent(
     onClose: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onDetails: (() -> Unit)? = null,
 ) {
+    val pace = usagePace(data)
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -178,12 +181,6 @@ fun UsageSheetContent(
                     else usageTokens(data.ctxUsed),
                     tag = "usage-card-context",
                 )
-                usagePace(data)?.let { p ->
-                    Text(
-                        stringResource(Res.string.usage_pace, usageClock(p.runOutAt, data.now), usageClock(p.resetsAt, data.now)),
-                        color = Tok.warn, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 2.dp),
-                    )
-                }
             }
             if (data.session != null) {
                 SectionTitle(stringResource(Res.string.usage_section_plan))
@@ -194,19 +191,36 @@ fun UsageSheetContent(
                     footer = resetsLine(data.session.resetsAt, data.now),
                     tag = "usage-card-session",
                 )
+                if (pace != null && !pace.weekly) PaceLine(pace, data.now)
             }
             if (data.weekly.isNotEmpty()) {
                 SectionTitle(stringResource(Res.string.usage_section_weekly))
-                for (w in data.weekly) UsageCard(
-                    title = w.modelDisplayName ?: stringResource(Res.string.usage_card_all_models),
-                    percent = w.percent.coerceIn(0, 100),
-                    fraction = w.percent.coerceIn(0, 100) / 100f,
-                    footer = resetsLine(w.resetsAt, data.now),
-                    tag = "usage-card-weekly",
-                )
+                for (w in data.weekly) {
+                    UsageCard(
+                        title = w.modelDisplayName ?: stringResource(Res.string.usage_card_all_models),
+                        percent = w.percent.coerceIn(0, 100),
+                        fraction = w.percent.coerceIn(0, 100) / 100f,
+                        footer = resetsLine(w.resetsAt, data.now),
+                        tag = "usage-card-weekly",
+                    )
+                    if (pace != null && pace.weekly && w.modelDisplayName == null) PaceLine(pace, data.now)
+                }
             }
+            if (onDetails != null) Text(
+                stringResource(Res.string.header_usage_details), color = Tok.tx2, fontSize = 13.5.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onDetails).padding(horizontal = 2.dp, vertical = 12.dp),
+            )
         }
     }
+}
+
+@Composable
+private fun PaceLine(p: PaceWarning, now: Long) {
+    Text(
+        stringResource(Res.string.usage_pace, usageClock(p.runOutAt, now), usageClock(p.resetsAt, now)),
+        color = Tok.warn, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 2.dp),
+    )
 }
 
 @Composable
@@ -259,7 +273,7 @@ private fun UsageBar(fraction: Float, fill: Color) {
  * [onRefresh] re-requests the plan windows from the daemon.
  */
 @Composable
-fun UsageSheet(data: UsageSheetData, onRefresh: () -> Unit, onDismiss: () -> Unit) {
+fun UsageSheet(data: UsageSheetData, onRefresh: () -> Unit, onDismiss: () -> Unit, onDetails: (() -> Unit)? = null) {
     if (LocalWideLayout.current) {
         dev.ccpocket.app.SystemBackHandler(enabled = true) { onDismiss() }
         Box(
@@ -270,9 +284,9 @@ fun UsageSheet(data: UsageSheetData, onRefresh: () -> Unit, onDismiss: () -> Uni
             Box(
                 Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(cardShape).background(Tok.raised).border(1.dp, Tok.hair, cardShape)
                     .pointerInput(Unit) { detectTapGestures { } }.padding(top = 8.dp),
-            ) { UsageSheetContent(data, onDismiss, onRefresh) }
+            ) { UsageSheetContent(data, onDismiss, onRefresh, onDetails = onDetails) }
         }
     } else {
-        PocketSheet(onDismiss) { UsageSheetContent(data, onDismiss, onRefresh) }
+        PocketSheet(onDismiss) { UsageSheetContent(data, onDismiss, onRefresh, onDetails = onDetails) }
     }
 }

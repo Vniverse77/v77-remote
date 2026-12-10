@@ -234,6 +234,7 @@ fun HeaderUsageRing(
                 data = usageSheetData(quota, tokens, window, now),
                 onRefresh = { if (repo != null && agent != null) repo.fetchQuota(agent, forceRefresh = true) },
                 onDismiss = { usageOpen = false },
+                onDetails = { usageOpen = false; onDetails() },
             )
         }
     }
