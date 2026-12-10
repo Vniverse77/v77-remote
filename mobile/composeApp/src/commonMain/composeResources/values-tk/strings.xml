@@ -2510,4 +2510,15 @@
     <string name="gitflow_err_not_repo_start">Bukja git ammary däl, worktree açyp bolmaýar.</string>
     <string name="gitflow_err_branch_exists">Bu worktree şahasy eýýäm bar.</string>
     <string name="gitflow_err_worktree_failed">Worktree döredip bolmady.</string>
+    <string name="route_section">Birikme ýoly</string>
+    <string name="route_active">Işjeň ýol</string>
+    <string name="route_lan">Ýerli ulgam</string>
+    <string name="route_tailscale">Tailscale</string>
+    <string name="route_relay">Relaý</string>
+    <string name="route_direct">Göni</string>
+    <string name="route_pref_auto">Awto (ilki ýerli ulgam, soň Tailscale)</string>
+    <string name="route_pref_lan">Diňe ýerli ulgam</string>
+    <string name="route_pref_tailscale">Diňe Tailscale</string>
+    <string name="route_hint">Awto ilki öý ulgamyny synanyşýar, bolmasa Tailscale\'e geçýär. Mejbur etmek üçin birini saýla. Saýlanan ýol işlemese, programma relaýa dolanýar.</string>
+    <string name="route_old_daemon">Bu kompýuterde köne daemon işleýär. Ýol saýlamak üçin täzele.</string>
 </resources>

@@ -2507,4 +2507,15 @@
     <string name="gitflow_err_not_repo_start">The folder is not a git repository, so a worktree cannot be made.</string>
     <string name="gitflow_err_branch_exists">That worktree branch already exists.</string>
     <string name="gitflow_err_worktree_failed">Could not create the worktree.</string>
+    <string name="route_section">Connection route</string>
+    <string name="route_active">Active route</string>
+    <string name="route_lan">LAN</string>
+    <string name="route_tailscale">Tailscale</string>
+    <string name="route_relay">Relay</string>
+    <string name="route_direct">Direct</string>
+    <string name="route_pref_auto">Auto (LAN first, then Tailscale)</string>
+    <string name="route_pref_lan">LAN only</string>
+    <string name="route_pref_tailscale">Tailscale only</string>
+    <string name="route_hint">Auto tries your home network first and falls back to Tailscale. Pick one to force it. If the chosen route is down, the app falls back to the relay.</string>
+    <string name="route_old_daemon">This computer runs an older daemon. Update it to choose a route.</string>
 </resources>

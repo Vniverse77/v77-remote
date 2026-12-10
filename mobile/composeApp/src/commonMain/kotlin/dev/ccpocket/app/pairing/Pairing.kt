@@ -71,6 +71,10 @@ data class PairedDaemon(
     // what this credential is allowed to be (§3.2.1). Trailing + defaulted so records written by a build
     // that predates the field still decode — as OWNER, which is exactly what they were.
     val role: BindingRole = BindingRole.OWNER,
+    // route auto-select (0.4): the direct addresses the daemon advertised ([dev.ccpocket.protocol.DaemonInfo.routes]) and
+    // this binding's settings override (auto / lan / tailscale). Empty routes = an older daemon: [directUrl] alone.
+    val routes: List<dev.ccpocket.protocol.HostRoute> = emptyList(),
+    val routePref: String = dev.ccpocket.protocol.ROUTE_PREF_AUTO,
 )
 
 /** What this binding shows in the device list: the user's nickname, else the daemon's reported computer
@@ -215,6 +219,14 @@ object Pairing {
     /** Persist the daemon-advertised direct (LAN) URL for a binding — tried before the relay on reconnects. */
     fun setDirectUrl(accountId: String, url: String?): List<PairedDaemon> =
         loadAll().map { if (it.accountId == accountId) it.copy(directUrl = url) else it }.also(::saveAll)
+
+    /** Persist the advertised direct routes for a binding (route auto-select). */
+    fun setRoutes(accountId: String, routes: List<dev.ccpocket.protocol.HostRoute>): List<PairedDaemon> =
+        loadAll().map { if (it.accountId == accountId) it.copy(routes = routes) else it }.also(::saveAll)
+
+    /** Persist the manual route override (auto / lan / tailscale) for a binding. */
+    fun setRoutePref(accountId: String, pref: String): List<PairedDaemon> =
+        loadAll().map { if (it.accountId == accountId) it.copy(routePref = dev.ccpocket.protocol.parseRoutePreference(pref)) else it }.also(::saveAll)
 
     /** Persist the daemon-reported computer name for a binding — the default display name (issue #62). */
     fun setHostName(accountId: String, name: String?): List<PairedDaemon> =

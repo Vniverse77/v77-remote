@@ -594,6 +594,7 @@ internal fun ConnectionsPage(
 ) {
     SectionLabel(stringResource(Res.string.settings_paired_computers))
     DeviceList(repo = repo, onSwitch = onSwitch, onAdd = onAdd)
+    RouteSection(repo)
 }
 
 // ══ Security & approvals ═══════════════════════════════════════════════════════════════════════════
