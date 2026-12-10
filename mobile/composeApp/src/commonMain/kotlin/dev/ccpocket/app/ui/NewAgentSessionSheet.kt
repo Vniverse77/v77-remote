@@ -68,6 +68,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.gitflow_err_branch_exists
+import dev.ccpocket.app.resources.gitflow_err_not_repo_start
+import dev.ccpocket.app.resources.gitflow_err_worktree_failed
+import dev.ccpocket.app.resources.gitflow_new_worktree
+import dev.ccpocket.app.resources.gitflow_new_worktree_hint
 import dev.ccpocket.app.resources.agent_ob_status_signin
 import dev.ccpocket.app.resources.cancel
 import dev.ccpocket.app.resources.close
@@ -146,7 +151,8 @@ fun NewAgentSessionSheet(
         errorMessage = rawError?.let { localizedStartError(it) },
         onClearError = { rawError = null },
         onDismiss = { if (!starting) onDismiss() },
-        onStart = { agentId, dir, model ->
+        worktreeSupported = targetRepo.supportsGitFlow,
+        onStart = { agentId, dir, model, newWorktree ->
             if (starting) return@NewAgentSessionContent
             starting = true
             rawError = null
@@ -156,6 +162,7 @@ fun NewAgentSessionSheet(
                     agent = agentId,
                     dir = dir,
                     model = model,
+                    newWorktree = newWorktree,
                 )
                 starting = false
                 if (res.ok) {
@@ -176,7 +183,17 @@ private fun localizedStartError(wireError: String): String = when (wireError.tri
     "model not supported" -> stringResource(Res.string.new_agent_session_err_model_unsupported)
     "timeout" -> stringResource(Res.string.new_agent_session_err_timeout)
     "launch failed" -> stringResource(Res.string.new_agent_session_err_launch_failed)
-    else -> wireError
+    "not a git repository" -> stringResource(Res.string.gitflow_err_not_repo_start)
+    "worktree failed" -> stringResource(Res.string.gitflow_err_worktree_failed)
+    else -> {
+        val w = wireError.trim().lowercase()
+        when {
+            w.startsWith("branch ") && w.endsWith("already exists") -> stringResource(Res.string.gitflow_err_branch_exists)
+            w.startsWith("worktree add failed") || w == "worktree folder already exists" || w == "worktree would be outside home" ->
+                stringResource(Res.string.gitflow_err_worktree_failed)
+            else -> wireError
+        }
+    }
 }
 
 /**
@@ -193,8 +210,11 @@ fun NewAgentSessionContent(
     errorMessage: String? = null,
     onClearError: () -> Unit = {},
     onDismiss: () -> Unit = {},
-    onStart: (agentId: String, dir: String, model: String?) -> Unit = { _, _, _ -> },
+    /** Phase 3A: show the "Run in a new worktree" toggle (daemon contract >= 2). */
+    worktreeSupported: Boolean = false,
+    onStart: (agentId: String, dir: String, model: String?, newWorktree: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
+    var newWorktree by remember { mutableStateOf(false) }
     val wide = LocalWideLayout.current
     val installedAgents = remember(agents) { installedAgentsForPicker(agents) }
     val recentProjects = remember(projects) { projects.take(NEW_SESSION_RECENT_LIMIT) }
@@ -596,6 +616,43 @@ fun NewAgentSessionContent(
                     }
                 }
 
+                // ── 4. Run in a new worktree (phase 3A) ──
+                if (worktreeSupported) {
+                    val toggleShape = RoundedCornerShape(12.dp)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = if (wide) 40.dp else Metric.touch)
+                            .clip(toggleShape)
+                            .background(if (newWorktree) Tok.accent.copy(alpha = 0.10f) else Tok.surface)
+                            .border(1.dp, if (newWorktree) Tok.accent.copy(alpha = 0.5f) else Tok.hair, toggleShape)
+                            .clickable(enabled = !starting, role = Role.Switch) { newWorktree = !newWorktree; onClearError() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("new-session-worktree-toggle"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(Res.string.gitflow_new_worktree),
+                                color = Tok.tx, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(13.5.sp),
+                            )
+                            Text(
+                                stringResource(Res.string.gitflow_new_worktree_hint),
+                                color = Tok.muted, fontSize = 11.5.sp, lineHeight = 15.sp,
+                            )
+                        }
+                        val trackShape = RoundedCornerShape(999.dp)
+                        Box(
+                            Modifier.size(width = 40.dp, height = 24.dp).clip(trackShape)
+                                .background(if (newWorktree) Tok.accent else Tok.hair),
+                            contentAlignment = if (newWorktree) Alignment.CenterEnd else Alignment.CenterStart,
+                        ) {
+                            Box(Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(if (newWorktree) Tok.base else Tok.muted))
+                        }
+                    }
+                }
+
                 // ── Inline error ──
                 if (!errorMessage.isNullOrBlank()) {
                     val errShape = RoundedCornerShape(10.dp)
@@ -658,7 +715,7 @@ fun NewAgentSessionContent(
                         )
                         .clickable(enabled = canStart, role = Role.Button) {
                             val agent = selectedAgent ?: return@clickable
-                            onStart(agent.id, dirText.trim(), selectedModel)
+                            onStart(agent.id, dirText.trim(), selectedModel, worktreeSupported && newWorktree)
                         }
                         .padding(horizontal = 24.dp, vertical = 11.dp)
                         .testTag("new-session-start-btn"),

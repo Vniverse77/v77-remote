@@ -209,6 +209,12 @@ import dev.ccpocket.protocol.DeletePreset
 import dev.ccpocket.protocol.FetchAuthStatus
 import dev.ccpocket.protocol.FetchModels
 import dev.ccpocket.protocol.AGENT_LAUNCH_VERSION
+import dev.ccpocket.protocol.AGENT_LAUNCH_MIN_VERSION
+import dev.ccpocket.protocol.GIT_FLOW_MIN_VERSION
+import dev.ccpocket.protocol.GIT_FLOW_SUMMARY
+import dev.ccpocket.protocol.GitFlowFile
+import dev.ccpocket.protocol.GitFlowRequest
+import dev.ccpocket.protocol.GitFlowResult
 import dev.ccpocket.protocol.AGENT_WIRE_AGY
 import dev.ccpocket.protocol.AgentCatalog
 import dev.ccpocket.protocol.AgentCatalogGet
@@ -1244,7 +1250,7 @@ class PocketRepository(
     val daemonAgentLaunchVersion = mutableStateOf(0)
     /** True when this daemon advertises 0.4 agent launch and this binding is allowed to use it. */
     val supportsAgentLaunch: Boolean
-        get() = daemonAgentLaunchVersion.value >= AGENT_LAUNCH_VERSION &&
+        get() = daemonAgentLaunchVersion.value >= AGENT_LAUNCH_MIN_VERSION &&
             (demoMode.value || paired.value == null || paired.value?.role == BindingRole.OWNER)
     /** Known coding agents on the active computer (from [AgentCatalog]). */
     val agentCatalog = mutableStateListOf<AgentInfo>()
@@ -1260,6 +1266,10 @@ class PocketRepository(
     private var projectHistoryTimeoutJob: Job? = null
     private var sessionStartSeq = 0L
     private val pendingSessionStarts = HashMap<String, kotlinx.coroutines.CompletableDeferred<SessionStartResult>>()
+    private var gitFlowSeq = 0L
+    private val pendingGitFlows = HashMap<String, kotlinx.coroutines.CompletableDeferred<GitFlowResult>>()
+    /** Phase 3A: this daemon answers [GitFlowRequest] and honours [SessionStart.newWorktree] (contract >= 2). */
+    val supportsGitFlow: Boolean get() = supportsAgentLaunch && daemonAgentLaunchVersion.value >= GIT_FLOW_MIN_VERSION
     private val pendingSessionSetModels = LinkedHashMap<String, kotlinx.coroutines.CompletableDeferred<SessionSetModelResult>>()
 
     fun hasSeenAgentOnboarding(accountId: String): Boolean =
@@ -1312,6 +1322,7 @@ class PocketRepository(
         name: String? = null,
         resume: String? = null,
         keepAlive: Boolean = true,
+        newWorktree: Boolean = false,
     ): SessionStartResult {
         val reqId = "ss-${++sessionStartSeq}-${epochMillis()}"
         if (!supportsAgentLaunch) {
@@ -1330,6 +1341,8 @@ class PocketRepository(
                         model = model,
                         resume = resume,
                         keepAlive = keepAlive,
+                        // a v1 daemon would ignore the flag and start in the main checkout: never send it there
+                        newWorktree = newWorktree && supportsGitFlow,
                     ),
                 )
             }
@@ -1341,6 +1354,31 @@ class PocketRepository(
             }
         } finally {
             pendingSessionStarts.remove(reqId)
+        }
+    }
+
+    /**
+     * One git-flow step (status / commit / push / PR / remove worktree) for [dir]. Never sends to a daemon below
+     * contract 2. Always returns a result: a failure is `ok = false` with a short [GitFlowResult.error].
+     */
+    suspend fun gitFlow(
+        dir: String,
+        op: String = GIT_FLOW_SUMMARY,
+        message: String? = null,
+        paths: List<String> = emptyList(),
+        force: Boolean = false,
+    ): GitFlowResult {
+        val reqId = "gf-${++gitFlowSeq}-${epochMillis()}"
+        if (!supportsGitFlow) return GitFlowResult(reqId, op, ok = false, error = "unsupported")
+        val deferred = kotlinx.coroutines.CompletableDeferred<GitFlowResult>()
+        pendingGitFlows[reqId] = deferred
+        return try {
+            val sent = runCatching { send(GitFlowRequest(reqId, dir, op, message, paths, force)) }
+            if (sent.isFailure) GitFlowResult(reqId, op, ok = false, error = sent.exceptionOrNull()?.message ?: "git failed")
+            else withTimeoutOrNull(if (op == GIT_FLOW_SUMMARY) 20_000L else 160_000L) { deferred.await() }
+                ?: GitFlowResult(reqId, op, ok = false, error = "timeout")
+        } finally {
+            pendingGitFlows.remove(reqId)
         }
     }
 
@@ -3479,6 +3517,8 @@ class PocketRepository(
         projectHistoryTimeoutJob?.cancel(); projectHistoryTimeoutJob = null
         pendingSessionStarts.values.forEach { it.complete(SessionStartResult("", ok = false, error = "disconnected")) }
         pendingSessionStarts.clear()
+        pendingGitFlows.values.forEach { it.complete(GitFlowResult("", ok = false, error = "disconnected")) }
+        pendingGitFlows.clear()
         pendingSessionSetModels.values.forEach { it.complete(SessionSetModelResult(ok = false, error = "disconnected")) }
         pendingSessionSetModels.clear()
         daemonAgentLaunchVersion.value = 0
@@ -4136,6 +4176,7 @@ class PocketRepository(
                 tmuxSessions.add(0, newSession)
                 handle(SessionStartResult(requestId = frame.requestId, ok = true, sessionRef = ref))
             }
+            is GitFlowRequest -> handle(DemoData.gitFlowReply(frame))
             is SessionSetModel -> handle(SessionSetModelResult(ok = true))
             else -> {} // CloseSession / SwitchDirectory / AudioCancel / FileUploadCancel — nothing to echo
         }
@@ -4370,6 +4411,7 @@ class PocketRepository(
             is SessionStartResult -> {
                 pendingSessionStarts.remove(f.requestId)?.complete(f)
             }
+            is GitFlowResult -> pendingGitFlows.remove(f.requestId)?.complete(f)
             is SessionSetModelResult -> {
                 val firstKey = pendingSessionSetModels.keys.firstOrNull()
                 if (firstKey != null) pendingSessionSetModels.remove(firstKey)?.complete(f)
@@ -4670,7 +4712,7 @@ class PocketRepository(
                 val prevLaunchVersion = daemonAgentLaunchVersion.value
                 daemonAgentLaunchVersion.value = f.agentLaunchVersion
                 if (supportsAgentLaunch) {
-                    if (prevLaunchVersion < AGENT_LAUNCH_VERSION || !agentCatalogLoaded.value) {
+                    if (prevLaunchVersion < AGENT_LAUNCH_MIN_VERSION || !agentCatalogLoaded.value) {
                         refreshAgentCatalog()
                         refreshProjectHistory()
                     }
@@ -9605,7 +9647,7 @@ class PocketRepository(
                 NonSessionRequest.OTHER, ListDirectories::class, ListSessions::class, ListManagedSessions::class,
                 ListArchivedSessions::class, ListPathEntries::class, FetchModels::class, FetchAuthStatus::class,
                 FetchPresets::class, SetPushPrefs::class, SetApprovalPrefs::class,
-                AgentCatalogGet::class, ProjectHistoryGet::class, SessionStart::class, SessionSetModel::class,
+                AgentCatalogGet::class, ProjectHistoryGet::class, SessionStart::class, SessionSetModel::class, GitFlowRequest::class,
             )
         }
 
