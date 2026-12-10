@@ -1628,13 +1628,16 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     },
                 )
                 if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive) { showSessionInfo = true }
+                if (tmuxId == null) dev.ccpocket.app.ui.tmux.HeaderUsageRing(
+                    busy = repo.streaming.value, tokens = repo.contextUsed.value, window = repo.contextWindow.value,
+                    percentIn = null, model = modelLabel.takeIf { it.isNotBlank() }, onDetails = { showSessionInfo = true },
+                )
                 if (!repo.observing.value) {
-                    dev.ccpocket.app.ui.tmux.HeaderPill(
+                    dev.ccpocket.app.ui.tmux.HeaderMoreButton(
                         onClick = { showQuickActions = true },
-                        description = stringResource(Res.string.tmux_more),
                         // the long-standing "⋯" text semantics, so existing UI tests and robots keep finding it
                         modifier = Modifier.semantics { text = androidx.compose.ui.text.AnnotatedString("⋯") },
-                    ) { Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = Tok.tx2, modifier = Modifier.size(20.dp)) }
+                    )
                 }
             }
             // Branch lineage (issue #282, design frame C): sits where the context line does, because it
@@ -2653,7 +2656,10 @@ internal fun MessageItem(
                     m.files.forEach { f ->
                         if (isVideoAttachment(f.mediaType, f.name)) SentVideoCard(f) { onOpenVideo(f) } else SentFileChip(f)
                     }
-                    val body = m.memoTodo ?: m.text
+                    // uploaded-image paths ride the prompt text; show a photo chip (or the real tiles above), never the path
+                    val inboxSplit = remember(m.text, m.memoTodo) { splitInboxImageRefs(m.memoTodo ?: m.text) }
+                    if (m.images.isEmpty()) InboxImageChips(inboxSplit.imageCount)
+                    val body = inboxSplit.text
                     if (body.isNotBlank()) {
                         // renderClip: this row is a single Text paragraph — an ~800 KB replayed prompt
                         // (skill injection) OOM'd iOS on open; render a prefix, copy keeps the whole thing

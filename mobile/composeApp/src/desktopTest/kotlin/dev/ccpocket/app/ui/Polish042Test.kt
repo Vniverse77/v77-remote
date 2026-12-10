@@ -1,0 +1,92 @@
+package dev.ccpocket.app.ui
+
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import dev.ccpocket.app.advanceFrameAndWait
+import dev.ccpocket.app.data.ChatItem
+import dev.ccpocket.app.data.PocketRepository
+import dev.ccpocket.app.pairing.PairedDaemon
+import dev.ccpocket.app.theme.PocketTheme
+import dev.ccpocket.protocol.AgentKind
+import dev.ccpocket.protocol.Directories
+import dev.ccpocket.protocol.DirectoryEntry
+import dev.ccpocket.protocol.PermissionMode
+import dev.ccpocket.protocol.SessionLive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val PATH = "/tmp/x/gate/home/projects/demo-app/.ccpocket/inbox/5ba5356052fa8f92/image-0.jpg"
+
+/** 0.4.2 polish: image path in a user turn, one header family for every chat. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class Polish042Test {
+
+    @Test
+    fun inboxPathsAreStrippedAndCounted() {
+        val s = splitInboxImageRefs("$PATH describe this picture")
+        assertEquals(1, s.imageCount)
+        assertEquals("describe this picture", s.text)
+        val two = splitInboxImageRefs("@$PATH \"$PATH\" what differs?")
+        assertEquals(2, two.imageCount)
+        assertEquals("what differs?", two.text)
+        val only = splitInboxImageRefs(PATH)
+        assertEquals(1, only.imageCount)
+        assertEquals("", only.text)
+        val plain = splitInboxImageRefs("look at /home/me/.ccpocket/notes.txt")
+        assertEquals(0, plain.imageCount)
+        assertEquals("look at /home/me/.ccpocket/notes.txt", plain.text)
+    }
+
+    private fun shot(name: String, node: androidx.compose.ui.test.SemanticsNodeInteraction) {
+        System.getenv("V77_042_POLISH_SHOTS")?.let { dir ->
+            val png = org.jetbrains.skia.Image.makeFromBitmap(node.captureToImage().asSkiaBitmap())
+                .encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!
+            java.io.File(dir, "$name.png").writeBytes(png.bytes)
+        }
+    }
+
+    private fun chat(widthDp: Int, heightDp: Int, tag: String) = runDesktopComposeUiTest(widthDp, heightDp) {
+        setContent {
+            val scope = rememberCoroutineScope()
+            val repo = remember {
+                PocketRepository(scope, PairedDaemon("wss://test.invalid", "acct", "pub", "dev", "cred", hostName = "demo")).apply {
+                    receiveForTest(Directories(listOf(DirectoryEntry(path = "/w", name = "w", isDir = true))))
+                    openSession("/w", "s1", agent = AgentKind.CLAUDE)
+                    receiveForTest(SessionLive("c1", "/w", "s1", mode = PermissionMode.DEFAULT, executing = false))
+                    connected.value = true
+                    contextWindow.value = 200_000L
+                    contextUsed.value = 84_000L
+                    messages.add(ChatItem.User("$PATH describe this picture"))
+                    messages.add(ChatItem.Assistant("Looks like a gradient."))
+                }
+            }
+            PocketTheme(dark = true) { ChatScreen(repo) }
+        }
+        advanceFrameAndWait()
+        waitForIdle()
+        shot(tag, onRoot())
+        // the raw path never reaches the screen; a Photo chip and the human text do
+        assertTrue(onAllNodesWithTag("x").fetchSemanticsNodes().isEmpty())
+        onAllNodesWithTag(INBOX_IMAGE_CHIP_TAG).assertCountEquals(1)
+        onAllNodes(hasText(".ccpocket/inbox", substring = true)).assertCountEquals(0)
+        onAllNodes(hasText("describe this picture", substring = true)).assertCountEquals(1)
+        // header family: usage ring, vertical more pill, no horizontal ellipsis glyph, "+" kept
+        onAllNodes(hasContentDescription("Context")).assertCountEquals(1)
+        onAllNodes(hasContentDescription("More")).assertCountEquals(1)
+    }
+
+    @Test fun phoneChatShowsPhotoChipAndSharedHeaderPills() = chat(390, 760, "after-phone-390")
+
+    @Test fun wideChatShowsPhotoChipAndSharedHeaderPills() = chat(1280, 800, "after-desktop-1280")
+}
