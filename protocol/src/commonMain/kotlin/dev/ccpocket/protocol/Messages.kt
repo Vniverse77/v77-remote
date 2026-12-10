@@ -1407,6 +1407,8 @@ data class DaemonInfo(
      * Tailscale step and never sends the request.
      */
     val supportsTailscaleWizard: Boolean = false,
+    /** Phase 3B: this daemon answers [ThreadListGet] / [ThreadTranscriptGet] (imported history as read-only threads) and refuses to resume a held thread. */
+    val supportsThreadHistory: Boolean = false,
 ) : ToPhone
 
 @Serializable
@@ -1477,6 +1479,9 @@ data class HistoryMessage(
     val uuid: String? = null,
     /** Claude-generated continuation summary, not a user-authored prompt. Old peers ignore it. */
     val compactSummary: Boolean = false,
+    /** Phase 3B: wall-clock seconds this TOOL row took (gap to the next transcript record), from the record
+     *  timestamps. Lets a replayed turn fold into "Worked for 3m 16s". Null = unknown / old daemon. */
+    val durationSec: Int? = null,
 )
 
 /**
