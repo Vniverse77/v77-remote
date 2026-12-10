@@ -196,6 +196,9 @@ import dev.ccpocket.protocol.ShellResult
 import dev.ccpocket.protocol.SessionGone
 import dev.ccpocket.protocol.SessionLive
 import dev.ccpocket.protocol.DaemonInfo
+import dev.ccpocket.protocol.parseRoutePreference
+import dev.ccpocket.protocol.routeDialPlan
+import dev.ccpocket.protocol.routeKindOf
 import dev.ccpocket.protocol.SessionSummary
 import dev.ccpocket.protocol.AuthLogin
 import dev.ccpocket.protocol.AuthLoginCancel
@@ -635,6 +638,27 @@ class PocketRepository(
     // own 127.0.0.1 reaches a DIFFERENT local daemon here) — dead for this binding, don't re-dial or
     // re-persist them; the daemon re-teaches a good address via DaemonInfo if it ever gets one
     private val badDirectUrl = HashMap<String, String>()
+
+    /** Which path carries the live link: [dev.ccpocket.protocol.ROUTE_LAN], [dev.ccpocket.protocol.ROUTE_TAILSCALE],
+     *  [ROUTE_DIRECT_LEGACY] (an older daemon's single direct address), [ROUTE_VIA_RELAY], or null while no dial is running. */
+    val activeRoute = mutableStateOf<String?>(null)
+
+    /** The connected daemon advertised [dev.ccpocket.protocol.DaemonInfo.supportsRouteSelect]; false hides the override. */
+    val routeSelectSupported = mutableStateOf(false)
+
+    /** Direct addresses to try for [p], in order, minus any that answered with the wrong daemon key. */
+    private fun directCandidates(p: PairedDaemon): List<String> =
+        routeDialPlan(p.routePref, p.routes, p.directUrl).filter { it != badDirectUrl[p.accountId] }
+
+    /** The manual route override for the active computer: auto / lan / tailscale. */
+    fun setRoutePreference(pref: String) {
+        val p = paired.value ?: return
+        val v = parseRoutePreference(pref)
+        replace(pairedList, Pairing.setRoutePref(p.accountId, v))
+        paired.value = p.copy(routePref = v)
+        directCooldownUntil.remove(p.accountId)
+        if (connected.value) repath.request(RepathTrigger.DirectUrlChanged)
+    }
     private var directAttemptInFlight = false
     private var firstTicket: String? = null // pairing ticket, used as PSK on the first relay connect only
     private var inboundJob: Job? = null     // persistent collector over the transport's inbound flow
@@ -3084,7 +3108,7 @@ class PocketRepository(
             transportName() == "relay" && sessionActive.value && connected.value && attachedThisSession &&
                 !demoMode.value && !pairingInvalid && paired.value != null
         },
-        directUrl = { paired.value?.let { p -> p.directUrl?.takeIf { it != badDirectUrl[p.accountId] } } },
+        directUrl = { paired.value?.let { p -> directCandidates(p).firstOrNull() } },
         coolingDown = { paired.value?.let { epochMillis() < (directCooldownUntil[it.accountId] ?: 0L) } == true },
         eligible = { directEligibility(it, networkSnapshotProvider(), sameMachineClient) == DirectEligibility.Dial },
         probe = { h, p -> tcpProbeForTest?.invoke(h, p) ?: tcpReachable(h, p, RepathController.PROBE_TIMEOUT_MS) },
@@ -3206,25 +3230,36 @@ class PocketRepository(
                     // direct-first: the daemon-advertised LAN/loopback address skips the relay AND the
                     // proxy leg entirely. Unreachable/refused/bad handshake → silent same-attempt relay
                     // fallback + cooldown. A drop AFTER it was live exits normally into the reconnect path.
-                    val du = p.directUrl?.takeIf { it != badDirectUrl[p.accountId] }
+                    val candidates = directCandidates(p).filter {
+                        directEligibility(it, networkSnapshotProvider(), sameMachineClient) == DirectEligibility.Dial
+                    }
                     // #403 pre-dial eligibility: a stored private/loopback address that can't be this computer on
                     // the current network (cellular, another subnet, a phone dialing 127.0.0.1) is skipped — no
                     // cooldown, no bad-URL mark; the next attempt re-checks on whatever network we're on by then
-                    if (du != null && epochMillis() >= (directCooldownUntil[p.accountId] ?: 0L) &&
-                        directEligibility(du, networkSnapshotProvider(), sameMachineClient) == DirectEligibility.Dial) {
+                    if (candidates.isNotEmpty() && epochMillis() >= (directCooldownUntil[p.accountId] ?: 0L)) {
                         directAttemptInFlight = true
                         queueInitialFrames()
                         try {
-                            directConnectForTest?.invoke(du, p) ?: directE2E.connect(du, p, Pairing.deviceKeys())
-                            return@runCatching
-                        } catch (e: DirectUnreachableException) {
-                            directCooldownUntil[p.accountId] = epochMillis() + DIRECT_RETRY_COOLDOWN_MS
-                            if (e.keyMismatch) { // wrong daemon at that address — retries can never succeed
-                                badDirectUrl[p.accountId] = du
-                                rememberDirectUrl(p.accountId, null)
+                            // route auto-select: LAN first, then Tailscale (or only the user's override); the first
+                            // address that answers carries the session, every miss falls through to the next one
+                            for ((i, du) in candidates.withIndex()) {
+                                try {
+                                    activeRoute.value = routeKindOf(du, p.routes) ?: ROUTE_DIRECT_LEGACY
+                                    directConnectForTest?.invoke(du, p) ?: directE2E.connect(du, p, Pairing.deviceKeys())
+                                    return@runCatching
+                                } catch (e: DirectUnreachableException) {
+                                    if (e.keyMismatch) { // wrong daemon at that address — retries can never succeed
+                                        badDirectUrl[p.accountId] = du
+                                        if (du == p.directUrl) rememberDirectUrl(p.accountId, null)
+                                    }
+                                    if (i == candidates.lastIndex) {
+                                        directCooldownUntil[p.accountId] = epochMillis() + DIRECT_RETRY_COOLDOWN_MS
+                                    }
+                                }
                             }
                         } finally {
                             directAttemptInFlight = false
+                            activeRoute.value = null
                         }
                     } else queueInitialFrames()
                     // frames optimistically queued for the direct leg (incl. this attempt's ListDirectories)
@@ -3239,7 +3274,8 @@ class PocketRepository(
                     // this asymmetry — consuming on attempt is the contract its comment already assumes.
                     val t = firstTicket
                     firstTicket = null
-                    relay.connect(p, Pairing.deviceKeys(), t)
+                    activeRoute.value = ROUTE_VIA_RELAY
+                    try { relay.connect(p, Pairing.deviceKeys(), t) } finally { activeRoute.value = null }
                 } else {
                     // only startRelay starts a transport; without it there is nothing to dial
                     error("no transport started")
@@ -3545,6 +3581,7 @@ class PocketRepository(
         supportsTailscaleWizard.value = false
         tailscaleTimeoutJob?.cancel(); tailscaleTimeoutJob = null
         tailscaleStatus.value = null; tailscaleLoading.value = false
+        routeSelectSupported.value = false; activeRoute.value = null // per-daemon route truth leaves with the link
         agentCatalog.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
         projectHistory.clear(); projectHistoryLoading.value = false; projectHistoryLoaded.value = false
         showAgentOnboardingFor.value = null
@@ -4658,7 +4695,12 @@ class PocketRepository(
             }
             is DaemonInfo -> {
                 redeclareCaps() // before anything below can queue a capability-gated frame
+                routeSelectSupported.value = f.supportsRouteSelect
                 paired.value?.let { p ->
+                    if (p.routes != f.routes) {
+                        replace(pairedList, Pairing.setRoutes(p.accountId, f.routes))
+                        paired.value = paired.value?.takeIf { it.accountId == p.accountId }?.copy(routes = f.routes) ?: paired.value
+                    }
                     if (p.directUrl != f.lanUrl && (f.lanUrl == null || f.lanUrl != badDirectUrl[p.accountId])) {
                         rememberDirectUrl(p.accountId, f.lanUrl)
                         if (f.lanUrl != null) repath.request(RepathTrigger.DirectUrlChanged) // #404
@@ -5977,8 +6019,12 @@ class PocketRepository(
 
     /** Whether [agent]'s daemon advertised the backend-native permission mode [id] (e.g. Claude `auto`).
      *  An older daemon that omits [ModelsList.permissionModes] reads false — the mode is never offered. */
-    fun supportsPermissionMode(id: String, agent: AgentKind = AgentKind.CLAUDE): Boolean =
-        id in agentModels[agent]?.permissionModes.orEmpty()
+    fun supportsPermissionMode(id: String, agent: AgentKind = AgentKind.CLAUDE): Boolean {
+        val advertised = agentModels[agent]?.permissionModes.orEmpty()
+        // "auto" means the safe classifier only: other agents' `auto` is skip-permissions or absent
+        if (id == dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO) return dev.ccpocket.protocol.safeAutoMode(agent, advertised) != null
+        return id in advertised
+    }
 
     /** The permission-mode presets [agent]'s daemon advertises — the picker's vocabulary when it is
      *  non-empty. Empty means "not advertised" (an older daemon, or no [ModelsList] for this agent yet),
@@ -9815,6 +9861,8 @@ class PocketRepository(
         const val K_FONT_SCALE = "chat_font_scale"            // SecureStore: chat text scale factor (Float string, default 1.0)
         const val K_THEME_MODE = "appearance_theme_mode"      // SecureStore: ThemeMode name (SYSTEM/LIGHT/DARK; issue #63)
         const val K_ACCENT_THEME = "appearance_accent_theme"  // SecureStore: AccentTheme name (POCKET/CODEX; issue #204)
+        const val ROUTE_VIA_RELAY = "relay" // [activeRoute]: the link rides the relay/broker
+        const val ROUTE_DIRECT_LEGACY = "direct" // [activeRoute]: an older daemon's single direct address (kind unknown)
         const val K_REPATH_AUTO = "repath_auto" // SecureStore: "off" disables the #404 idle re-path (on by default on every platform)
         const val K_VOICE_ENGINE = "voice_engine"             // SecureStore: "whisper" = transcribe on the computer; "" = native dictation when available
         const val K_VOICE_AFTER_DICTATION = "voice_after_dictation" // SecureStore: "send" = ✓ refines then sends (voice input v2); anything else = into the composer

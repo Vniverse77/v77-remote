@@ -2522,4 +2522,15 @@
     <string name="ts_headline_signin">Tailscale oturumu açın.</string>
     <string name="ts_headline_install">Tailscale kurun.</string>
     <string name="ts_login_hint">Linux\'ta sudo ile çalıştırın veya sonradan sudo gerekmemesi için bir kez sudo tailscale set --operator=$USER çalıştırın.</string>
+    <string name="route_section">Bağlantı yolu</string>
+    <string name="route_active">Etkin yol</string>
+    <string name="route_lan">Yerel ağ</string>
+    <string name="route_tailscale">Tailscale</string>
+    <string name="route_relay">Aktarıcı</string>
+    <string name="route_direct">Doğrudan</string>
+    <string name="route_pref_auto">Otomatik (önce yerel ağ, sonra Tailscale)</string>
+    <string name="route_pref_lan">Yalnızca yerel ağ</string>
+    <string name="route_pref_tailscale">Yalnızca Tailscale</string>
+    <string name="route_hint">Otomatik önce ev ağını dener, olmazsa Tailscale\'e geçer. Zorlamak için birini seç. Seçilen yol kapalıysa uygulama aktarıcıya döner.</string>
+    <string name="route_old_daemon">Bu bilgisayarda eski bir daemon çalışıyor. Yol seçmek için güncelle.</string>
 </resources>

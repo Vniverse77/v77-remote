@@ -2522,4 +2522,15 @@
     <string name="ts_headline_signin">Tailscale-e girişiň.</string>
     <string name="ts_headline_install">Tailscale guruň.</string>
     <string name="ts_login_hint">Linux-da sudo bilen işlediň ýa-da soňra sudo gerek bolmaz ýaly bir gezek sudo tailscale set --operator=$USER işlediň.</string>
+    <string name="route_section">Birikme ýoly</string>
+    <string name="route_active">Işjeň ýol</string>
+    <string name="route_lan">Ýerli ulgam</string>
+    <string name="route_tailscale">Tailscale</string>
+    <string name="route_relay">Relaý</string>
+    <string name="route_direct">Göni</string>
+    <string name="route_pref_auto">Awto (ilki ýerli ulgam, soň Tailscale)</string>
+    <string name="route_pref_lan">Diňe ýerli ulgam</string>
+    <string name="route_pref_tailscale">Diňe Tailscale</string>
+    <string name="route_hint">Awto ilki öý ulgamyny synanyşýar, bolmasa Tailscale\'e geçýär. Mejbur etmek üçin birini saýla. Saýlanan ýol işlemese, programma relaýa dolanýar.</string>
+    <string name="route_old_daemon">Bu kompýuterde köne daemon işleýär. Ýol saýlamak üçin täzele.</string>
 </resources>

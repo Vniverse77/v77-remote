@@ -344,7 +344,7 @@ class ResetInventoryTest {
             listOf("daemonAgentLaunchVersion", "agentCatalog", "agentCatalogLoading", "agentCatalogLoaded", "projectHistory",
                 "projectHistoryLoading", "projectHistoryLoaded", "showAgentOnboardingFor", "agentCatalogTimeoutJob",
                 "projectHistoryTimeoutJob", "sessionStartSeq", "pendingSessionStarts", "gitFlowSeq", "pendingGitFlows", "pendingSessionSetModels",
-                "supportsTailscaleWizard", "tailscaleStatus", "tailscaleLoading", "tailscaleTimeoutJob")
+                "supportsTailscaleWizard", "tailscaleStatus", "tailscaleLoading", "tailscaleTimeoutJob", "routeSelectSupported", "activeRoute")
                 .forEach { put(it, "0.4 agent-launch state: per-daemon truth cleared by the same disconnect path (see the agentLaunchVersion block in PocketRepository.disconnect); covered by AgentLaunch tests") }
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
             listOf("uploadAcked", "uploadProgressSeen", "uploadSendDone")
