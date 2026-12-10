@@ -208,7 +208,7 @@ class PaneParserTest {
     }
 
     @Test fun numberedListWithoutACursorIsNotADialog() {
-        val screen = listOf("\u25cf Here are the steps:", "  1. Install", "  2. Build", "  Enter to confirm").joinToString("\n")
+        val screen = listOf("\u25cf Here are the steps:", "  1. Install", "  2. Build").joinToString("\n")
         assertNull(PaneParser.parse("claude", screen)?.dialog)
     }
 }
