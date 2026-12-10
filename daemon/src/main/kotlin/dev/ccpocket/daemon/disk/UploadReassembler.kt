@@ -1,9 +1,9 @@
-package dev.v77-remote.daemon.disk
+package dev.ccpocket.daemon.disk
 
-import dev.v77-remote.observability.*
+import dev.ccpocket.observability.*
 
-import dev.v77-remote.protocol.FileChunk
-import dev.v77-remote.protocol.MAX_UPLOAD_BYTES
+import dev.ccpocket.protocol.FileChunk
+import dev.ccpocket.protocol.MAX_UPLOAD_BYTES
 import java.io.OutputStream
 import java.nio.channels.Channels
 import java.nio.channels.FileChannel
@@ -18,7 +18,7 @@ import java.util.Base64
  * Reassembles [FileChunk] streams into files under a session's workspace inbox:
  * `<cwd>/.v77-remote/inbox/<captureId>/<name>` (issue #90).
  *
- * The state machine mirrors [dev.v77-remote.daemon.transcribe.CaptureBuffer] (finished ring dedupes
+ * The state machine mirrors [dev.ccpocket.daemon.transcribe.CaptureBuffer] (finished ring dedupes
  * late/retried chunks, idle sweep expires abandoned uploads, cancel drops the partial) with one
  * structural difference: audio buffers every chunk in memory and decodes once, but a file can be
  * 200 MB — so chunks are decoded INDIVIDUALLY (each chunk's base64 is self-contained) and the

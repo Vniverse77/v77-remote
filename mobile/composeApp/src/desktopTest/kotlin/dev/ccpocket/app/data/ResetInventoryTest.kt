@@ -348,6 +348,9 @@ class ResetInventoryTest {
                 "supportsTailscaleWizard", "tailscaleStatus", "tailscaleLoading", "tailscaleTimeoutJob", "routeSelectSupported", "activeRoute")
                 .forEach { put(it, "0.4 agent-launch state: per-daemon truth cleared by the same disconnect path (see the agentLaunchVersion block in PocketRepository.disconnect); covered by AgentLaunch tests") }
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
+            put("waitingTmux", "empty chat for a just-created session; the wait ends itself and Back clears it")
+            put("tmuxWaitJob", "the bounded transcript wait; cancelled by closeWaitingTmux")
+            put("tmuxWaitStepMs", "a test hook for the wait interval")
             listOf("uploadAcked", "uploadProgressSeen", "uploadSendDone")
                 .forEach { put(it, "per-upload scratch: re-initialized when each upload starts, read only while a file is Uploading") }
             listOf("stableLinkResetMs", "presenceProbeMs", "managedCallTimeoutMs", "managedListPageTimeoutMs", "managedEnableTimeoutMs",
