@@ -215,9 +215,10 @@ class ChatMasterV2UiTest {
     ) {
         val b = onAllNodes(hasText(LONG_PROMPT)).onFirst().getUnclippedBoundsInRoot()
         val w = (b.right - b.left).value
-        assertTrue(b.left.value <= 32f, "the turn starts at the transcript's gutter plus the #397 container inset, not inset by a bubble (${b.left})")
-        assertTrue(w > 300f, "the turn owns the column: ${w}pt would still fit the retired 300dp bubble cap")
-        assertTrue(b.right.value <= W + 0.5f, "…and still nothing spills the 402pt viewport")
+        // 0.4.2 messenger layout: the user turn is a right-aligned bubble, never wider than 80% of the row
+        assertTrue(b.right.value >= W - 40f, "the user bubble hugs the trailing edge (${b.right})")
+        assertTrue(w <= W * 0.8f + 0.5f, "…and stays under the 80% cap: ${w}pt of ${W}pt")
+        assertTrue(b.right.value <= W + 0.5f, "…and nothing spills the 402pt viewport")
     }
 
     /**

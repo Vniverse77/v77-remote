@@ -2645,7 +2645,8 @@ internal fun MessageItem(
             // the row on a phone (70%, capped, on wide screens); agent turns, tools and approvals stay left
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                 val bubbleMax = if (maxWidth >= 600.dp) minOf(maxWidth * 0.7f, 640.dp) else maxWidth * 0.8f
-            UserTurnContainer(turnGesture.widthIn(max = bubbleMax).testTag(USER_BUBBLE_TAG), radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
+            Box(Modifier.widthIn(max = bubbleMax).testTag(USER_BUBBLE_TAG)) {
+            UserTurnContainer(turnGesture, radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
                 Column(
                     Modifier,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2698,6 +2699,7 @@ internal fun MessageItem(
                         )
                     }
                 }
+            }
             }
             }
             }

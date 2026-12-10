@@ -1280,12 +1280,14 @@ private fun UserTurn(bubbles: Boolean, content: @Composable () -> Unit) {
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        UserTurnContainer(
-            Modifier.widthIn(max = 520.dp).testTag(dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG),
-            radius = 14.dp,
-            horizontalPadding = 14.dp,
-            verticalPadding = 11.dp,
-        ) { content() }
+        Box(Modifier.widthIn(max = 520.dp).testTag(dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG)) {
+            UserTurnContainer(
+                Modifier,
+                radius = 14.dp,
+                horizontalPadding = 14.dp,
+                verticalPadding = 11.dp,
+            ) { content() }
+        }
     }
 }
 

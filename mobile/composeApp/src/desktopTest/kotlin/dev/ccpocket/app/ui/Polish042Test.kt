@@ -1,5 +1,7 @@
 package dev.ccpocket.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -30,6 +32,15 @@ import kotlin.test.assertTrue
 
 private const val PATH = "/tmp/x/gate/home/projects/demo-app/.ccpocket/inbox/5ba5356052fa8f92/image-0.jpg"
 
+private fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Double {
+    fun lum(c: androidx.compose.ui.graphics.Color): Double {
+        fun ch(v: Float): Double = v.toDouble().let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+    }
+    val l1 = lum(a); val l2 = lum(b)
+    return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+}
+
 /** 0.4.2 polish: image path in a user turn, one header family for every chat. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Polish042Test {
@@ -58,7 +69,9 @@ class Polish042Test {
         }
     }
 
-    private fun chat(widthDp: Int, heightDp: Int, tag: String) = runDesktopComposeUiTest(widthDp, heightDp) {
+    private fun chat(widthDp: Int, heightDp: Int, tag: String, dark: Boolean = true) = runDesktopComposeUiTest(widthDp, heightDp) {
+        var contrastTx = 0.0
+        var contrastTx2 = 0.0
         setContent {
             val scope = rememberCoroutineScope()
             val repo = remember {
@@ -74,7 +87,14 @@ class Polish042Test {
                     messages.add(ChatItem.User("A much longer follow-up question that keeps going and going so that it has to wrap onto several lines inside the bubble instead of stretching across the whole screen width, which is what a messenger would do."))
                 }
             }
-            PocketTheme(dark = true) { ChatScreen(repo) }
+            PocketTheme(dark = dark) {
+                contrastTx = contrast(dev.ccpocket.app.theme.Tok.tx, dev.ccpocket.app.theme.Tok.base)
+                contrastTx2 = contrast(dev.ccpocket.app.theme.Tok.tx2, dev.ccpocket.app.theme.Tok.base)
+                // the real app root paints the base surface; without it the shot renders on white
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize().background(dev.ccpocket.app.theme.Tok.base),
+                ) { ChatScreen(repo) }
+            }
         }
         advanceFrameAndWait()
         waitForIdle()
@@ -97,9 +117,17 @@ class Polish042Test {
         assertTrue(short.left > density.run { (widthDp * 0.4f).dp.toPx() }, "short bubble must hug its text on the right: ${short.left}")
         val agent = onAllNodes(hasText("Looks like a gradient.", substring = true)).fetchSemanticsNodes().first().boundsInRoot
         assertTrue(agent.left < density.run { 40.dp.toPx() }, "agent text must stay left: ${agent.left}")
+        // agent and user text read on the real surface in this theme (WCAG AA 4.5:1; secondary 3:1 floor)
+        assertTrue(contrastTx >= 4.5, "agent/primary text contrast ${contrastTx} in ${if (dark) "dark" else "light"} theme")
+        assertTrue(contrastTx2 >= 3.0, "secondary text contrast ${contrastTx2}")
         // header family: usage ring, vertical more pill, no horizontal ellipsis glyph, "+" kept
         onAllNodes(hasContentDescription("Context")).assertCountEquals(1)
         onAllNodes(hasContentDescription("More")).assertCountEquals(1)
+    }
+
+    @Test fun lightThemePhoneAndWideAreReadable() {
+        chat(390, 760, "after-phone-390-light", dark = false)
+        chat(1280, 800, "after-desktop-1280-light", dark = false)
     }
 
     @Test fun phoneChatShowsPhotoChipAndSharedHeaderPills() = chat(390, 760, "after-phone-390")
