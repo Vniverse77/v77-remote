@@ -1586,7 +1586,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
         toastSeq++
         chatToast = dev.ccpocket.app.ui.chat.ChatToast(msg, isError = err, seq = toastSeq)
     }
-    val stubNoticeFmt = stringResource(Res.string.chat_stub_coming_soon, "%s")
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             val machineName = repo.paired.value?.displayName()
@@ -1612,10 +1611,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 agentId = tmuxSession?.agent ?: (repo.sessionAgent.value ?: AgentKind.CLAUDE).name.lowercase(),
                 onBack = { repo.saveDraft(repo.workdir.value, composer.text); repo.backToBrowse() },
             ) {
-                dev.ccpocket.app.ui.chat.ChatProjectMenuButton(
-                    hostName = machineName,
-                    onStubAction = { label -> showToast(stubNoticeFmt.replace("%s", label), false) },
-                )
                 val newSessionAvailable = repo.phase.value == ConnPhase.Ready
                 if (tmuxId == null) NewSessionHeaderButton(
                     available = newSessionAvailable,

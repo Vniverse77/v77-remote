@@ -130,6 +130,8 @@ internal data class SidebarSessionUi(
     val session: TmuxSession? = null,
     /** Phase 3B: an imported (old) conversation; tapping opens it as a read-only chat. */
     val thread: dev.ccpocket.protocol.ThreadEntry? = null,
+    /** The Claude conversation id the daemon can rename/archive; null = this row has no such conversation. */
+    val manageId: String? = null,
 )
 
 /** One computer group in the sidebar, with its Working and Settled sessions already split. */
@@ -1170,15 +1172,15 @@ internal fun rememberSessionRowDesktop(
             offset = with(density) { androidx.compose.ui.unit.DpOffset(menuAt.x.toDp(), (menuAt.y).toDp() - 40.dp) },
             containerColor = Tok.raised,
         ) {
-            val items = listOf(
-                Triple(SessionContextAction.RENAME, Res.string.sb_ctx_rename, true),
-                Triple(SessionContextAction.ARCHIVE, Res.string.sb_ctx_archive, true),
-                Triple(SessionContextAction.COPY_PATH, Res.string.sb_ctx_copy_path, !item.workdir.isNullOrBlank()),
+            // only real actions: a row the daemon cannot rename/archive has no such entries (no greyed-out items)
+            val items = listOfNotNull(
+                (SessionContextAction.RENAME to Res.string.sb_ctx_rename).takeIf { item.manageId != null },
+                (SessionContextAction.ARCHIVE to Res.string.sb_ctx_archive).takeIf { item.manageId != null },
+                (SessionContextAction.COPY_PATH to Res.string.sb_ctx_copy_path).takeIf { !item.workdir.isNullOrBlank() },
             )
-            items.forEach { (act, label, enabled) ->
+            items.forEach { (act, label) ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(stringResource(label), color = Tok.tx, fontSize = 13.sp) },
-                    enabled = enabled,
                     onClick = { menuOpen = false; onAction(act) },
                     modifier = Modifier.testTag("sidebar-ctx-${act.name.lowercase()}"),
                 )

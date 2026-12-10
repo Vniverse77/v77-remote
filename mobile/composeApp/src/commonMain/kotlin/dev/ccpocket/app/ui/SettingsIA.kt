@@ -130,23 +130,18 @@ enum class SettingsPage(
     val desktopOnly: Boolean = false,
 ) {
     NOTIFICATIONS(SettingsGroup.GENERAL, Res.string.set2_p_notifications, Res.string.set2_d_notifications),
-    SIDEBAR(SettingsGroup.GENERAL, Res.string.set2_p_sidebar, Res.string.set2_d_sidebar, desktopOnly = true),
     CONFIRMATIONS(SettingsGroup.GENERAL, Res.string.set2_p_confirmations, Res.string.set2_d_confirmations),
-    LANGUAGE(SettingsGroup.GENERAL, Res.string.set2_p_language, Res.string.set2_d_language),
     APPEARANCE(SettingsGroup.GENERAL, Res.string.set2_p_appearance, Res.string.set2_d_appearance),
     CHAT(SettingsGroup.GENERAL, Res.string.set2_p_chat, Res.string.set2_d_chat),
-    KEYBINDINGS(SettingsGroup.GENERAL, Res.string.set2_p_keybindings, Res.string.set2_d_keybindings, desktopOnly = true),
     VOICE(SettingsGroup.GENERAL, Res.string.set2_p_voice, Res.string.set2_d_voice),
 
     PROVIDERS(SettingsGroup.AGENTS, Res.string.set2_p_providers, Res.string.set2_d_providers),
     SESSIONS(SettingsGroup.AGENTS, Res.string.set2_p_sessions, Res.string.set2_d_sessions),
-    DEVICES(SettingsGroup.AGENTS, Res.string.set2_p_devices, Res.string.set2_d_devices),
     SCHEDULED(SettingsGroup.AGENTS, Res.string.set2_p_scheduled, Res.string.set2_d_scheduled),
 
     PROJECTS(SettingsGroup.CODE, Res.string.set2_p_projects, Res.string.set2_d_projects),
 
     COMPUTERS(SettingsGroup.CONNECTIONS, Res.string.set2_p_computers, Res.string.set2_d_computers),
-    SHARING(SettingsGroup.CONNECTIONS, Res.string.set2_p_sharing, Res.string.set2_d_sharing),
 
     USAGE(SettingsGroup.APP, Res.string.set2_p_usage, Res.string.set2_d_usage),
     SUPPORT(SettingsGroup.APP, Res.string.set2_p_support, Res.string.set2_d_support),
@@ -165,8 +160,11 @@ fun settingsPagesOf(group: SettingsGroup, wide: Boolean): List<SettingsPage> =
     SettingsPage.entries.filter { it.group == group && (wide || !it.desktopOnly) && it.available() }
 
 /** Notifications has nothing to configure where the platform has no background-notification engine (desktop, web). */
-internal fun SettingsPage.available(): Boolean =
-    this != SettingsPage.NOTIFICATIONS || dev.ccpocket.app.push.BackgroundNotify.platform != null
+internal fun SettingsPage.available(): Boolean = when (this) {
+    SettingsPage.NOTIFICATIONS -> dev.ccpocket.app.push.BackgroundNotify.platform != null
+    SettingsPage.VOICE -> dev.ccpocket.app.platformCapabilities().voiceInput
+    else -> true
+}
 
 /** Where each pre-2.0 destination lives now. Walked by a test so a regroup can never drop a control. */
 val SettingsDest.page: SettingsPage

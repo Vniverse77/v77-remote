@@ -95,9 +95,6 @@ class SettingsRedesignUiTest {
             waitForIdle()
             assertPresent("web-app")
             assertPresent("/home/alex/projects/api-server")
-            onNodeWithTag("nav-KEYBINDINGS").performClick()
-            waitForIdle()
-            assertPresent(str(Res.string.set2_coming_soon))
             // restore opens a DIALOG (never a bottom sheet) and cancel keeps everything
             onNodeWithTag("settings-restore").performClick()
             waitForIdle()
@@ -164,7 +161,6 @@ class SettingsRedesignUiTest {
             shot("2c-desktop-providers-1440.png", 1440, 900, 1f, big) { SettingsShell(repo, {}, SettingsPage.PROVIDERS) }
             shot("2c-desktop-projects-1440.png", 1440, 900, 1f, big) { SettingsShell(repo, {}, SettingsPage.PROJECTS) }
             shot("2c-desktop-search-1440.png", 1440, 900, 1f, big) { SettingsShell(repo, {}, SettingsPage.CHAT, "model") }
-            shot("2c-desktop-comingsoon-1440.png", 1440, 900, 1f, big) { SettingsShell(repo, {}, SettingsPage.KEYBINDINGS) }
             shot("2c-phone-landing-390.png", 390, 844, 2f, phone) { SettingsShell(repo, {}) }
             shot("2c-phone-landing-search-390.png", 390, 844, 2f, phone) { SettingsShell(repo, {}, null, "theme") }
             shot("2c-phone-providers-390.png", 390, 844, 2f, phone) { SettingsShell(repo, {}, SettingsPage.PROVIDERS) }

@@ -466,13 +466,13 @@ private fun SearchResults(results: List<SettingsHit>, onOpen: (SettingsPage) -> 
 }
 
 @Composable
-internal fun ComingSoon(text: String? = null) {
+internal fun StateNotice(text: String) {
     Box(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Tok.surface)
             .border(1.dp, Tok.hair, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
-            .testTag("coming-soon"),
+            .testTag("state-notice"),
     ) {
-        Text(text ?: stringResource(Res.string.set2_coming_soon), color = Tok.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(text, color = Tok.muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
@@ -487,10 +487,6 @@ private fun SettingsPageBody(
     when (page) {
         SettingsPage.NOTIFICATIONS -> NotificationsPage(repo)
         SettingsPage.CONFIRMATIONS -> SecurityPage(repo)
-        SettingsPage.LANGUAGE -> {
-            Text(stringResource(Res.string.set2_lang_note), color = Tok.tx2, fontSize = 13.sp, lineHeight = 19.sp)
-            ComingSoon()
-        }
         SettingsPage.APPEARANCE -> AppearancePage(repo)
         SettingsPage.CHAT -> AgentDefaultsPage(repo)
         SettingsPage.VOICE -> VoicePage(repo, LocalHostsVoiceSendBar.current, onAfterDictation)
@@ -503,8 +499,6 @@ private fun SettingsPageBody(
             onAdd = { onLeave(); repo.beginAddDevice() },
         )
         SettingsPage.SUPPORT -> SupportPage(repo, onHelp = onHelp, onExit = { onLeave(); repo.disconnect() })
-        SettingsPage.SIDEBAR, SettingsPage.KEYBINDINGS, SettingsPage.DEVICES,
-        SettingsPage.SHARING -> ComingSoon()
         SettingsPage.USAGE, SettingsPage.SCHEDULED, SettingsPage.SESSIONS -> Unit // embedded
     }
 }
@@ -531,7 +525,7 @@ private fun EmbeddedPage(
 @Composable
 private fun ProvidersPage(repo: PocketRepository, onLeave: () -> Unit) {
     if (!repo.supportsAgentLaunch) {
-        ComingSoon(stringResource(Res.string.set2_providers_need_daemon))
+        StateNotice(stringResource(Res.string.set2_providers_need_daemon))
         return
     }
     LaunchedEffect(Unit) { repo.refreshAgentCatalog() }
@@ -587,7 +581,7 @@ private fun ProviderRow(a: AgentInfo) {
 @Composable
 private fun ProjectsPage(repo: PocketRepository) {
     if (!repo.supportsAgentLaunch) {
-        ComingSoon(stringResource(Res.string.set2_providers_need_daemon))
+        StateNotice(stringResource(Res.string.set2_providers_need_daemon))
         return
     }
     LaunchedEffect(Unit) { repo.refreshProjectHistory() }
@@ -617,20 +611,15 @@ private fun ProjectsPage(repo: PocketRepository) {
 /** One small outline icon per settings page, for the desktop/web left nav. */
 private fun settingsPageIcon(p: SettingsPage): androidx.compose.ui.graphics.vector.ImageVector = when (p) {
     SettingsPage.NOTIFICATIONS -> Icons.Outlined.Notifications
-    SettingsPage.SIDEBAR -> Icons.Outlined.ViewSidebar
     SettingsPage.CONFIRMATIONS -> Icons.Outlined.Shield
-    SettingsPage.LANGUAGE -> Icons.Outlined.Language
     SettingsPage.APPEARANCE -> Icons.Outlined.Palette
     SettingsPage.CHAT -> Icons.Outlined.ChatBubbleOutline
-    SettingsPage.KEYBINDINGS -> Icons.Outlined.Keyboard
     SettingsPage.VOICE -> Icons.Outlined.Mic
     SettingsPage.PROVIDERS -> Icons.Outlined.SmartToy
     SettingsPage.SESSIONS -> Icons.Outlined.Inventory2
-    SettingsPage.DEVICES -> Icons.Outlined.Devices
     SettingsPage.SCHEDULED -> Icons.Outlined.Schedule
     SettingsPage.PROJECTS -> Icons.Outlined.Folder
     SettingsPage.COMPUTERS -> Icons.Outlined.Computer
-    SettingsPage.SHARING -> Icons.Outlined.Share
     SettingsPage.USAGE -> Icons.Outlined.BarChart
     SettingsPage.SUPPORT -> Icons.Outlined.HelpOutline
 }
