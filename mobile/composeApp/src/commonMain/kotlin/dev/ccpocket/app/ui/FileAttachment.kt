@@ -468,7 +468,7 @@ private fun AttachOption(glyph: ImageVector, label: String, modifier: Modifier, 
 
 // ---- sent-message file chip (message stream) --------------------------------------------------
 
-/** The `@path` reference line: accent head segment (`.ccpocket/`), secondary rest. */
+/** The `@path` reference line: accent head segment (`.v77-remote/`), secondary rest. */
 @Composable
 fun PathRefText(path: String, fontSize: androidx.compose.ui.unit.TextUnit = 11.sp) {
     val slash = path.indexOf('/').takeIf { it >= 0 } ?: path.indexOf('\\')

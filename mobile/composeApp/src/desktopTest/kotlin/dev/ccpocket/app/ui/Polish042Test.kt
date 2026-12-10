@@ -30,7 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val PATH = "/tmp/x/gate/home/projects/demo-app/.ccpocket/inbox/5ba5356052fa8f92/image-0.jpg"
+private const val PATH = "/tmp/x/gate/home/projects/demo-app/.v77-remote/inbox/5ba5356052fa8f92/image-0.jpg"
 
 private fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Double {
     fun lum(c: androidx.compose.ui.graphics.Color): Double {
@@ -56,6 +56,10 @@ class Polish042Test {
         val only = splitInboxImageRefs(PATH)
         assertEquals(1, only.imageCount)
         assertEquals("", only.text)
+        // uploads that landed before the inbox moved to .v77-remote keep rendering as a photo chip
+        val old = splitInboxImageRefs("/tmp/x/demo-app/.ccpocket/inbox/5ba5356052fa8f92/image-0.jpg and this?")
+        assertEquals(1, old.imageCount)
+        assertEquals("and this?", old.text)
         val plain = splitInboxImageRefs("look at /home/me/.ccpocket/notes.txt")
         assertEquals(0, plain.imageCount)
         assertEquals("look at /home/me/.ccpocket/notes.txt", plain.text)
@@ -102,7 +106,7 @@ class Polish042Test {
         // the raw path never reaches the screen; a Photo chip and the human text do
         assertTrue(onAllNodesWithTag("x").fetchSemanticsNodes().isEmpty())
         onAllNodesWithTag(INBOX_IMAGE_CHIP_TAG).assertCountEquals(1)
-        onAllNodes(hasText(".ccpocket/inbox", substring = true)).assertCountEquals(0)
+        onAllNodes(hasText(".v77-remote/inbox", substring = true)).assertCountEquals(0)
         onAllNodes(hasText("describe this picture", substring = true)).assertCountEquals(1)
         // messenger alignment: user bubbles hug the right edge and stay under the width cap; the agent stays left
         val bubbles = onAllNodesWithTag(USER_BUBBLE_TAG).fetchSemanticsNodes()

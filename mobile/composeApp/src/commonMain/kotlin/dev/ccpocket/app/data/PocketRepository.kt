@@ -4217,7 +4217,7 @@ class PocketRepository(
             is AudioChunk -> if (frame.last) handle(Transcript(frame.convoId, frame.captureId, text = "show me the open files", ok = true))
             // file upload (issue #90): pretend the file landed in the demo workspace's inbox
             is FileChunk -> if (frame.last) {
-                handle(FileUploaded(frame.convoId, frame.captureId, path = ".ccpocket/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
+                handle(FileUploaded(frame.convoId, frame.captureId, path = ".v77-remote/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
             }
             is AgentCatalogGet -> handle(AgentCatalog(DemoData.agentCatalog()))
             is ProjectHistoryGet -> handle(ProjectHistory(DemoData.projectHistory().take(frame.limit.coerceIn(1, 200))))

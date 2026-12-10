@@ -21,7 +21,7 @@ class FileUploadProgressWireCompatTest {
 
     @Test
     fun the_existing_landing_receipt_is_unchanged() {
-        val env = Envelope(id = "fp2", ts = 0, body = FileUploaded("c1", "cap-1", path = ".ccpocket/inbox/cap-1/a.mov", name = "a.mov", size = 1))
+        val env = Envelope(id = "fp2", ts = 0, body = FileUploaded("c1", "cap-1", path = ".v77-remote/inbox/cap-1/a.mov", name = "a.mov", size = 1))
         val json = PocketJson.encodeToString(env)
         assertTrue("\"t\":\"pocket/file.uploaded\"" in json, json)
         assertEquals(env, PocketJson.decodeFromString<Envelope>(json))

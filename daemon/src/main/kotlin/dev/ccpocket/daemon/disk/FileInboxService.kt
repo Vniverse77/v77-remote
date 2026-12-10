@@ -1,13 +1,13 @@
-package dev.ccpocket.daemon.disk
+package dev.v77-remote.daemon.disk
 
-import dev.ccpocket.observability.*
+import dev.v77-remote.observability.*
 
-import dev.ccpocket.daemon.conversation.OutboundSink
-import dev.ccpocket.daemon.util.logger
-import dev.ccpocket.protocol.FileChunk
-import dev.ccpocket.protocol.FileUploadCancel
-import dev.ccpocket.protocol.FileUploaded
-import dev.ccpocket.protocol.FileUploadProgress
+import dev.v77-remote.daemon.conversation.OutboundSink
+import dev.v77-remote.daemon.util.logger
+import dev.v77-remote.protocol.FileChunk
+import dev.v77-remote.protocol.FileUploadCancel
+import dev.v77-remote.protocol.FileUploaded
+import dev.v77-remote.protocol.FileUploadProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
@@ -15,9 +15,9 @@ import java.nio.file.Path
 /**
  * File-upload orchestration (issue #90): streams [FileChunk]s into the session's workspace inbox via
  * [UploadReassembler] and replies [FileUploaded] on the sink the chunks arrived on (results only reach
- * the device that uploaded — the [dev.ccpocket.daemon.transcribe.TranscribeService] pattern). The cwd
+ * the device that uploaded — the [dev.v77-remote.daemon.transcribe.TranscribeService] pattern). The cwd
  * comes from the daemon's own registry, NEVER from the phone, so a client can't aim the write anywhere
- * but the live session's `.ccpocket/inbox/`. Writes are small appends on Dispatchers.IO; per-chunk work
+ * but the live session's `.v77-remote/inbox/`. Writes are small appends on Dispatchers.IO; per-chunk work
  * stays quick enough to ride the inbound pump inline, like audio chunks do.
  */
 class FileInboxService(

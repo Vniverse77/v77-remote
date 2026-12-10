@@ -1,9 +1,9 @@
-package dev.ccpocket.daemon.disk
+package dev.v77-remote.daemon.disk
 
-import dev.ccpocket.observability.*
+import dev.v77-remote.observability.*
 
-import dev.ccpocket.protocol.FileChunk
-import dev.ccpocket.protocol.MAX_UPLOAD_BYTES
+import dev.v77-remote.protocol.FileChunk
+import dev.v77-remote.protocol.MAX_UPLOAD_BYTES
 import java.io.OutputStream
 import java.nio.channels.Channels
 import java.nio.channels.FileChannel
@@ -16,9 +16,9 @@ import java.util.Base64
 
 /**
  * Reassembles [FileChunk] streams into files under a session's workspace inbox:
- * `<cwd>/.ccpocket/inbox/<captureId>/<name>` (issue #90).
+ * `<cwd>/.v77-remote/inbox/<captureId>/<name>` (issue #90).
  *
- * The state machine mirrors [dev.ccpocket.daemon.transcribe.CaptureBuffer] (finished ring dedupes
+ * The state machine mirrors [dev.v77-remote.daemon.transcribe.CaptureBuffer] (finished ring dedupes
  * late/retried chunks, idle sweep expires abandoned uploads, cancel drops the partial) with one
  * structural difference: audio buffers every chunk in memory and decodes once, but a file can be
  * 200 MB — so chunks are decoded INDIVIDUALLY (each chunk's base64 is self-contained) and the
@@ -58,7 +58,7 @@ class UploadReassembler(
         val captureId: String,
         val name: String,
         val workdir: Path,
-        val dir: Path,        // <cwd>/.ccpocket/inbox/<captureId>
+        val dir: Path,        // <cwd>/.v77-remote/inbox/<captureId>
         val part: Path,       // <dir>/<name>.part
         val channel: FileChannel, // [out]'s channel — kept for the fsync before landing
         val out: OutputStream,
@@ -193,7 +193,7 @@ class UploadReassembler(
         return runCatching {
             val realWorkdir = workdir.toRealPath()
             // Canonicalize the inbox root and verify IT stays inside the workspace BEFORE resolving the
-            // captureId under it: a pre-planted `.ccpocket/inbox` symlink can't then redirect writes out
+            // captureId under it: a pre-planted `.v77-remote/inbox` symlink can't then redirect writes out
             // of the tree, and anchoring the containment check on the (canonical) inbox root — not merely
             // the workdir — keeps the fence tight even if [CAPTURE_ID_RX] is ever loosened to allow
             // separators. (DirectoryService.listPathEntries uses the same toRealPath+startsWith belt.)
@@ -264,10 +264,10 @@ class UploadReassembler(
         while (finished.size > FINISHED_KEEP) finished.removeFirst()
     }
 
-    /** `.ccpocket/.gitignore` containing `*` — the inbox must never dirty the user's repo status. */
+    /** `.v77-remote/.gitignore` containing `*` — the inbox must never dirty the user's repo status. */
     private fun ensureSelfIgnored(workdir: Path) {
         runCatching {
-            val gi = workdir.resolve(".ccpocket").resolve(".gitignore")
+            val gi = workdir.resolve(".v77-remote").resolve(".gitignore")
             // NOFOLLOW + CREATE_NEW: a dangling symlink planted here must not be written through to its target
             if (!Files.exists(gi, LinkOption.NOFOLLOW_LINKS)) {
                 Files.write(gi, listOf("*"), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
@@ -276,8 +276,8 @@ class UploadReassembler(
     }
 
     companion object {
-        /** Landing area relative to the session cwd. */
-        val INBOX_DIR: Path = Path.of(".ccpocket", "inbox")
+        /** Landing area relative to the session cwd. (Before 0.4.3 it was `.ccpocket/inbox`; files already there stay readable by their path.) */
+        val INBOX_DIR: Path = Path.of(".v77-remote", "inbox")
 
         /** captureId is interpolated into a directory name → strict charset, no separators/dots. */
         private val CAPTURE_ID_RX = Regex("[A-Za-z0-9_-]{4,64}")

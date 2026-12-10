@@ -30,7 +30,7 @@ open class SeedDesktopModel : DesktopModel {
         private set
 
     override val projects = listOf(
-        DkProject("~/code/pairlet", "pairlet", running = true),
+        DkProject("~/code/demo-app", "demo-app", running = true),
         DkProject("~/code/relay", "relay"),
         DkProject("~/dotfiles", "dotfiles"),
     )
@@ -38,9 +38,9 @@ open class SeedDesktopModel : DesktopModel {
     // ungrouped, so the grouped sidebar zone renders every kind of section. Group membership is overlaid
     // by [groupOverride] so the seed's assignGroup() moves are observable.
     private val baseSessions = listOf(
-        DkSession("s1", "~/code/pairlet", "Refactor auth module", running = true, model = "claude-sonnet-5-20250929", group = "g-auth"),
-        DkSession("s2", "~/code/pairlet", "Fix stream parser test", running = true, model = "claude-opus-4-8", group = null),
-        DkSession("s3", "~/code/pairlet", "Tidy CI workflow", AgentKind.CODEX, pending = 1, group = "g-ci"), // keeps the Codex diff-approval surface exercised
+        DkSession("s1", "~/code/demo-app", "Refactor auth module", running = true, model = "claude-sonnet-5-20250929", group = "g-auth"),
+        DkSession("s2", "~/code/demo-app", "Fix stream parser test", running = true, model = "claude-opus-4-8", group = null),
+        DkSession("s3", "~/code/demo-app", "Tidy CI workflow", AgentKind.CODEX, pending = 1, group = "g-ci"), // keeps the Codex diff-approval surface exercised
     )
     private val groupOverride = mutableStateMapOf<String, String?>()
     private val titleOverride = mutableStateMapOf<String, String>() // session rename (issue #158)
@@ -53,7 +53,7 @@ open class SeedDesktopModel : DesktopModel {
     // custom groups of the current project (issue #119) — mutable so create/rename/delete are observable
     private val groupList = mutableStateListOf(DkGroup("g-auth", "Auth work", 0), DkGroup("g-ci", "CI & release", 1))
     override val customGroups: List<DkGroup> get() = groupList.sortedBy { it.order }
-    override val canEditGroups = true // the seed's current project (pairlet) is owner-editable
+    override val canEditGroups = true // the seed's current project (demo-app) is owner-editable
     override fun createGroup(name: String) { groupList.add(DkGroup("g-${groupList.size + 1}", name.trim(), groupList.size)) }
     override fun renameGroup(groupId: String, name: String) {
         val i = groupList.indexOfFirst { it.id == groupId }
@@ -88,7 +88,7 @@ open class SeedDesktopModel : DesktopModel {
     // RECENT: the live project plus previously visited ones — exercises the grouped sidebar zone
     override val sessionGroups: List<DkSessionGroup>
         get() = listOf(
-            DkSessionGroup("~/code/pairlet", "pairlet", current = true, sessions = sessions),
+            DkSessionGroup("~/code/demo-app", "demo-app", current = true, sessions = sessions),
             DkSessionGroup(
                 "~/code/relay", "relay", current = false,
                 sessions = listOf(
@@ -104,7 +104,7 @@ open class SeedDesktopModel : DesktopModel {
 
     // the design's three pins: one local + running, one on devbox-linux, one Codex on mac-studio
     private val pinList = mutableStateListOf(
-        DkPin("acct-mbp", "s1", "~/code/pairlet", "Refactor auth module"),
+        DkPin("acct-mbp", "s1", "~/code/demo-app", "Refactor auth module"),
         DkPin("acct-linux", "m3s1", "~/src/relay", "Run integration tests"),
         DkPin("acct-studio", "m2s2", "~/work/api-server", "Port parser to Rust", AgentKind.CODEX),
     )
@@ -283,7 +283,7 @@ open class SeedDesktopModel : DesktopModel {
     override val hasChat = true
     override val chatTitle: String get() = selected.title
     override val chatAgent: AgentKind get() = selected.agent
-    override val chatWorkdir = "~/code/pairlet"
+    override val chatWorkdir = "~/code/demo-app"
     override val chatModel: String get() = when (selected.agent) {
         AgentKind.CODEX -> "gpt-5.1-codex"
         AgentKind.AGY -> "gemini-4-neon-high"
@@ -323,7 +323,7 @@ open class SeedDesktopModel : DesktopModel {
     override fun selectSession(s: DkSession) { sessions.indexOfFirst { it.sessionId == s.sessionId }.takeIf { it >= 0 }?.let { selectedIndex = it; askResolved = false } }
     // nullable like the interface (not narrowed to String): "no project in context" is a state the empty-state
     // starter (#256) has to be able to preview and test, and a narrowed override can't express it
-    override val newSessionDir: String? = "~/code/pairlet"
+    override val newSessionDir: String? = "~/code/demo-app"
     override var newSessionSeed: String? by mutableStateOf(null)
     override fun modelsForAgent(agent: AgentKind): List<String> = emptyList()
 
