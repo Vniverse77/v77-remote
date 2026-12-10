@@ -77,7 +77,7 @@
   </div>
 
   <div class="status">
-    <div class="wrap"><p><strong>v0.4.2</strong> &mdash; No telemetry. No cloud. No account. Release-signed Android APK, Linux desktop app, built-in browser Web UI, and reliable local Android background notifications.</p></div>
+    <div class="wrap"><p><strong>v0.4.2</strong> &mdash; Image paste on desktop &amp; web, messenger-style chat, one consistent header with a usage ring. No telemetry. No cloud. No account.</p></div>
   </div>
 
   <div class="wrap">
@@ -102,8 +102,33 @@
       </div>
     </section>
 
+    <section class="block" aria-labelledby="notes">
+      <h2 id="notes">Release notes</h2>
+      <h3 style="margin-top:24px">v0.4.2 &middot; 2026-12-10</h3>
+      <ul class="feat">
+        <li>Image paste on desktop &amp; web<small>Ctrl+V a screenshot or attach a file in the Linux app and the browser Web UI, same as Android</small></li>
+        <li>Messenger-style chat<small>Your messages on the right, agent replies, tools and approvals on the left</small></li>
+        <li>Photo chips<small>Sent images show as a picture or a &ldquo;Photo&rdquo; chip, never a long file path</small></li>
+        <li>One header everywhere<small>Same round buttons on phone, desktop and web, with a single usage ring: tap for %, tokens and model</small></li>
+        <li>Session rename &amp; archive<small>Right-click a session on desktop to rename or archive it</small></li>
+        <li>Cleaner UI<small>Composer fits small phones, no literal <code>\n</code> in tool output, no &ldquo;coming soon&rdquo; placeholders</small></li>
+      </ul>
+      <h3 style="margin-top:32px">v0.4.1 &middot; 2026-12-10</h3>
+      <ul class="feat">
+        <li>Desktop pairing fixed<small>Connect and Add computer now ask for the Tailscale address next to the 6-digit code</small></li>
+      </ul>
+      <h3 style="margin-top:32px">v0.4.0 &middot; 2026-12-10</h3>
+      <ul class="feat">
+        <li>Linux desktop app &amp; built-in Web UI<small>.deb, AppImage and AUR, plus the browser client served by your daemon</small></li>
+        <li>Start sessions from the app<small>Claude Code, Codex, Antigravity or Grok, with model and project folder</small></li>
+        <li>Imported history<small>Read past Claude Code &amp; Codex chats and continue them safely</small></li>
+        <li>Security hardening<small>Keystore-encrypted credentials, strict Web UI CSP, relay rate limits, lock-screen approval guard</small></li>
+      </ul>
+      <p class="note" style="margin-top:16px">Full history: <a href="https://github.com/Vniverse77/v77-remote/blob/main/CHANGELOG.md">CHANGELOG.md</a></p>
+    </section>
+
     <section class="block" aria-labelledby="feat">
-      <h2 id="feat">New &amp; core in v0.4.2</h2>
+      <h2 id="feat">Core features</h2>
       <p class="note" style="margin-top:16px">Everything runs locally on your machine and stays end-to-end encrypted.</p>
       <ul class="feat">
         <li>Start agent sessions from the app<small>Pick Claude Code, Codex, Antigravity or Grok, model, and project folder</small></li>
