@@ -219,7 +219,7 @@ internal fun NotificationsPage(repo: PocketRepository) {
         // (no cloud push in V77 Remote: the push status row is intentionally not shown)
         BackgroundNotifySection()
     } else {
-        ComingSoon(stringResource(Res.string.set2_notif_unavailable))
+        StateNotice(stringResource(Res.string.set2_notif_unavailable))
     }
 }
 
@@ -256,7 +256,7 @@ internal fun VoicePage(repo: PocketRepository, afterDictation: Boolean, onAfterD
             onToggle = { repo.setMemoFeature(it) },
         )
     } else {
-        ComingSoon()
+        StateNotice(stringResource(Res.string.set2_voice_unavailable))
     }
 }
 

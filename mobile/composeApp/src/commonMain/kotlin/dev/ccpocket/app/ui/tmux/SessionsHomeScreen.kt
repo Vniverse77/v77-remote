@@ -57,7 +57,11 @@ import dev.ccpocket.app.resources.home_machine_offline
 import dev.ccpocket.app.resources.home_no_sessions
 import dev.ccpocket.app.resources.sb_bottom_activity
 import dev.ccpocket.app.resources.sb_search_empty
-import dev.ccpocket.app.resources.sb_stub_coming_soon
+import dev.ccpocket.app.resources.archive_toast_archived
+import dev.ccpocket.app.resources.cancel
+import dev.ccpocket.app.resources.device_save
+import dev.ccpocket.app.resources.session_rename
+import dev.ccpocket.app.resources.session_rename_hint
 import dev.ccpocket.app.resources.sb_ctx_rename
 import dev.ccpocket.app.resources.sb_ctx_archive
 import dev.ccpocket.app.ui.AppShortcut
@@ -175,6 +179,21 @@ fun SessionsHomeScreen(
             onNewSession = launchNewSession,
             onAddComputer = { repo.beginAddDevice() },
             onSettings = { if (onOpenSettings != null) onOpenSettings() else showSettings = true },
+            onRenameSession = { item, title ->
+                val id = item.manageId; val wd = item.workdir
+                if (id != null && wd != null && title.isNotBlank()) {
+                    repo.renameSession(id, title, wd)
+                    repo.refreshFleetTmux(); repo.refreshThreads(wd, 100)
+                }
+            },
+            onArchiveSession = { item ->
+                val id = item.manageId; val wd = item.workdir
+                if (id != null && wd != null) {
+                    // fromArchiveView: the daemon must not answer with Sessions(wd), which would repoint the home list
+                    repo.setSessionArchived(wd, id, archived = true, fromArchiveView = true, title = item.title, running = item.working)
+                    repo.refreshFleetTmux(); repo.refreshThreads(wd, 100)
+                }
+            },
             searchFocusSignal = searchFocusSignal,
             onUsage = { showQuota = true },
             onRefresh = {
@@ -218,6 +237,9 @@ internal fun SidebarHomeContent(
     onNewSession: (accountId: String, initialDir: String?) -> Unit = { _, _ -> },
     onAddComputer: () -> Unit = {},
     onSettings: () -> Unit = {},
+    /** Rename / archive a session row (only offered for rows with a [SidebarSessionUi.manageId]). */
+    onRenameSession: (SidebarSessionUi, String) -> Unit = { _, _ -> },
+    onArchiveSession: (SidebarSessionUi) -> Unit = {},
     searchFocusSignal: Int = 0,
     onUsage: () -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -234,8 +256,8 @@ internal fun SidebarHomeContent(
     LaunchedEffect(searchFocusSignal) { if (searchFocusSignal > 0) searchActive = true }
     LaunchedEffect(selectedProjectPath) { onProjectFilter(selectedProjectPath) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val renameStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_rename))
-    val archiveStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_archive))
+    var renameTarget by remember { mutableStateOf<SidebarSessionUi?>(null) }
+    val archivedNotice = stringResource(Res.string.archive_toast_archived)
     LaunchedEffect(stubNotice) {
         if (stubNotice != null) {
             delay(2400)
@@ -266,8 +288,13 @@ internal fun SidebarHomeContent(
     val anyFilterActive = searchQuery.isNotBlank() || selectedProjectPath != null
     val allFilteredEmpty = anyFilterActive && filteredGroups.all { it.working.isEmpty() && it.settled.isEmpty() }
 
-    val activityLabel = stringResource(Res.string.sb_bottom_activity)
-    val activityStub = stringResource(Res.string.sb_stub_coming_soon, activityLabel)
+    renameTarget?.let { target ->
+        RenameSessionDialog(
+            initial = target.title,
+            onSave = { title -> onRenameSession(target, title); renameTarget = null },
+            onDismiss = { renameTarget = null },
+        )
+    }
 
     Column(Modifier.fillMaxSize().background(Tok.base).testTag("sidebar-home-root")) {
         // ── Compact phone header (no window controls on phone/web) ──
@@ -422,8 +449,8 @@ internal fun SidebarHomeContent(
                                             onClick = { onOpenSession(item) },
                                             onContextAction = { act ->
                                                 when (act) {
-                                                    SessionContextAction.RENAME -> stubNotice = renameStub
-                                                    SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                    SessionContextAction.RENAME -> renameTarget = item
+                                                    SessionContextAction.ARCHIVE -> { onArchiveSession(item); stubNotice = "$archivedNotice · ${item.title}" }
                                                     SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
                                                 }
                                             },
@@ -457,8 +484,8 @@ internal fun SidebarHomeContent(
                                                 onClick = { onOpenSession(item) },
                                                 onContextAction = { act ->
                                                     when (act) {
-                                                        SessionContextAction.RENAME -> stubNotice = renameStub
-                                                        SessionContextAction.ARCHIVE -> stubNotice = archiveStub
+                                                        SessionContextAction.RENAME -> renameTarget = item
+                                                        SessionContextAction.ARCHIVE -> { onArchiveSession(item); stubNotice = "$archivedNotice · ${item.title}" }
                                                         SessionContextAction.COPY_PATH -> item.workdir?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
                                                     }
                                                 },
@@ -548,9 +575,7 @@ internal fun SidebarHomeContent(
             versionBehind = versionBehind,
             refreshing = refreshing,
             onSettings = onSettings,
-            onActivity = {
-                if (approvalCount > 0) onOpenInbox() else stubNotice = activityStub
-            },
+            onActivity = onOpenInbox,
             onUsage = onUsage,
             onRefresh = onRefresh,
         )
@@ -623,6 +648,7 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
                 lastActivityMs = lastActivityMs,
                 subtitle = modelName,
                 session = s,
+                manageId = s.sessionId.takeIf { m.current && repo.supportsAgentLaunch && workdir != null && (s.agent ?: "claude") == "claude" },
             )
         }
         val (working, settledTmux) = rows.partition { it.working }
@@ -637,6 +663,7 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
                     working = false, online = online,
                     selected = repo.importedThread.value?.entry?.let { it.agent == t.agent && it.threadId == t.threadId } == true,
                     lastActivityMs = t.lastActiveEpochMs, thread = t,
+                    manageId = t.threadId.takeIf { repo.supportsAgentLaunch && t.agent == "claude" && t.path.isNotBlank() },
                 )
             }
             (settledTmux + threadRows).sortedByDescending { it.lastActivityMs ?: 0L }
@@ -651,4 +678,31 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
             settled = settled,
         )
     }
+}
+
+/** Themed rename prompt for one session title. */
+@Composable
+internal fun RenameSessionDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(initial, androidx.compose.ui.text.TextRange(0, initial.length))) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Tok.surface,
+        title = { Text(stringResource(Res.string.session_rename), color = Tok.tx, fontSize = 16.sp) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                field, { field = it }, singleLine = true,
+                label = { Text(stringResource(Res.string.session_rename_hint)) },
+                modifier = Modifier.fillMaxWidth().testTag("sidebar-rename-field"),
+            )
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = { val t = field.text.trim(); if (t.isNotEmpty()) onSave(t) },
+                modifier = Modifier.testTag("sidebar-rename-save"),
+            ) { Text(stringResource(Res.string.device_save), color = Tok.accent) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel), color = Tok.tx2) }
+        },
+    )
 }

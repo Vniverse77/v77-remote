@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -130,6 +131,8 @@ internal data class SidebarSessionUi(
     val session: TmuxSession? = null,
     /** Phase 3B: an imported (old) conversation; tapping opens it as a read-only chat. */
     val thread: dev.ccpocket.protocol.ThreadEntry? = null,
+    /** The Claude conversation id the daemon can rename/archive; null = this row has no such conversation. */
+    val manageId: String? = null,
 )
 
 /** One computer group in the sidebar, with its Working and Settled sessions already split. */
@@ -1168,20 +1171,27 @@ internal fun rememberSessionRowDesktop(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             offset = with(density) { androidx.compose.ui.unit.DpOffset(menuAt.x.toDp(), (menuAt.y).toDp() - 40.dp) },
-            containerColor = Tok.raised,
+            containerColor = Tok.surface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Tok.hair),
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp,
         ) {
-            val items = listOf(
-                Triple(SessionContextAction.RENAME, Res.string.sb_ctx_rename, true),
-                Triple(SessionContextAction.ARCHIVE, Res.string.sb_ctx_archive, true),
-                Triple(SessionContextAction.COPY_PATH, Res.string.sb_ctx_copy_path, !item.workdir.isNullOrBlank()),
+            // only real actions: a row the daemon cannot rename/archive has no such entries (no greyed-out items)
+            val items = listOfNotNull(
+                (SessionContextAction.RENAME to Res.string.sb_ctx_rename).takeIf { item.manageId != null },
+                (SessionContextAction.ARCHIVE to Res.string.sb_ctx_archive).takeIf { item.manageId != null },
+                (SessionContextAction.COPY_PATH to Res.string.sb_ctx_copy_path).takeIf { !item.workdir.isNullOrBlank() },
             )
-            items.forEach { (act, label, enabled) ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(label), color = Tok.tx, fontSize = 13.sp) },
-                    enabled = enabled,
-                    onClick = { menuOpen = false; onAction(act) },
-                    modifier = Modifier.testTag("sidebar-ctx-${act.name.lowercase()}"),
-                )
+            items.forEach { (act, label) ->
+                // own row (M3's DropdownMenuItem enforces a 48dp pitch): 36dp rows like the app's other popovers
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minWidth = 160.dp).heightIn(min = 36.dp)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { menuOpen = false; onAction(act) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .testTag("sidebar-ctx-${act.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text(stringResource(label), color = Tok.tx, fontSize = 13.sp) }
             }
         }
     }

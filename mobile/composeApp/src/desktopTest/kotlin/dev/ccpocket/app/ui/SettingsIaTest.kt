@@ -133,10 +133,28 @@ class SettingsIaTest {
     }
 
     @Test
-    fun everyGroupHasPagesAndKeybindingsAreDesktopOnly() {
+    fun everyGroupHasPages() {
         SettingsGroup.entries.forEach { assertTrue(settingsPagesOf(it, wide = true).isNotEmpty()) }
-        assertTrue(SettingsPage.KEYBINDINGS in settingsPagesOf(SettingsGroup.GENERAL, wide = true))
-        assertFalse(SettingsPage.KEYBINDINGS in settingsPagesOf(SettingsGroup.GENERAL, wide = false))
+    }
+
+    /** Owner rule 2026-12-10: no unfinished feature is ever listed. The pages that were placeholders are gone. */
+    @Test
+    fun noPlaceholderPagesExist() {
+        val names = SettingsPage.entries.map { it.name }.toSet()
+        listOf("SIDEBAR", "LANGUAGE", "KEYBINDINGS", "DEVICES", "SHARING").forEach { assertFalse(it in names, it) }
+    }
+
+    /** No string resource in any of the three languages may announce an unfinished feature. */
+    @Test
+    fun noComingSoonStringsInAnyLanguage() {
+        val root = java.io.File("src/commonMain/composeResources")
+        val bad = Regex("coming soon|ýakynda|\\bTBD\\b", RegexOption.IGNORE_CASE)
+        // Turkish "yakında" is also plain "soon" in real sentences; the placeholder form is "<thing> — yakında" / bare "Yakında"
+        val trStub = Regex(">\\s*Yakında\\s*<|— yakında<")
+        val hits = listOf("values", "values-tr", "values-tk").flatMap { d ->
+            java.io.File(root, "$d/strings.xml").readLines().filter { bad.containsMatchIn(it) || trStub.containsMatchIn(it) }
+        }
+        assertTrue(hits.isEmpty(), "placeholder strings: $hits")
     }
 
     @Test
@@ -164,14 +182,13 @@ class SettingsIaTest {
         assertPresent(str(Res.string.settings_connected_to, "alex-macbook"))
         SettingsGroup.entries.forEach { assertPresent(str(settingsGroupTitleRes(it)).uppercase()) }
         SettingsPage.entries.filter { !it.desktopOnly && it.available() }.forEach { assertPresent(str(it.title)) }
-        assertFalse(present(str(SettingsPage.KEYBINDINGS.title)), "keybindings are desktop/web only")
         // no control has leaked onto the landing
         assertFalse(present(str(Res.string.appearance_section)))
         assertFalse(present(str(Res.string.exit)))
     }
 
     @Test
-    fun searchFiltersAcrossPagesAndComingSoonPagesSayso() = runComposeUiTest {
+    fun searchFiltersAcrossPages() = runComposeUiTest {
         setContent {
             val repo = PocketRepository(rememberCoroutineScope(), account())
             PocketTheme { SettingsScreen(repo, onBack = {}) }

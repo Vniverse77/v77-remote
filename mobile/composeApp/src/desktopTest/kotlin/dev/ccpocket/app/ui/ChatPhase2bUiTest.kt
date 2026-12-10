@@ -46,19 +46,15 @@ import dev.ccpocket.app.resources.action_back
 import dev.ccpocket.app.resources.chat_code_wrap_off
 import dev.ccpocket.app.resources.chat_code_wrap_on
 import dev.ccpocket.app.resources.chat_composer_placeholder
-import dev.ccpocket.app.resources.chat_project_add_script
-import dev.ccpocket.app.resources.chat_project_open_folder
 import dev.ccpocket.app.resources.jump_to_latest
 import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.ui.chat.CHAT_BREADCRUMB_TAG
-import dev.ccpocket.app.ui.chat.CHAT_PROJECT_MENU_BTN_TAG
 import dev.ccpocket.app.ui.chat.CHAT_TOAST_TAG
 import dev.ccpocket.app.ui.chat.COMPOSER_ATTACH_BTN_TAG
 import dev.ccpocket.app.ui.chat.COMPOSER_MIC_BTN_TAG
 import dev.ccpocket.app.ui.chat.COMPOSER_SEND_BTN_TAG
-import dev.ccpocket.app.ui.chat.ChatProjectMenuCard
 import dev.ccpocket.app.ui.chat.INLINE_MODEL_PICKER_BTN_TAG
 import dev.ccpocket.app.ui.chat.INLINE_MODEL_PICKER_MENU_TAG
 import dev.ccpocket.app.ui.chat.TOOL_PROCESS_GROUP_TAG
@@ -300,18 +296,6 @@ class ChatPhase2bUiTest {
                 onAllNodes(hasContentDescription(str(Res.string.action_back))).fetchSemanticsNodes().isEmpty(),
                 "Back button must be hidden in two-pane mode",
             )
-
-            // Open project menu and verify host + stub items
-            onNodeWithTag(CHAT_PROJECT_MENU_BTN_TAG).performClick()
-            advanceFrameAndWait()
-            assertPresent(demoHost, substring = true)
-            assertPresent(str(Res.string.chat_project_open_folder))
-            assertPresent(str(Res.string.chat_project_add_script))
-
-            // Tapping a stub shows toast
-            onAllNodes(hasText(str(Res.string.chat_project_open_folder))).onFirst().performClick()
-            advanceFrameAndWait()
-            assertTrue(onAllNodesWithTag(CHAT_TOAST_TAG).fetchSemanticsNodes().isNotEmpty())
         }
 
         // Phone single-pane mode: back arrow visible
@@ -617,26 +601,6 @@ class ChatPhase2bUiTest {
             }
 
             // 2. Desktop 1440px with Project Menu open & "Scroll to end" pill visible
-            val desktopMenuRepo = PocketRepository(scope, demoAccount()).apply {
-                seedDemoSidebarSessions(this)
-                seedRichChat(this, withScrollableOverflow = true)
-            }
-            val desktopScrollState = LazyListState()
-            capture(
-                "2b-chat-desktop-menu-1440.png", 1440, 900, 1f, LayoutDeviceClass.LARGE_SCREEN,
-                afterLand = { runBlocking { desktopScrollState.scrollToItem(0, 0) } },
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    ContentRouter(desktopMenuRepo, chatListStateForTest = desktopScrollState)
-                    ChatProjectMenuCard(
-                        hostName = demoHost,
-                        onOpenFolder = {},
-                        onAddScript = {},
-                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 54.dp, end = 16.dp),
-                    )
-                }
-            }
-
             // 3. Phone 390px single-pane chat (back arrow, breadcrumb, "Worked for 3m 16s ›", code block, composer)
             val phoneRepo = PocketRepository(scope, demoAccount()).apply {
                 seedRichChat(this, withScrollableOverflow = false, compactReply = true)
