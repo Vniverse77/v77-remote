@@ -6,7 +6,7 @@
 
 V77 Remote lets you drive the coding agents running on your own Linux machine from an Android phone, a native Linux desktop app, or a web browser. The agent stays on your computer; the client streams output, answers permission prompts, starts or continues sessions, and reads diffs over an end-to-end encrypted link.
 
-**Site:** <https://v77remote.vniverse77.com/> · **Release:** [v0.4.0](https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+**Site:** <https://v77remote.vniverse77.com/> · **Release:** [v0.4.1](https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.1) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 **Fork of [Pairlet](https://github.com/heypandax/pairlet) by heypandax (MIT).** The remote-control idea, the protocol, and the foundation are their work. The original copyright notice and MIT license are kept in [LICENSE](LICENSE).
 
@@ -28,10 +28,10 @@ V77 Remote lets you drive the coding agents running on your own Linux machine fr
 - An Android phone, a Linux desktop, or a modern web browser.
 - Tailscale signed in to the same tailnet (guided by the built-in first-run wizard). Pairing and end-to-end keys protect the daemon's ports (default `8765`, `8766`, and `18767` for the web UI), and Tailscale ACLs can further restrict access.
 
-## Quickstart (v0.4.0)
+## Quickstart (v0.4.1)
 
 1. **Install the daemon on Linux:**
-   - **Tarball (bundled Java runtime):** download `v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz` from [Releases](https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0) (or run `curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash`). Verify downloads against `SHA256SUMS`.
+   - **Tarball (bundled Java runtime):** download `v77-remote-daemon-v0.4.1-linux-x86_64.tar.gz` from [Releases](https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.1) (or run `curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash`). Verify downloads against `SHA256SUMS`.
    - **Arch Linux (AUR):** `yay -S v77-remote-bin` (daemon) and `yay -S v77-remote-desktop-bin` (desktop app).
 2. **Set up:** run `v77-remote setup` to check Tailscale, detect installed agents (Claude Code, Codex, Antigravity, Grok), configure persistent tmux/systemd RC agents, start the daemon, and display a pairing code. Details: [docs/rc-agents.md](docs/rc-agents.md).
 3. **Connect a client:**

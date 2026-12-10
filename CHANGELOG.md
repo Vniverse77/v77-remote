@@ -2,6 +2,14 @@
 
 All notable user-facing changes to V77 Remote are documented here.
 
+## [0.4.1] - 2026-12-10
+
+### Fixed
+- **Linux desktop pairing:** the first-run Connect screen and the Add computer dialog now ask for the computer's Tailscale address (100.x.y.z, host:port or name.ts.net) next to the 6-digit code. Before, desktop pairing could not find the computer and always failed.
+
+### Notes
+- Desktop (`.deb`, AppImage, AUR `v77-remote-desktop-bin`) and daemon only. The Android app is unchanged: keep using the signed 0.4.0 APK (also attached to this release).
+
 ## [0.4.0] - 2026-12-10
 
 **No telemetry. No cloud. No account.**
