@@ -2376,4 +2376,9 @@
     <string name="thread_continuing">Başlanýar…</string>
     <string name="thread_continue_failed">Bu gürrüňi dowam etdirip bolmady.</string>
     <string name="thread_row_held">Diňe okamak · %1$s saklaýar</string>
+    <string name="pair_confirm_title">Bu kompýuter bilen jübütlensinmi?</string>
+    <string name="pair_confirm_body">Bir baglanyşyk bu telefony %1$s bilen jübütlemek isleýär. Diňe muny özüň başlan bolsaň, meselem öz kompýuteriňdäki QR kody skanirläp, dowam et.</string>
+    <string name="pair_confirm_body_code">Bir baglanyşyk bu telefony 6 sanly kod bilen jübütlemek isleýär. Diňe muny özüň başlan bolsaň dowam et.</string>
+    <string name="pair_confirm_accept">Jübütle</string>
+    <string name="pair_confirm_cancel">Ýatyr</string>
 </resources>

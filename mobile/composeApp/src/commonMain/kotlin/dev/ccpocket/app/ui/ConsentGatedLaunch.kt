@@ -1,6 +1,23 @@
 package dev.ccpocket.app.ui
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import dev.ccpocket.app.pairing.pairingConfirmTarget
+import dev.ccpocket.app.resources.Res
+import dev.ccpocket.app.resources.pair_confirm_accept
+import dev.ccpocket.app.resources.pair_confirm_body
+import dev.ccpocket.app.resources.pair_confirm_body_code
+import dev.ccpocket.app.resources.pair_confirm_cancel
+import dev.ccpocket.app.resources.pair_confirm_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,9 +53,40 @@ internal fun ConsentGatedLaunchEffects(
         if (repo.paired.value != null) repo.startRelay() // already paired -> straight to the list
     }
     // §7: ONE parse for every entry point — a deep link must never redeem on sight.
+    // A link that would PAIR this phone never runs on sight: any web page or app can fire a v77remote:// link, so
+    // the user first sees where it pairs to and must tap Pair (security review S2 / M7). Other links route as before.
     val link by links.collectAsState()
+    var confirming by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(link, consented) {
-        if (consented) link?.let { repo.handleIncomingLink(it); links.value = null }
+        if (!consented) return@LaunchedEffect
+        val l = link ?: return@LaunchedEffect
+        links.value = null
+        if (pairingConfirmTarget(l) != null) confirming = l else repo.handleIncomingLink(l)
+    }
+    confirming?.let { pending ->
+        val host = pairingConfirmTarget(pending).orEmpty()
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(Res.string.pair_confirm_title)) },
+            text = {
+                Text(
+                    if (host.isEmpty()) stringResource(Res.string.pair_confirm_body_code)
+                    else stringResource(Res.string.pair_confirm_body, host),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { confirming = null; repo.handleIncomingLink(pending) },
+                    modifier = Modifier.testTag("pair-confirm-accept"),
+                ) { Text(stringResource(Res.string.pair_confirm_accept)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirming = null },
+                    modifier = Modifier.testTag("pair-confirm-cancel"),
+                ) { Text(stringResource(Res.string.pair_confirm_cancel)) }
+            },
+        )
     }
     // a tapped task-complete push deep-links straight into its session (connecting first if needed)
     val push by pushes.collectAsState()
