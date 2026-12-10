@@ -162,7 +162,11 @@ fun settingsGroupTitleRes(g: SettingsGroup): StringResource = when (g) {
 
 /** Pages visible on this form factor, grouped in order. */
 fun settingsPagesOf(group: SettingsGroup, wide: Boolean): List<SettingsPage> =
-    SettingsPage.entries.filter { it.group == group && (wide || !it.desktopOnly) }
+    SettingsPage.entries.filter { it.group == group && (wide || !it.desktopOnly) && it.available() }
+
+/** Notifications has nothing to configure where the platform has no background-notification engine (desktop, web). */
+internal fun SettingsPage.available(): Boolean =
+    this != SettingsPage.NOTIFICATIONS || dev.ccpocket.app.push.BackgroundNotify.platform != null
 
 /** Where each pre-2.0 destination lives now. Walked by a test so a regroup can never drop a control. */
 val SettingsDest.page: SettingsPage

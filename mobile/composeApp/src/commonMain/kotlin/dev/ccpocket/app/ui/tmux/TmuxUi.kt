@@ -1306,7 +1306,7 @@ private fun DialogKeyButton(
     val border = if (primary) Tok.accent.copy(alpha = 0.45f) else Tok.hair
     val fg = if (primary) Tok.accent else Tok.tx
     Box(
-        modifier.height(38.dp)
+        modifier.height(if (dev.ccpocket.app.ui.chat.composerTouchTargets()) 48.dp else 38.dp)
             .clip(shape)
             .background(bg)
             .border(1.dp, border, shape)
@@ -1319,6 +1319,10 @@ private fun DialogKeyButton(
             fontSize = 13.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
             style = tightCenter(13.sp),
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
     }
 }

@@ -234,7 +234,9 @@ fun OnboardingScreen(
                     cta(CTA_SUPPORT); openWebUrl(supportChatUrl())
                 }
             }
-            Spacer(Modifier.height(Metric.gap))
+            // the pinned CTA sits below this scroll box, so the privacy card ends above it; the extra room just
+            // keeps the last card (and the quiet links) from touching the button hairline at full scroll
+            Spacer(Modifier.height(Metric.gutter + Metric.gapL))
         }
         CollapsedHead(onBack) { barAlpha }
       }
@@ -322,6 +324,7 @@ private fun MethodSwitch(viaPackage: Boolean, onPick: (Boolean) -> Unit) {
                 Modifier.clip(shape)
                     .then(if (on) Modifier.background(Tok.raised).border(Metric.hairline, Tok.hair, shape) else Modifier)
                     .clickable(role = Role.Tab) { onPick(isPkg) }
+                    .heightIn(min = if (dev.ccpocket.app.ui.chat.composerTouchTargets()) Metric.touch else 0.dp)
                     .padding(horizontal = Metric.gapS, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -383,7 +386,7 @@ private fun TrustLine(body: String, link: String?, onLink: (() -> Unit)?) {
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(Metric.gapS),
     ) {
-        Text("◇", color = Tok.hair, fontSize = 10.sp, style = lineBox)
+        Text("◇", color = Tok.muted, fontSize = 10.sp, style = lineBox)
         Column(Modifier.weight(1f)) {
             Text(body, color = Tok.tx2, fontSize = 12.5.sp, style = lineBox)
             if (link != null && onLink != null) Text(

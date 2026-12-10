@@ -221,8 +221,6 @@ internal fun NotificationsPage(repo: PocketRepository) {
     } else {
         ComingSoon(stringResource(Res.string.set2_notif_unavailable))
     }
-    SectionLabel(stringResource(Res.string.set2_in_app_toasts))
-    ComingSoon()
 }
 
 /** Voice dictation and the experimental voice-memo entry. */

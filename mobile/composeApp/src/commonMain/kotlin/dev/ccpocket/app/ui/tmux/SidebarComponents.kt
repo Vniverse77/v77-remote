@@ -934,9 +934,10 @@ internal fun SettledSessionRow(
             .then(desk.modifier)
             .background(if (item.selected) Tok.raised else if (desk.hovered) Tok.raised.copy(alpha = 0.55f) else Color.Transparent)
             .clickable(enabled = item.online, role = Role.Button, onClick = onClick)
+            .heightIn(min = if (dev.ccpocket.app.ui.chat.composerTouchTargets()) 48.dp else 0.dp)
             .padding(horizontal = 8.dp, vertical = 7.dp)
             .testTag("sidebar-session-${item.id}"),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         desk.Menu()
         Row(
@@ -1083,9 +1084,10 @@ private fun SidebarBottomIconButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val slot = if (dev.ccpocket.app.ui.chat.composerTouchTargets()) 48.dp else 32.dp
     Box(
         Modifier
-            .size(32.dp)
+            .size(slot)
             .clip(RoundedCornerShape(7.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }

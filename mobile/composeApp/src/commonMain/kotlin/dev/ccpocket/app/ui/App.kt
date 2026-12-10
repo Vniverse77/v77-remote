@@ -293,17 +293,12 @@ fun App(scope: CoroutineScope) {
         if (bgPlatform != null && !prefs.permissionAsked.value && !prefs.enabled.value &&
             repo.connected.value && repo.tmuxSessions.any { it.agent != null }
         ) {
-            AlertDialog(
-                onDismissRequest = { prefs.markPermissionAsked() },
-                title = { Text(stringResource(Res.string.agent_notify_ask_title)) },
-                text = { Text(stringResource(Res.string.agent_notify_ask_body)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        prefs.markPermissionAsked()
-                        bgPlatform.requestEnable { granted -> if (granted) prefs.setEnabled(true) }
-                    }) { Text(stringResource(Res.string.agent_notify_ask_yes)) }
+            AgentNotifyAskDialog(
+                onYes = {
+                    prefs.markPermissionAsked()
+                    bgPlatform.requestEnable { granted -> if (granted) prefs.setEnabled(true) }
                 },
-                dismissButton = { TextButton(onClick = { prefs.markPermissionAsked() }) { Text(stringResource(Res.string.agent_notify_ask_later)) } },
+                onLater = { prefs.markPermissionAsked() },
             )
         }
     }
@@ -1610,10 +1605,10 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 title = tmuxSession?.label ?: repo.chatTitle.value ?: stringResource(Res.string.chat_title),
                 subtitle = headerSubtitle,
                 projectName = projectName,
+                routeChip = repo.activeRoute.value?.let { r -> { dev.ccpocket.app.ui.ActiveRouteChip(r) } },
                 agentId = tmuxSession?.agent ?: (repo.sessionAgent.value ?: AgentKind.CLAUDE).name.lowercase(),
                 onBack = { repo.saveDraft(repo.workdir.value, composer.text); repo.backToBrowse() },
             ) {
-                val wideHeader = LocalWideLayout.current
                 dev.ccpocket.app.ui.chat.ChatProjectMenuButton(
                     hostName = machineName,
                     onStubAction = { label -> showToast(stubNoticeFmt.replace("%s", label), false) },
@@ -1632,7 +1627,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive?.busy == true) { showSessionInfo = true }
                 if (!repo.observing.value) {
                     Box(
-                        Modifier.size(if (wideHeader) Metric.touch else 38.dp).clip(CircleShape).clickable { showQuickActions = true },
+                        Modifier.size(if (dev.ccpocket.app.ui.chat.composerTouchTargets()) Metric.touch else 38.dp).clip(CircleShape).clickable { showQuickActions = true },
                         contentAlignment = Alignment.Center,
                     ) { Text("⋯", color = Tok.tx2, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -3097,3 +3092,18 @@ internal fun relativeTime(epoch: Long): String {
 /** Resolve a repo [StatusMsg] into display text — substitutes the optional %1$s detail argument. */
 @Composable
 internal fun StatusMsg.resolve(): String = arg?.let { stringResource(res, it) } ?: stringResource(res)
+
+/** First-run "notify me about agent questions?" prompt, in the app's dark tokens (never the stock light Material3 look). */
+@Composable
+internal fun AgentNotifyAskDialog(onYes: () -> Unit, onLater: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onLater,
+        containerColor = Tok.raised,
+        titleContentColor = Tok.tx,
+        textContentColor = Tok.tx2,
+        title = { Text(stringResource(Res.string.agent_notify_ask_title)) },
+        text = { Text(stringResource(Res.string.agent_notify_ask_body)) },
+        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(Res.string.agent_notify_ask_yes), color = Tok.accent) } },
+        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(Res.string.agent_notify_ask_later), color = Tok.tx2) } },
+    )
+}

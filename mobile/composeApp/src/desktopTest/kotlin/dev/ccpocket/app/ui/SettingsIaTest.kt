@@ -163,7 +163,7 @@ class SettingsIaTest {
         assertPresent(str(Res.string.settings_title))
         assertPresent(str(Res.string.settings_connected_to, "alex-macbook"))
         SettingsGroup.entries.forEach { assertPresent(str(settingsGroupTitleRes(it)).uppercase()) }
-        SettingsPage.entries.filter { !it.desktopOnly }.forEach { assertPresent(str(it.title)) }
+        SettingsPage.entries.filter { !it.desktopOnly && it.available() }.forEach { assertPresent(str(it.title)) }
         assertFalse(present(str(SettingsPage.KEYBINDINGS.title)), "keybindings are desktop/web only")
         // no control has leaked onto the landing
         assertFalse(present(str(Res.string.appearance_section)))

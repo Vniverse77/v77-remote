@@ -60,8 +60,6 @@ import dev.ccpocket.app.resources.tooltip_next_session
 import dev.ccpocket.app.resources.tooltip_prev_session
 import dev.ccpocket.app.resources.tooltip_toggle_sidebar
 import dev.ccpocket.app.theme.Tok
-import dev.ccpocket.app.ui.agentColorForId
-import dev.ccpocket.app.ui.agentShortBadgeForId
 import org.jetbrains.compose.resources.stringResource
 
 /** Snapshot of what the integrated desktop title bar displays. Pure data so tests/screenshots drive it directly. */
@@ -441,25 +439,7 @@ private fun TitleBarIconButton(
 
 @Composable
 private fun TitleBarAgentPill(agentId: String) {
-    val color = agentColorForId(agentId)
-    val shape = RoundedCornerShape(4.dp)
-    Box(
-        Modifier
-            .clip(shape)
-            .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            agentShortBadgeForId(agentId),
-            color = color,
-            fontFamily = Dk.mono,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            style = tightCenter(9.5.sp),
-            maxLines = 1,
-        )
-    }
+    Box(Modifier.testTag("titlebar-agent-logo")) { dev.ccpocket.app.ui.AgentLogo(agentId, 16.dp) }
 }
 
 // ── Thin-line vector glyphs (Canvas) ────────────────────────────────────────────────────────────

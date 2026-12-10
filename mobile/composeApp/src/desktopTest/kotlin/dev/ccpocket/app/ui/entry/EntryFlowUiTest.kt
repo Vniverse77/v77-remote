@@ -29,7 +29,7 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.present
 import dev.ccpocket.app.resources.Res
-import dev.ccpocket.app.resources.set2_p_notifications
+import dev.ccpocket.app.resources.set2_p_appearance
 import dev.ccpocket.app.resources.cancel
 import dev.ccpocket.app.resources.cfg_mode_default
 import dev.ccpocket.app.resources.cfg_mode_full
@@ -211,7 +211,7 @@ class EntryFlowUiTest {
         onAllNodes(hasContentDescription(str(Res.string.proj_settings))).onFirst().performClick()
         advanceFrameAndWait()
         // the new SettingsShell (2C) phone landing lists its grouped pages, and the home list is gone
-        assertTrue(present(str(Res.string.set2_p_notifications)), "Settings button opens the SettingsShell")
+        assertTrue(present(str(Res.string.set2_p_appearance)), "Settings button opens the SettingsShell")
         assertFalse(present(str(Res.string.home_add_computer)), "home list is replaced by Settings")
     }
 

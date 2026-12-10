@@ -78,7 +78,6 @@ internal val SETTINGS_ENTRIES: List<SettingsEntry> = listOf(
     SettingsEntry(SettingsPage.NOTIFICATIONS, Res.string.bg_notify_title, Res.string.bg_notify_sub),
     SettingsEntry(SettingsPage.NOTIFICATIONS, Res.string.bg_notify_agent, Res.string.bg_notify_agent_sub),
     SettingsEntry(SettingsPage.NOTIFICATIONS, Res.string.bg_notify_finished, Res.string.bg_notify_finished_sub),
-    SettingsEntry(SettingsPage.NOTIFICATIONS, Res.string.set2_in_app_toasts),
     SettingsEntry(SettingsPage.CONFIRMATIONS, Res.string.approval_no_auto_deny, Res.string.approval_no_auto_deny_sub),
     SettingsEntry(SettingsPage.CONFIRMATIONS, Res.string.full_control_expiry, Res.string.full_control_expiry_sub),
     SettingsEntry(SettingsPage.CONFIRMATIONS, Res.string.security_section),
@@ -116,9 +115,9 @@ internal fun matchSettings(query: String, items: List<SettingsHit>): List<Settin
 
 @Composable
 private fun rememberHits(wide: Boolean): List<SettingsHit> {
-    val pages = SettingsPage.entries.filter { wide || !it.desktopOnly }
+    val pages = SettingsPage.entries.filter { (wide || !it.desktopOnly) && it.available() }
     val pageHits = pages.map { SettingsHit(it, stringResource(it.title), stringResource(it.desc)) }
-    val entryHits = SETTINGS_ENTRIES.filter { wide || !it.page.desktopOnly }
+    val entryHits = SETTINGS_ENTRIES.filter { (wide || !it.page.desktopOnly) && it.page.available() }
         .map { SettingsHit(it.page, stringResource(it.title), it.desc?.let { d -> stringResource(d) }) }
     return pageHits + entryHits
 }
@@ -139,7 +138,7 @@ internal fun SettingsShell(
     LaunchedEffect(Unit) { repo.fetchApprovalPrefs() }
 
     val wide = LocalWideLayout.current
-    var page by remember { mutableStateOf<SettingsPage?>(initialPage ?: if (wide) SettingsPage.NOTIFICATIONS else null) }
+    var page by remember { mutableStateOf<SettingsPage?>(initialPage ?: if (wide) SettingsPage.APPEARANCE else null) }
     var overlay by remember { mutableStateOf<SettingsPage?>(null) } // phone: embedded page as a full screen
     var query by remember { mutableStateOf(initialQuery) }
     var showHelp by remember { mutableStateOf(false) }
@@ -181,7 +180,7 @@ internal fun SettingsShell(
     Box(Modifier.fillMaxSize()) {
         if (wide) {
             SettingsWide(
-                repo = repo, page = page ?: SettingsPage.NOTIFICATIONS, query = query, onQuery = { query = it },
+                repo = repo, page = page ?: SettingsPage.APPEARANCE, query = query, onQuery = { query = it },
                 results = results, onOpen = ::open, onClose = onBack, onRestore = { restoreAsk = true },
                 content = body, onLeave = onBack,
             )
@@ -295,7 +294,7 @@ private fun SettingsWide(
                 }
             } else if (page.embedded) {
                 Box(Modifier.fillMaxSize()) {
-                    EmbeddedPage(page, repo, onBack = { onOpen(SettingsPage.NOTIFICATIONS) }, onLeave = onLeave, inline = true)
+                    EmbeddedPage(page, repo, onBack = { onOpen(SettingsPage.APPEARANCE) }, onLeave = onLeave, inline = true)
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -334,7 +333,7 @@ private fun HoverText(text: String, tag: String, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val hover by src.collectIsHoveredAsState()
     Text(
-        text, color = if (hover) Tok.tx else Tok.tx2, fontSize = 12.sp,
+        text, color = if (hover) Tok.tx else Tok.tx2, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (hover) Tok.raised else androidx.compose.ui.graphics.Color.Transparent)
             .hoverable(src).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 5.dp).testTag(tag),

@@ -344,6 +344,7 @@ fun NewAgentSessionContent(
                                 val chipShape = RoundedCornerShape(12.dp)
                                 Row(
                                     Modifier
+                                        .heightIn(min = 52.dp)
                                         .clip(chipShape)
                                         .background(if (picked) accent.copy(alpha = 0.14f) else Tok.surface)
                                         .border(
@@ -435,7 +436,7 @@ fun NewAgentSessionContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        selectedModel ?: models.first(), color = Tok.tx, fontSize = 12.5.sp,
+                                        modelPillLabel(selectedModel ?: models.first()), color = Tok.tx, fontSize = 12.5.sp,
                                         fontFamily = FontFamily.Monospace, style = tightCenter(12.5.sp), maxLines = 1,
                                     )
                                     Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.muted, modifier = Modifier.size(16.dp))
@@ -443,7 +444,7 @@ fun NewAgentSessionContent(
                                 androidx.compose.material3.DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
                                     models.forEach { modelId ->
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(modelId, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp) },
+                                            text = { Text(modelPillLabel(modelId), fontFamily = FontFamily.Monospace, fontSize = 12.5.sp) },
                                             onClick = { selectedModel = modelId; onClearError(); modelMenu = false },
                                             modifier = Modifier.testTag("model-pick-$modelId"),
                                         )
@@ -460,6 +461,7 @@ fun NewAgentSessionContent(
                                     val pillShape = RoundedCornerShape(10.dp)
                                     Box(
                                         Modifier
+                                            .heightIn(min = if (dev.ccpocket.app.ui.chat.composerTouchTargets()) 48.dp else 32.dp)
                                             .clip(pillShape)
                                             .background(if (picked) Tok.accent.copy(alpha = 0.16f) else Tok.surface)
                                             .border(
@@ -476,7 +478,7 @@ fun NewAgentSessionContent(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            modelId,
+                                            modelPillLabel(modelId),
                                             color = if (picked) Tok.tx else Tok.tx2,
                                             fontSize = 12.5.sp,
                                             fontFamily = FontFamily.Monospace,
@@ -764,13 +766,24 @@ private fun FolderPathField(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // unfocused: the path is shown middle-ellipsised (both the root and the leaf stay visible);
+            // focused: the real editable field takes over
+            val showEllipsised = !focused && value.isNotEmpty()
+            if (showEllipsised) {
+                MiddleEllipsisText(
+                    value,
+                    style = TextStyle(fontSize = 13.5.sp, fontFamily = FontFamily.Monospace),
+                    color = Tok.tx,
+                    modifier = Modifier.fillMaxWidth().padding(end = 4.dp).testTag("new-session-folder-display"),
+                )
+            }
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,
                 singleLine = true,
                 textStyle = TextStyle(
-                    color = Tok.tx,
+                    color = if (showEllipsised) Color.Transparent else Tok.tx,
                     fontSize = 13.5.sp,
                     fontFamily = FontFamily.Monospace,
                 ),
@@ -794,3 +807,7 @@ private fun FolderPathField(
         }
     }
 }
+
+/** Display name for a model id in the picker: Claude aliases get their proper name ("fable" -> "Fable"); other ids stay as the daemon reports them. */
+internal fun modelPillLabel(id: String): String =
+    CLAUDE_MODEL_OPTIONS.firstOrNull { it.second.equals(id.trim(), ignoreCase = true) }?.first ?: id

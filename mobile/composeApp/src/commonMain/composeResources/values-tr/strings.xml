@@ -2192,7 +2192,7 @@
     <string name="bg_notify_blocked">V77 Remote için bildirimler sistem ayarlarında kapalı.</string>
     <string name="bg_notify_blocked_open">Ayarları aç</string>
     <string name="agent_notify_ask_title">Ajan soruları için bildirim alınsın mı?</string>
-    <string name="agent_notify_ask_body">Claude RC veya Antigravity RC sana bir şey sorduğunda ya da izin istediğinde, uygulama kapalıyken bile V77 Remote bildirim gönderebilir. Android sıradaki adımda bildirim izni isteyecek.</string>
+    <string name="agent_notify_ask_body">Bir ajan (Claude, Codex, Antigravity veya Grok) sana bir şey sorduğunda ya da izin istediğinde, uygulama kapalıyken bile V77 Remote bildirim gönderebilir. Android sıradaki adımda bildirim izni isteyecek.</string>
     <string name="agent_notify_ask_yes">Aç</string>
     <string name="agent_notify_ask_later">Şimdi değil</string>
     <string name="tmux_mute_notifications">Bu sohbetin bildirimlerini sustur</string>

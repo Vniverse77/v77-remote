@@ -2,6 +2,7 @@
 
 package dev.ccpocket.app.ui.chat
 
+import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -540,7 +541,7 @@ fun InlineModelEffortControl(
     Box(modifier) {
         Row(
             Modifier
-                .heightIn(min = 32.dp)
+                .heightIn(min = if (composerTouchTargets()) 48.dp else 32.dp)
                 .clip(chipShape)
                 .background(if (expanded) Tok.raised else Color.Transparent)
                 .then(if (expanded) Modifier.border(1.dp, Tok.hair, chipShape) else Modifier)
@@ -563,33 +564,22 @@ fun InlineModelEffortControl(
                 )
             } else {
                 dev.ccpocket.app.ui.AgentLogo(agent.name.lowercase(), 16.dp)
+                // one text so the effort suffix is what gets ellipsised first; the model name always keeps its place
+                val effortSuffix = effortLabel?.takeIf { it.isNotBlank() }
                 Text(
-                    modelLabel,
-                    color = Tok.tx,
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = Tok.tx, fontWeight = FontWeight.Medium)) { append(modelLabel) }
+                        if (effortSuffix != null) {
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = Tok.muted)) { append(" · ") }
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = Tok.tx2, fontWeight = FontWeight.Normal)) { append(effortSuffix) }
+                        }
+                    },
                     fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
                     style = tightCenter(12.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).widthIn(max = 148.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                if (!effortLabel.isNullOrBlank()) {
-                    Text(
-                        "·",
-                        color = Tok.muted,
-                        fontSize = 12.5.sp,
-                        style = tightCenter(12.5.sp),
-                        maxLines = 1,
-                    )
-                    Text(
-                        effortLabel,
-                        color = Tok.tx2,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        style = tightCenter(12.5.sp),
-                        maxLines = 1,
-                    )
-                }
                 Icon(
                     Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,

@@ -2192,7 +2192,7 @@
     <string name="bg_notify_blocked">V77 Remote üçin bildirişler ulgam sazlamalarynda ýapyk.</string>
     <string name="bg_notify_blocked_open">Sazlamalary aç</string>
     <string name="agent_notify_ask_title">Ajent soraglary barada habar alynsynmy?</string>
-    <string name="agent_notify_ask_body">Claude RC ýa-da Antigravity RC size sorag berende ýa-da rugsat sorananda, programma ýapykka-da V77 Remote habar iberip biler. Android indiki ädimde bildiriş rugsadyny sorar.</string>
+    <string name="agent_notify_ask_body">Ajent (Claude, Codex, Antigravity ýa-da Grok) size sorag berende ýa-da rugsat sorananda, programma ýapykka-da V77 Remote habar iberip biler. Android indiki ädimde bildiriş rugsadyny sorar.</string>
     <string name="agent_notify_ask_yes">Aç</string>
     <string name="agent_notify_ask_later">Häzir däl</string>
     <string name="tmux_mute_notifications">Bu çatyň bildirişlerini sesiz et</string>

@@ -82,7 +82,9 @@ class SettingsRedesignUiTest {
             }
             waitForIdle()
             onNodeWithTag("settings-wide").assertExistsCompat()
-            SettingsPage.entries.forEach { onNodeWithTag("nav-${it.name}").assertExistsCompat() }
+            SettingsPage.entries.filter { it.available() }.forEach { onNodeWithTag("nav-${it.name}").assertExistsCompat() }
+            // no background-notification engine on desktop: the empty Notifications page is hidden
+            assertFalse(SettingsPage.NOTIFICATIONS.available())
             assertPresent(str(Res.string.settings_title))
             onNodeWithTag("nav-PROVIDERS").performClick()
             waitForIdle()

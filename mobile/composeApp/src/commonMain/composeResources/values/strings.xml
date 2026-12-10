@@ -2189,7 +2189,7 @@
     <string name="bg_notify_blocked">Notifications are blocked for V77 Remote in system settings.</string>
     <string name="bg_notify_blocked_open">Open settings</string>
     <string name="agent_notify_ask_title">Get notified about agent questions?</string>
-    <string name="agent_notify_ask_body">When Claude RC or Antigravity RC asks you something or needs permission, V77 Remote can notify you even when the app is closed. Android will ask for notification permission next.</string>
+    <string name="agent_notify_ask_body">When an agent (Claude, Codex, Antigravity or Grok) asks you something or needs permission, V77 Remote can notify you even when the app is closed. Android will ask for notification permission next.</string>
     <string name="agent_notify_ask_yes">Turn on</string>
     <string name="agent_notify_ask_later">Not now</string>
     <string name="tmux_mute_notifications">Mute notifications for this chat</string>

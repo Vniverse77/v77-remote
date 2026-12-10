@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -101,6 +102,7 @@ fun ChatHeader(
     projectName: String? = null,
     showBack: Boolean = !LocalWideLayout.current,
     agentId: String? = null,
+    routeChip: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -124,15 +126,12 @@ fun ChatHeader(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         if (agentId != null) dev.ccpocket.app.ui.AgentLogo(agentId, 18.dp) else ProjectInitialsBadge(projectName)
-                        Text(
+                        dev.ccpocket.app.ui.MiddleEllipsisText(
                             projectName,
+                            style = tightCenter(13.5.sp).copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
                             color = Tok.tx2,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = tightCenter(13.5.sp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            // the project gets a bounded slot (middle-ellipsised) so the session title keeps the rest
+                            modifier = Modifier.widthIn(max = if (LocalWideLayout.current) 220.dp else 104.dp),
                         )
                         Text(
                             "/",
@@ -149,7 +148,7 @@ fun ChatHeader(
                             style = tightCenter(14.5.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(2f, fill = false),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 } else {
@@ -162,14 +161,20 @@ fun ChatHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        subtitle,
-                        color = Tok.tx2,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (!subtitle.isNullOrBlank() || routeChip != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                subtitle,
+                                color = Tok.tx2,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        routeChip?.invoke()
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
