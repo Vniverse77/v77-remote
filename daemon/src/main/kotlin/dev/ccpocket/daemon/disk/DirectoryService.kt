@@ -133,7 +133,7 @@ class DirectoryService(
         // dozens of throwaway cwds under the system temp dir and drown the project list. Hide temp rows
         // unless something keeps them relevant — a live/busy conversation, or the user having opened the
         // dir themselves (recent). Sessions stay on disk; only the list denoises.
-        // A directory that no longer exists — a worktree removed with `git worktree remove`, a deleted
+        // A directory that no longer exists — a checkout removed from disk, a deleted
         // project — keeps its transcripts under ~/.claude/projects forever, and the row stayed on the list
         // until someone deleted that folder by hand (user feedback, 2026-10-07). Nothing can be opened there
         // (validateWorkdir refuses it), so the row goes; the records stay on disk and the row returns the

@@ -83,7 +83,6 @@
 | EP-23 | [SessionArchive][archive]、[ScheduleStore][schedule-store]、[SqliteRelayStore][relay-store] 等存储边界（原 `ReviewStore` 已随评审请求于 2026-10-05 下线删除） | store_kind、read/parse/write/commit、schema_version、fallback_used、缓存来源；`state_read_failed`、`state_commit_failed` | 数据损坏、只读/模拟空间不足、原子替换失败；首次无文件与空数据正常。区分“UI 已变”和“持久化完成”，测试不覆盖真实用户数据 |
 | EP-24 | [SchedulerService][scheduler]、[BackgroundJobRegistry][jobs]、[WorkflowTracker][workflows]：tick、派发失败、任务启动/进度/终态、重启后的状态恢复 | scheduler/workflow/background_job、due/start/dispatch/terminal、delay、result_source、固定状态；`schedule_dispatch_failed`、`background_terminal_missing` | 注入 fire 抛错、dispatch 后失败、正常晚唤醒错过窗口、重启恢复；fire 返回成功只证明派发完成，不能标成任务执行成功；未观测到终态标 unknown，不能猜任务已挂 |
 | EP-25 | **已于 2026-10-05 下线，不再上报**：评审请求与会话交接一并删除，`ErrorPath.PEER_DELIVERY` 只为解读历史数据保留。原覆盖 `PeerInboxClient`、`ReviewService`、`HandoffService`：落 outbox、连接/发送、ACK、重试/过期、撤销/召回 | operation、persisted/sent/transport_ack/business_ack/applied、attempt、deadline、授权状态类别；`peer_delivery_failed`、`handoff_transition_failed` | 丢 ACK、收到后未保存、断网重试、重复消息、撤销/召回时失败；offline/retry_pending 不等于最终失败；发送成功不等于对方已接受评审/交接 |
-| EP-26 | [GitService][git]、请求结果消费：仓库解析、git 子进程、worktree 操作、结果应用 | 允许表内 verb、phase、exit_code、耗时、是否冲突/取消；`git_process_failed`、`worktree_action_failed` | 临时仓库内模拟锁冲突、命令启动失败、已存在 worktree、合并冲突；正常 conflict 为业务结果，禁止上传命令参数、分支名和 diff，也不自动解决冲突 |
 | EP-27 | [UpdateChecker][update-check]、[UpdateService][update]、[ServiceInstaller][service]：检查版本、下载、校验、解包、切换、服务重启 | install_kind、from/to release、download/verify/extract/switch/restart、verification_result、启动版本；`update_verify_failed`、`update_restart_unconfirmed` | fixture 工件校验不匹配、解包/切换失败；区分 verified/skipped/failed，不能把跳过校验记成功验证；安装完不等于新进程健康，下一启动关联只用安全随机操作编号 |
 | EP-28 | [PushController][push-controller]、[PushService][push]、[PushSender][push-sender]：系统权限、注册、目标缺失、发送、失效 token 清理 | platform、permission_state、target_count、provider_result、pruned_count、失败连续次数；`push_send_failed`、`push_registration_failed` | 模拟永久失效与临时发送失败；用户关通知/无 token 为覆盖限制，provider accepted 不能标设备已展示；不上传 token/title/body |
 
@@ -108,7 +107,7 @@
 | OBS-06 内容、文件与前后台 | App media/UI/data、文件服务；EP-15、21、22、29 | P2，依赖 OBS-01/03 | 展示回退/读取/上传下载分片/落盘/恢复的证据；正常回退/取消不形成错误风暴 | 已接主要来源，集中验证中；未支持的结果明确为 unknown，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
 | OBS-07 存储与后台执行 | daemon/relay stores、schedule、background/workflow；EP-23、24 | P2，依赖 OBS-01/04 | 读失败回退/写失败/调度派发/执行终态区分，隔离存储故障与重启恢复测试 | 已接主要来源，集中验证中；未支持的结果明确为 unknown，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
 | OBS-08 协作与推送 | review/handoff、peer transport、App/relay push；EP-25、28（review/handoff 与 EP-25 已于 2026-10-05 下线） | P2，依赖 OBS-01/02/07 | 本地持久化、传输 ACK、业务 ACK 分开；撤销/失效 token/重试与手机关闭场景 | 已接主要来源，集中验证中；未支持的结果明确为 unknown，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
-| OBS-09 Git 与升级 | GitService、update、service；EP-26、27 | P2，依赖 OBS-01/02 | 操作/冲突/退出码、升级阶段与重启后版本证据；临时仓库/工件/服务替身验收 | 已接主要来源，集中验证中；未支持的结果明确为 unknown，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
+| OBS-09 升级 | update、service；EP-27 | P2，依赖 OBS-01/02 | 操作/冲突/退出码、升级阶段与重启后版本证据；临时仓库/工件/服务替身验收 | 已接主要来源，集中验证中；未支持的结果明确为 unknown，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
 | OBS-10 发布和排障验收 | 文档、查询、发布配置；全 EP-01–30 | P3，依赖 OBS-01–09 | 每条路径真实证据与正常对照索引、平台缺口、符号、配额/迟到/丢弃、7 天运行观察、回滚 | 进行中：首批实际部署及 iOS/relay 日志有回执，完整验收未完成，见 [实施进度](../archive/observability-2026-09/IMPLEMENTATION.md) |
 
 最低开发顺序：OBS-01 → OBS-02/03/04 的端内观测 → P2 关联及 OBS-05–09 → OBS-10。只有本地代码/测试已完成但尚无后台事件时标“本地通过，云端待验”，不能直接关闭整条路径。
@@ -191,7 +190,6 @@ fixture 中放三份历史：两份可读、一份读取抛错。期望 EP-09 �
 [relay-store]: ../../relay/src/main/kotlin/dev/ccpocket/relay/store/SqliteRelayStore.kt
 [jobs]: ../../daemon/src/main/kotlin/dev/ccpocket/daemon/conversation/BackgroundJobRegistry.kt
 [workflows]: ../../daemon/src/main/kotlin/dev/ccpocket/daemon/conversation/WorkflowTracker.kt
-[git]: ../../daemon/src/main/kotlin/dev/ccpocket/daemon/git/GitService.kt
 [update-check]: ../../daemon/src/main/kotlin/dev/ccpocket/daemon/update/UpdateChecker.kt
 [update]: ../../daemon/src/main/kotlin/dev/ccpocket/daemon/update/UpdateService.kt
 [push-controller]: ../../mobile/composeApp/src/commonMain/kotlin/dev/ccpocket/app/push/PushController.kt

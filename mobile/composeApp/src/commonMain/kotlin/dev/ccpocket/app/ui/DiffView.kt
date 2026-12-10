@@ -96,7 +96,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 // ════════════════════════════════════════════════════════════════════
 //  Shared diff grammar (changed-files v2) — one visual language for the
-//  mobile viewer and the desktop Changes browser, per the design handoff
+//  mobile viewer and the Changes browser, per the design handoff
 //  (docs/design/claude-design-handoff/changed-files-diff/).
 // ════════════════════════════════════════════════════════════════════
 

@@ -42,7 +42,7 @@ class WhisperTranscriberTest {
     // ── term prompt ─────────────────────────────────────────────
 
     @Test
-    fun buildPrompt_includes_dirname_branch_and_toplevel_names() {
+    fun buildPrompt_includes_dirname_and_toplevel_names() {
         val wd = tmp().resolve("cc-pocket").createDirectories()
         wd.resolve(".git").createDirectories()
         wd.resolve(".git/HEAD").writeText("ref: refs/heads/feat-voice\n")
@@ -51,7 +51,7 @@ class WhisperTranscriberTest {
         val p = WhisperTranscriber.buildPrompt(wd)
         assertEquals(
             "以下是 cc-pocket 项目的中英混合开发口述，英文单词一律保留英文原文不音译，例如：hello，帮我 review 一下这个 function，" +
-                "可能提到 feat-voice、README.md、daemon、iOS、Whisper、GitHub、API 等术语。",
+                "可能提到 README.md、daemon、iOS、Whisper、GitHub、API 等术语。",
             p,
         )
     }
@@ -80,14 +80,14 @@ class WhisperTranscriberTest {
     // ── project terms (shared with the refiner's glossary) ─────────
 
     @Test
-    fun projectTerms_are_branch_then_sorted_visible_toplevel_names() {
+    fun projectTerms_are_sorted_visible_toplevel_names() {
         val wd = tmp().resolve("cc-pocket").createDirectories()
         wd.resolve(".git").createDirectories()
         wd.resolve(".git/HEAD").writeText("ref: refs/heads/feat-voice\n")
         wd.resolve("daemon").createDirectories()
         wd.resolve("README.md").writeText("x")
         wd.resolve(".env").writeText("x")
-        assertEquals(listOf("feat-voice", "README.md", "daemon"), ProjectTerms.of(wd))
+        assertEquals(listOf("README.md", "daemon"), ProjectTerms.of(wd))
     }
 
     @Test

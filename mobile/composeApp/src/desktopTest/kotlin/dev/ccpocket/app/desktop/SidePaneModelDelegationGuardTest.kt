@@ -80,7 +80,7 @@ class SidePaneModelDelegationGuardTest {
         "openFailedReason",
         // conversation identity a column does not track (mode/effort/tier switching stays with the
         // focused pane; the MODEL graduated to pane-scoped above once SidePane learned to carry it)
-        "chatBranch", "chatMode",
+        "chatMode",
         "chatPermissionMode", "chatEffort", "chatServiceTier",
         // #345: the thinking tri-state rides with effort — a column shows no toggle and a pick
         // would land on the FOCUSED session's next launch
@@ -95,11 +95,11 @@ class SidePaneModelDelegationGuardTest {
         "canRewind", "rewindBlockedByTurn", "startRewind", "rewindError", "dismissRewindError",
         "sessionLineage",
         // header/composer surfaces that belong to the focused conversation
-        "changedFiles", "gitStatus", "slashCommands", "pathListing", "browsePath",
+        "slashCommands", "pathListing", "browsePath",
         "switchMode", "switchEffort", "switchServiceTier",
         "compactConversation", "clearConversation",
         "workflowRunFor", "openWorkspaceFile", "tightenAutoRun",
-        "showQuickActions", "showChanges", "showGit",
+        "showQuickActions",
         // attachments are the focused pane's by construction (SidePane's KDoc); uploadsBusy() even gated
         // this column's send button on the OTHER session's uploads
         "pendingImages", "attachImages", "removePendingImage", "hasReadyImages",
@@ -130,7 +130,7 @@ class SidePaneModelDelegationGuardTest {
         "renameComputer", "removeComputer", "activeIsThisMachine",
         // window-level overlay flags
         "switcherOpen", "showNewSession", "showTray", "palette", "showSettings", "showAddComputer",
-        "showAttention", "showWorktrees", "showSkills",
+        "showAttention", "showSkills",
         "showFolderPicker", "showQuotaPopover",
         "anyOverlayOpen", "dismissOverlays",
         // usage dashboard (the live repository, handed over whole)
@@ -179,18 +179,7 @@ class SidePaneModelDelegationGuardTest {
         "permissionModeAvailable", "modelsForAgent", "modelsNoteForAgent", "modelsStatusForAgent", "refreshModels", "modelDisplayName", "modelsKnownFor", "fetchModels", "pathSep",
         "gatewayBaseUrl", "gatewayModels", "availableAgents",
         // Changes browser / Git panel / worktrees: overlays, raised from the focused header only
-        "changedFilesLoading", "changedFilesStale", "fetchChangedFiles", "selectedChangedPath",
-        "selectedDiff", "selectedContent", "selectedContentProgress", "selectChangedFile", "openChanges", "toggleChanges",
-        "restoreChangedFile", "expandedDirs",
         // 「全部」视角（files-browser-dual-view）: 逐层树缓存 + 隐藏项开关，只被 ChangesPanel 读写
-        "fileTree", "browseFileTree", "clearFileTree",
-        "filesShowHidden", "toggleFilesShowHidden", "loadFilesShowHidden",
-        "gitStatusLoading", "gitStatusStale", "gitDiff", "gitDiffPath", "gitDiffStaged", "gitBusyOp",
-        "gitError", "gitPendingConfirm", "fetchGitStatus", "openGitDiff", "gitAct", "confirmPendingGit",
-        "dismissGitConfirm", "dismissGitError", "openGit",
-        "worktrees", "worktreesLoading", "worktreesStale", "fetchWorktrees", "addWorktree",
-        "worktreeCreated", "dismissWorktreeCreated", "openWorktreeSession", "removeWorktree",
-        "openWorktrees",
         // machine catalogs
         "skillCatalog", "skillCatalogLoading", "skillCatalogStale", "fetchSkillCatalog", "openSkills",
         "bridges", "bridgesLoaded", "bridgesStale", "bridgeBusy", "bridgeError", "bridgeMergeLost",

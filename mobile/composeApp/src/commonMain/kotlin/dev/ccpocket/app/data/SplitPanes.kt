@@ -53,7 +53,7 @@ fun paneIndexForSlot(slot: Int, focusedSlot: Int): Int = if (slot > focusedSlot)
  *
  * A side pane is a real, writable view of a session: it replays that session's backlog, streams its output,
  * accepts prompts, and shows the approvals it raises. What it deliberately does NOT carry is the state that
- * only ever made sense for one conversation at a time — the Changes browser, the Git panel, rewind/fork,
+ * only ever made sense for one conversation at a time — the Changes browser, rewind/fork,
  * attachments, model/mode switching. Those stay on the focused pane, and clicking a side pane promotes it
  * (a plain re-open by session id, which the daemon answers by reattaching the live conversation), so any
  * pane can reach them without this class having to grow a second copy of them.

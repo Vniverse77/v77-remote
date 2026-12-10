@@ -11,7 +11,7 @@ val FileDiff.staleDaemon: Boolean get() = !ok && error == DIFF_ERROR_STALE_DAEMO
 
 /**
  * Client-side model of the unified-diff text a [dev.ccpocket.protocol.FileDiff] carries — shared by
- * the mobile viewer and the desktop Changes browser so both render the same grammar.
+ * the mobile viewer and the Changes browser so both render the same grammar.
  *
  * The daemon emits one hunk group per tool call: `@@ -a,b +c,d @@` headers (all-zero when the
  * source had no line numbers — Codex patch envelopes) followed by ` `/`+`/`-`-prefixed lines.

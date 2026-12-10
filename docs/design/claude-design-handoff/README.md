@@ -59,7 +59,6 @@
 | `fleet` | [Fleet 多机并行（Mobile · Desktop）设计落地记录](fleet.md) |
 | `folder-share` | [文件夹级共享 — owner 邀请 / 管理 / guest 加入 / 终态（设计 handoff）](folder-share/README.md)（功能已于 2026-10-05 下线，见[案例集](../../DECLINED-REQUIREMENTS.md) D4；仅作设计史保留） |
 | `gauge-rhythm` | [占用环视觉节奏修正设计交付](gauge-rhythm/README.md) |
-| `git-panel-280` | [git-panel-280 设计交付（批次 4）](git-panel-280/README.md) |
 | `help-learning-discovery` | [CC Pocket 帮助、学习与功能发现](help-learning-discovery/README.md) |
 | `help-support-direct-entry-v2` | [CC Pocket 智能客服直达入口与公开帮助 IA v2](help-support-direct-entry-v2/README.md) |
 | `menubar-presence` | [菜单栏状态胶囊（issue #151 方向 1）设计交付](menubar-presence/README.md) |
@@ -89,7 +88,6 @@
 | `user-manual` | [CC Pocket 用户手册设计交接](user-manual/README.md) |
 | `win-tray-flyout-292` | [Windows 托盘浮层（Tray Flyout）· issue #292](win-tray-flyout-292/README.md) |
 | `workflow-view` | [Workflow 编排视图 — 运行卡片／进度树／journal 回看／桌面停靠面板（设计 handoff）](workflow-view/README.md) |
-| `worktrees-281` | [worktrees-281 设计交付（批次 4）](worktrees-281/README.md) |
 | `IMPLEMENTATION_HANDOFF` | [Issue #228 ZCode backend — Claude implementation handoff](zcode-issue-228/IMPLEMENTATION_HANDOFF.md) |
 
 ## 查看原型

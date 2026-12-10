@@ -61,8 +61,6 @@ import dev.ccpocket.protocol.FileContent
 import dev.ccpocket.protocol.FileDiff
 import dev.ccpocket.protocol.FileUploadCancel
 import dev.ccpocket.protocol.Frame
-// Git panel (#280) + worktrees (#281) — every one of these is OWNER-ONLY at dispatch, see the block
-// in handle() and RequestRouterGitTest for the three credential classes that are refused.
 import dev.ccpocket.protocol.GroupAssign
 import dev.ccpocket.protocol.GroupCreate
 import dev.ccpocket.protocol.GroupDelete

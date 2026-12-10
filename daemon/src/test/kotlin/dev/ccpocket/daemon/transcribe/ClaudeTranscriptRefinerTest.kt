@@ -391,7 +391,7 @@ class ClaudeTranscriptRefinerTest {
         // the directory name, then the same words whisper's prompt uses; a seed already present is not repeated
         Files.createDirectories(wd.resolve("daemon"))
         assertEquals(
-            RefineGlossary.SEED_TERMS + listOf("cc-pocket", "feat-voice", "README.md", "mobile"),
+            RefineGlossary.SEED_TERMS + listOf("cc-pocket", "README.md", "mobile"),
             RefineGlossary.terms(wd),
         )
     }

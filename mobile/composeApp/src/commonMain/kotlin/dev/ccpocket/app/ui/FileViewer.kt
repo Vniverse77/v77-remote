@@ -59,10 +59,10 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 // ════════════════════════════════════════════════════════════════════
-//  Changed files (issue #36 → v2): git-grade list + diff/file viewer,
+//  Changed files (issue #36 → v2): changed-files list + diff/file viewer,
 //  per the design handoff in claude-design-handoff/changed-files-diff/.
 //  The panes themselves (tab policy, diff body, file body) live in
-//  DiffView.kt, shared with the desktop Changes browser.
+//  DiffView.kt, shared with the Changes browser.
 // ════════════════════════════════════════════════════════════════════
 
 /**

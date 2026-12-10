@@ -44,7 +44,6 @@ class TerminalDockUiTest {
         // open: header cwd + the engineless fallback body + the header controls
         assertPresent("~/code/pairlet")
         assertPresent(str(Res.string.term_engine_unavailable))
-        assertTrue(present("main"), "the branch chip labels the shell") // chip Text is an exact "main" node
 
         onNode(hasContentDescription(str(Res.string.term_collapse))).performClick()
         waitForIdle()
