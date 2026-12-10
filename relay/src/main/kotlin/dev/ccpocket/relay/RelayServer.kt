@@ -47,7 +47,6 @@ import dev.ccpocket.relay.auth.DaemonAuthenticator
 import dev.ccpocket.relay.auth.DeviceAuthenticator
 import dev.ccpocket.relay.net.RateLimiter
 import dev.ccpocket.relay.net.clientIp
-import dev.ccpocket.relay.net.installRelayForwardedHeaders
 import dev.ccpocket.relay.net.rateLimitSubject
 import dev.ccpocket.relay.pairing.CodeStore
 import dev.ccpocket.relay.pairing.PairingService
@@ -59,7 +58,9 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.receiveChannel
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.options
@@ -111,7 +112,12 @@ class RelayServer(
     // Pinned to the daemon's own addresses, not "any tailnet host": another tailnet device's web page must
     // not be able to script this broker.
     private val corsHosts: Set<String> = emptySet(),
+    // TCP peers allowed to vouch for the client address with X-Forwarded-For (a reverse proxy in front of us).
+    // Default none: an embedded relay is reached directly, so the header is attacker-controlled (audit H1).
+    private val trustedProxies: Set<String> = emptySet(),
 ) {
+    private fun ApplicationCall.clientIp(): String = clientIp(trustedProxies)
+
     // internal: control-plane tests attach their socket first, exactly as handleDevice does
     internal val broker = Broker()
     private val limiter = RateLimiter(clock)
@@ -140,7 +146,6 @@ class RelayServer(
                 pingPeriodMillis = 20_000
                 timeoutMillis = 60_000
             }
-            installRelayForwardedHeaders() // Caddy's X-Forwarded-For, pinned to the LAST hop — see the doc there
 
             launch {
                 var tick = 0
@@ -164,13 +169,14 @@ class RelayServer(
 
                 post("/v1/pair/redeem") {
                     call.applyTailnetCors(host)
+                    if (!call.originAllowed(host)) { call.respondError(HttpStatusCode.Forbidden, "forbidden_origin"); return@post }
                     // an IPv6 caller is counted per /64 — per address it would own 2^64 fresh buckets
                     val ip = rateLimitSubject(call.clientIp())
                     if (!limiter.check("redeem:ip:$ip", 5, 60_000, lockoutOnBreach = true)) {
                         call.respondError(HttpStatusCode.TooManyRequests, "rate_limited")
                         return@post
                     }
-                    val req = runCatching { PocketJson.decodeFromString<PairRedeem>(call.receiveText()) }.getOrNull()
+                    val req = runCatching { PocketJson.decodeFromString<PairRedeem>(call.receiveBounded() ?: return@post call.respondError(HttpStatusCode.PayloadTooLarge, "too_large")) }.getOrNull()
                     if (req == null) {
                         call.respondError(HttpStatusCode.BadRequest, "bad_request")
                         return@post
@@ -202,6 +208,7 @@ class RelayServer(
 
                 post("/v1/pair/code") {
                     call.applyTailnetCors(host)
+                    if (!call.originAllowed(host)) { call.respondError(HttpStatusCode.Forbidden, "forbidden_origin"); return@post }
                     val ip = rateLimitSubject(call.clientIp()) // IPv6: per /64, as for redeem
                     if (!limiter.check("paircode:ip:$ip", 10, 60_000, lockoutOnBreach = true)) {
                         call.respondError(HttpStatusCode.TooManyRequests, "rate_limited")
@@ -213,14 +220,22 @@ class RelayServer(
                         call.respondError(HttpStatusCode.TooManyRequests, "rate_limited")
                         return@post
                     }
-                    val req = runCatching { PocketJson.decodeFromString<PairCodeResolve>(call.receiveText()) }.getOrNull()
+                    // one source may spend only a fraction of the relay-wide budget (it is locked out after that), so a
+                    // single peer cannot burn the whole budget and block every other user's code pairing
+                    val srcFailKey = "paircode:fail:ip:$ip"
+                    if (limiter.exhausted(srcFailKey, PAIR_CODE_FAILURE_PER_SOURCE, pairCodeFailureWindowMs)) {
+                        call.respondError(HttpStatusCode.TooManyRequests, "rate_limited")
+                        return@post
+                    }
+                    val req = runCatching { PocketJson.decodeFromString<PairCodeResolve>(call.receiveBounded() ?: return@post call.respondError(HttpStatusCode.PayloadTooLarge, "too_large")) }.getOrNull()
                     if (req == null) {
                         call.respondError(HttpStatusCode.BadRequest, "bad_request")
                         return@post
                     }
                     when (val payload = codeStore.take(req.code.trim())) {
                         null -> {
-                            if (!limiter.check(PAIR_CODE_FAILURES_KEY, pairCodeFailureBudget, pairCodeFailureWindowMs)) {
+                            if (limiter.check(srcFailKey, PAIR_CODE_FAILURE_PER_SOURCE, pairCodeFailureWindowMs) &&
+                                !limiter.check(PAIR_CODE_FAILURES_KEY, pairCodeFailureBudget, pairCodeFailureWindowMs)) {
                                 println("[pair] code lookup failure budget exhausted ($pairCodeFailureBudget per ${pairCodeFailureWindowMs / 1000}s)")
                             }
                             call.respondError(HttpStatusCode.BadRequest, "invalid_or_expired")
@@ -243,6 +258,8 @@ class RelayServer(
         val wsKey = "ws:daemon:ip:$ip"
         if (!limiter.check(wsKey, 10, 60_000)) { logConn("rate_limited", ip); return closeWith("rate_limited") }
 
+        // the auth:ip strikes below were recorded but never read (audit M2): a locked-out source gets nothing
+        if (limiter.exhausted("auth:ip:$ip", 5, 60_000)) { logConn("rate_limited", ip); return closeWith("rate_limited") }
         val hello = (receiveHandshake<DaemonHello>() ?: return handshakeTimedOut(ip)).value
             ?: run { logConn("expected_hello", ip); return closeWith("expected_hello") }
         val challenge = daemonAuth.issueChallenge()
@@ -253,7 +270,6 @@ class RelayServer(
         val account = when (val r = daemonAuth.verify(hello, auth, challenge.nonce)) {
             is DaemonAuthenticator.Result.Err -> {
                 limiter.check("auth:ip:$ip", 5, 60_000, lockoutOnBreach = true)
-                limiter.check("auth:acct:${hello.accountId}", 5, 60_000, lockoutOnBreach = true)
                 sendControl(AuthError(r.code))
                 logConn("auth_failed:${r.code}", ip, account = hello.accountId)
                 return closeWith("auth_failed")
@@ -519,6 +535,7 @@ class RelayServer(
         val wsKey = "ws:device:ip:$ip" // per route, refunded on success — see handleDaemon
         if (!limiter.check(wsKey, 10, 60_000)) { logConn("rate_limited", ip); return closeWith("rate_limited") }
 
+        if (limiter.exhausted("auth:ip:$ip", 5, 60_000)) { logConn("rate_limited", ip); return closeWith("rate_limited") }
         val hello = (receiveHandshake<DeviceHello>() ?: return handshakeTimedOut(ip)).value
             ?: run { logConn("expected_hello", ip); return closeWith("expected_hello") }
         val account = when (val r = deviceAuth.verify(hello)) {
@@ -715,25 +732,46 @@ class RelayServer(
         println("[conn] reason=$reason account=$acct device=$dev ip=$ip$hl")
     }
 
+    /** Reads a pairing POST body, at most [MAX_PAIR_BODY_BYTES]; null when it is larger (-> 413). */
+    private suspend fun ApplicationCall.receiveBounded(): String? {
+        val declared = request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declared != null && declared > MAX_PAIR_BODY_BYTES) return null
+        val bytes = receiveChannel().readRemaining(MAX_PAIR_BODY_BYTES + 1L).readByteArray()
+        return if (bytes.size > MAX_PAIR_BODY_BYTES) null else bytes.decodeToString()
+    }
+
+    /** No `Origin` (native client, curl) passes; a browser request passes only from an origin CORS would allow.
+     *  Browsers always send Origin on a cross-origin POST, so this stops a simple text/plain no-cors POST from
+     *  a hostile page from running the handler at all (audit M3). Old clients send no Origin: unaffected. */
+    private fun ApplicationCall.originAllowed(serverHost: String): Boolean {
+        if (request.headers[HttpHeaders.Origin] == null) return true
+        return corsAllowedOrigin(serverHost) != null
+    }
+
     private fun ApplicationCall.applyTailnetCors(serverHost: String) {
-        val origin = request.headers[HttpHeaders.Origin]?.trim() ?: return
+        val origin = corsAllowedOrigin(serverHost) ?: return
+        response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
+        response.headers.append(HttpHeaders.Vary, HttpHeaders.Origin)
+        response.headers.append(HttpHeaders.AccessControlAllowMethods, "GET, POST, OPTIONS")
+        response.headers.append(HttpHeaders.AccessControlAllowHeaders, "Content-Type")
+        response.headers.append(HttpHeaders.AccessControlMaxAge, "600")
+    }
+
+    private fun ApplicationCall.corsAllowedOrigin(serverHost: String): String? {
+        val origin = request.headers[HttpHeaders.Origin]?.trim() ?: return null
         val scheme = origin.substringBefore("://", missingDelimiterValue = "").lowercase()
-        if (scheme != "http" && scheme != "https") return
+        if (scheme != "http" && scheme != "https") return null
         val authority = origin.substringAfter("://", "")
-        if (authority.isEmpty() || '/' in authority || '?' in authority || '#' in authority) return
-        val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(authority) ?: return
+        if (authority.isEmpty() || '/' in authority || '?' in authority || '#' in authority) return null
+        val hp = dev.ccpocket.protocol.net.TailnetHostValidator.parseHostPort(authority) ?: return null
         val isLoopback = hp.host == "127.0.0.1" || hp.host == "localhost" || hp.host == "::1"
         val serverIsLoopback = serverHost == "127.0.0.1" || serverHost == "localhost" || serverHost == "::1"
         val pinned = hp.host.lowercase().removePrefix("[").removeSuffix("]").let { h ->
             h == serverHost.lowercase() || corsHosts.any { it.lowercase() == h }
         }
         val allowed = pinned || (serverIsLoopback && isLoopback)
-        if (!allowed) return
-        response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
-        response.headers.append(HttpHeaders.Vary, HttpHeaders.Origin)
-        response.headers.append(HttpHeaders.AccessControlAllowMethods, "GET, POST, OPTIONS")
-        response.headers.append(HttpHeaders.AccessControlAllowHeaders, "Content-Type")
-        response.headers.append(HttpHeaders.AccessControlMaxAge, "600")
+        if (!allowed) return null
+        return origin
     }
 
     private companion object {
@@ -781,6 +819,10 @@ class RelayServer(
         const val PAIR_CODE_FAILURE_BUDGET = 600
         const val PAIR_CODE_FAILURE_WINDOW_MS = 10 * 60_000L
         const val PAIR_CODE_FAILURES_KEY = "paircode:fail:global"
+        // the most failed lookups ONE source may charge to the budget above per window (about 1/12 of it)
+        const val PAIR_CODE_FAILURE_PER_SOURCE = 50
+        // the pairing POST bodies are a few hundred bytes of JSON
+        const val MAX_PAIR_BODY_BYTES = 16 * 1024
         // an APNs token is 64 hex chars and an FCM one a few hundred; 4096 is far above any real vendor
         // token and exists so a malformed/hostile registration is refused ("bad_request") instead of
         // being written into the devices row

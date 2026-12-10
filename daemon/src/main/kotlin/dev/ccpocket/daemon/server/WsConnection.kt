@@ -63,9 +63,30 @@ class LanE2E(
     val restrictedCredential: (String) -> Boolean = { false },
 ) {
     val gateSlots = kotlinx.coroutines.sync.Semaphore(MAX_PENDING_HANDSHAKES)
+    private val pendingPerPeer = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Claim a pre-auth handshake slot: the global pool AND at most [MAX_PENDING_PER_PEER] per peer address, so
+     *  one silent peer (or a page looping `new WebSocket`) cannot starve the pool of every paired device. */
+    fun tryAcquireSlot(peer: String?): Boolean {
+        if (peer != null) {
+            var ok = false
+            pendingPerPeer.compute(peer) { _, n -> if ((n ?: 0) < MAX_PENDING_PER_PEER) { ok = true; (n ?: 0) + 1 } else n }
+            if (!ok) return false
+        }
+        if (gateSlots.tryAcquire()) return true
+        releaseSlotPeer(peer)
+        return false
+    }
+
+    fun releaseSlot(peer: String?) { gateSlots.release(); releaseSlotPeer(peer) }
+
+    private fun releaseSlotPeer(peer: String?) {
+        if (peer != null) pendingPerPeer.compute(peer) { _, n -> if (n == null || n <= 1) null else n - 1 }
+    }
 
     private companion object {
         const val MAX_PENDING_HANDSHAKES = 8 // paired devices per account are ≤10; scanners queue behind this
+        const val MAX_PENDING_PER_PEER = 3
     }
 }
 
@@ -88,6 +109,8 @@ class WsConnection(
      *  the relay, and every LAN peer is a full-power owner by construction (restricted credentials can't
      *  pass the LAN gate). Null while the relay link is still coming up. */
     private val ownerControls: (() -> dev.ccpocket.daemon.relay.BridgeControl?)? = null,
+    /** The TCP peer, for the per-peer pre-auth handshake cap (null = uncapped, tests). */
+    private val peerAddress: String? = null,
 ) {
     private val outbox = Channel<Envelope>(Channel.BUFFERED)
     private val nextId = AtomicLong(0)
@@ -131,17 +154,19 @@ class WsConnection(
     }
 
     suspend fun serve() = coroutineScope {
-        registry.onLanConnect() // while any LAN socket lives, the idle reaper holds off (like relay peerOnline)
+        // hard cap on concurrent UN-authenticated handshakes (global and per peer): a LAN scanner opening sockets
+        // and stalling would otherwise hold an FD + coroutine for the full timeout, times thousands
+        if (!e2e.tryAcquireSlot(peerAddress)) { log.warn("direct connect rejected (handshake slots exhausted)"); return@coroutineScope }
+        val established = try {
+            withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { gateHandshake(e2e) }
+        } finally {
+            e2e.releaseSlot(peerAddress)
+        }
+        if (established == null) { log.info("direct connect rejected (bad/expired handshake)"); return@coroutineScope }
+        // only an AUTHENTICATED socket counts as a LAN connection: an unauthenticated one must not keep the idle
+        // session reaper held off (audit M1) — while any LAN socket lives, the reaper holds off (like relay peerOnline)
+        registry.onLanConnect()
         try {
-            // hard cap on concurrent UN-authenticated handshakes: a LAN scanner opening sockets and
-            // stalling would otherwise hold an FD + coroutine for the full timeout, times thousands
-            if (!e2e.gateSlots.tryAcquire()) { log.warn("direct connect rejected (handshake slots exhausted)"); return@coroutineScope }
-            val established = try {
-                withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { gateHandshake(e2e) }
-            } finally {
-                e2e.gateSlots.release()
-            }
-            if (established == null) { log.info("direct connect rejected (bad/expired handshake)"); return@coroutineScope }
             pump(established)
         } finally {
             registry.onLanDisconnect()

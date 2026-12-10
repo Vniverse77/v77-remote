@@ -46,7 +46,7 @@ object SystemExec : RcExec {
         val p = try { ProcessBuilder(argv).redirectErrorStream(true).start() } catch (e: Exception) { return RcExecResult(127, e.message ?: "") }
         try {
             p.outputStream.close()
-            val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { p.inputStream.bufferedReader().readText() }.getOrDefault("") }
+            val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { dev.ccpocket.daemon.util.readBounded(p.inputStream, 1_000_000) }.getOrDefault("") }
             if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return RcExecResult(124, reader.getNow("")) }
             return RcExecResult(p.exitValue(), reader.get(2, TimeUnit.SECONDS))
         } catch (e: InterruptedException) {
@@ -74,6 +74,17 @@ data class RcEnv(
 }
 
 object RcAgents {
+    /** Same shapes SessionLauncher enforces; repeated at the API so no caller can skip them (audit L2). */
+    val MODEL_RE = Regex("[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]{0,127}")
+    val ID_RE = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+    /** Owner-only permissions for the generated files: the config names folders and conversation ids (audit L2). */
+    fun ownerOnly(f: File, executable: Boolean = false) {
+        runCatching {
+            java.nio.file.Files.setPosixFilePermissions(f.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString(if (executable) "rwx------" else "rw-------"))
+        }
+    }
+
     /** Supported agents, in the order the wizard lists them. */
     val SUPPORTED = listOf("claude", "codex", "agy", "grok")
 
@@ -103,7 +114,7 @@ object RcAgents {
 
     /** Absolute path of [bin] on [path], or null. Versioned paths are refused (the auto-updater deletes them). */
     fun which(bin: String, path: String): String? =
-        path.split(':').filter { it.isNotBlank() }.map { File(it, bin) }
+        path.split(':').filter { it.isNotBlank() && File(it).isAbsolute }.map { File(it, bin) }
             .firstOrNull { it.isFile && it.canExecute() }?.path?.takeIf { !it.contains("/versions/") }
 
     fun detect(path: String): Map<String, String?> = SUPPORTED.associateWith { which(it, path) }
@@ -169,7 +180,7 @@ object RcAgents {
   local root="${'$'}{CODEX_HOME:-${'$'}HOME/.codex}/sessions" f
   [ -d "${'$'}root" ] || return 1
   while IFS= read -r f; do
-    if head -n1 "${'$'}f" 2>/dev/null | grep -q "\"cwd\":\"${'$'}DIR\""; then
+    if head -n1 "${'$'}f" 2>/dev/null | grep -Fq "\"cwd\":\"${'$'}DIR\""; then
       id=${'$'}(basename "${'$'}f" .jsonl | sed -E 's/.*-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})${'$'}/\1/')
       [ -n "${'$'}id" ] && return 0
     fi
@@ -216,7 +227,7 @@ LOG="${'$'}{CFG%.json}.log"
 log() { printf '%s %s\n' "${'$'}(date '+%F %T')" "${'$'}*" >> "${'$'}LOG"; }
 get() { sed -n "s/^ *\"${'$'}1\": *\"\{0,1\}\([^\",]*\)\"\{0,1\},${'$'}/\1/p" "${'$'}CFG" | head -n1; }
 set_raw() { sed -i "s/^\( *\"${'$'}1\": *\).*,${'$'}/\1${'$'}2,/" "${'$'}CFG"; }
-set_str() { if [ -n "${'$'}2" ]; then set_raw "${'$'}1" "\"${'$'}2\""; else set_raw "${'$'}1" null; fi; }
+set_str() { case "${'$'}2" in *[!A-Za-z0-9._-]*) log "refusing odd value for ${'$'}1"; return 1;; esac; if [ -n "${'$'}2" ]; then set_raw "${'$'}1" "\"${'$'}2\""; else set_raw "${'$'}1" null; fi; }
 discover() {${discoverBody(a)}
 }
 has_conv() { $hasConv; }
@@ -264,9 +275,9 @@ After=default.target
 [Service]
 Type=forking
 Environment=${sdq("PATH=" + pathEnv.also { require('$' !in it) { "unsafe PATH" } })}
-ExecStartPre=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
-ExecStart=${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} new-session -d -s ${sdq(cfg.session)} -x 200 -y 50 -c ${sdq(cfg.dir)} ${sdq("/usr/bin/env bash " + wrapperPath)}
-ExecStop=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq(cfg.session)}
+ExecStartPre=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq("=" + cfg.session)}
+ExecStart=${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} new-session -d -s ${sdq(cfg.session)} -x 200 -y 50 -c ${sdq(cfg.dir)} /usr/bin/env bash ${sdq(wrapperPath)}
+ExecStop=-${unitSafe(tmuxBin)} -L ${sdq(cfg.socket)} kill-session -t ${sdq("=" + cfg.session)}
 Restart=always
 RestartSec=15
 
@@ -277,7 +288,8 @@ WantedBy=default.target
     /** `tmux new-session` argv used by `--no-systemd` (and printed by --dry-run). */
     fun tmuxStartArgv(cfg: RcAgentConfig, tmuxBin: String, wrapperPath: String) = listOf(
         tmuxBin, "-L", cfg.socket, "new-session", "-d", "-s", cfg.session, "-x", "200", "-y", "50", "-c", cfg.dir,
-        "/usr/bin/env bash $wrapperPath",
+        // separate argv words: tmux execvp()s them directly (no `sh -c`), so a path with spaces/metacharacters is inert
+        "/usr/bin/env", "bash", wrapperPath,
     )
 }
 
@@ -310,6 +322,8 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
     fun add(agent: String, name: String, dir: String, mode: Mode = Mode.Systemd, dryRun: Boolean = false, model: String? = null, resume: String? = null): Boolean {
         if (!isLinux()) { out("Linux only for now."); return false }
         if (agent !in RcAgents.SUPPORTED) { out("unsupported agent '$agent' (supported: ${RcAgents.SUPPORTED.joinToString()})"); return false }
+        if (model != null && !RcAgents.MODEL_RE.matches(model)) { out("invalid model '$model'"); return false }
+        if (resume != null && !RcAgents.ID_RE.matches(resume)) { out("invalid resume id"); return false }
         if (!RcAgents.validName(name)) { out("invalid name '$name': use lowercase letters, digits, - and _ (max 32)"); return false }
         val bin = RcAgents.which(agent, env.path)
         if (bin == null) { out("$agent not found on PATH — ${RcAgents.INSTALL_HINT[agent]}"); return false }
@@ -345,9 +359,11 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
         }
 
         env.agentsDir.mkdirs()
+        RcAgents.ownerOnly(env.agentsDir, executable = true)
         cfgFile(name).writeText(json + "\n")
+        RcAgents.ownerOnly(cfgFile(name))
         wrapperFile(name).writeText(wrapper)
-        wrapperFile(name).setExecutable(true)
+        RcAgents.ownerOnly(wrapperFile(name), executable = true)
         return when (mode) {
             Mode.Foreground -> {
                 if (sh(listOf(tmux(), "-L", cfgWithId.socket, "has-session", "-t", "=${cfgWithId.session}")).ok) {
@@ -361,6 +377,7 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
             Mode.Systemd -> {
                 env.unitDir.mkdirs()
                 unitFile(name).writeText(unit)
+                RcAgents.ownerOnly(unitFile(name))
                 val r1 = sh(listOf("systemctl", "--user", "daemon-reload"))
                 val r2 = sh(listOf("systemctl", "--user", "enable", "--now", RcAgents.unitName(name)))
                 if (r1.ok && r2.ok) { out("started ${RcAgents.unitName(name)} (tmux -L ${cfgWithId.socket} attach -t ${cfgWithId.session})"); true }

@@ -160,3 +160,12 @@ class WebUiServerTest {
         }
     }
 }
+
+class WebUiInsecureWarningTest {
+    @kotlin.test.Test fun warns_only_for_binds_outside_the_tailnet_and_loopback() {
+        kotlin.test.assertNull(WebUiServer.insecureBindWarning("100.70.70.70"))
+        kotlin.test.assertNull(WebUiServer.insecureBindWarning("127.0.0.1"))
+        kotlin.test.assertTrue("WARNING" in WebUiServer.insecureBindWarning("0.0.0.0")!!)
+        kotlin.test.assertTrue("plain HTTP" in WebUiServer.insecureBindWarning("192.168.1.5")!!)
+    }
+}

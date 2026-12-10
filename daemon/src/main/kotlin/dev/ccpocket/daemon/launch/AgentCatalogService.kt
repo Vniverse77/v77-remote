@@ -162,7 +162,7 @@ class AgentCatalogService(
         fun runCmd(argv: List<String>, timeoutMs: Long): CmdResult? = runCatching {
             val p = ProcessBuilder(argv).redirectErrorStream(true).start()
             p.outputStream.close()
-            val reader = java.util.concurrent.CompletableFuture.supplyAsync { p.inputStream.bufferedReader().readText() }
+            val reader = java.util.concurrent.CompletableFuture.supplyAsync { dev.ccpocket.daemon.util.readBounded(p.inputStream, 1_000_000) }
             if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) { p.destroyForcibly(); return CmdResult(124, "") }
             CmdResult(p.exitValue(), runCatching { reader.get(500, TimeUnit.MILLISECONDS) }.getOrDefault(""))
         }.getOrNull()

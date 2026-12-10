@@ -68,11 +68,11 @@ class SessionLauncherTest {
         assertEquals("dir not found", launcher().startBlocking(req(dir = File(home, "missing").path)).error)
         assertEquals("dir not found", launcher().startBlocking(req(dir = "relative/dir")).error)
         val outside = File(tmp, "outside").apply { mkdirs() }
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = outside.path)).error)
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = "/")).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = outside.path)).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = "/")).error)
         // a symlink inside home that points outside must not smuggle the dir in
         val link = File(home, "link"); Files.createSymbolicLink(link.toPath(), outside.toPath())
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = link.path)).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = link.path)).error)
         assertEquals("model not supported", launcher().startBlocking(SessionStart("r", "claude", proj.path, model = "x; rm -rf /")).error)
         assertEquals("invalid name", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "Bad Name")).error)
         assertEquals("name is reserved", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "claude")).error)
@@ -116,6 +116,21 @@ class SessionLauncherTest {
         assertEquals("held by claude process 4242", third.error)
         // nothing was created for the refused starts
         assertNull(RcAgentManager(env) { }.load("second")); assertNull(RcAgentManager(env) { }.load("third"))
+    }
+
+    @Test
+    fun parallel_starts_of_one_conversation_let_exactly_one_through() {
+        fake("claude", """case "${'$'}1" in --version) echo 2.1.0;; auth) echo '{"loggedIn":true}';; *) sleep 300;; esac""")
+        val id = "0b6b8a52-0000-4000-8000-0000000000aa"
+        val l = SessionLauncher(catalog, tmux, { env }, home.path, { false }, { false }, { "t001" }, 16,
+            holders = ThreadHolders(agentsDir = { env.agentsDir }, processes = { emptyList() }))
+        val go = java.util.concurrent.CountDownLatch(1)
+        val results = java.util.concurrent.ConcurrentLinkedQueue<Boolean>()
+        val ts = listOf("pa", "pb").map { n ->
+            Thread { go.await(); results += l.startBlocking(SessionStart("r-$n", "claude", proj.path, name = n, resume = id, keepAlive = false)).ok }.also { it.start() }
+        }
+        go.countDown(); ts.forEach { it.join() }
+        assertEquals(1, results.count { it }, "two writers on one transcript")
     }
 
     @Test

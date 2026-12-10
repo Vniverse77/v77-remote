@@ -68,7 +68,8 @@ class ThreadHistoryService(
 
     private fun mtime(p: Path) = runCatching { Files.getLastModifiedTime(p, noFollow).toMillis() }.getOrDefault(0L)
     private fun isRegular(p: Path) = runCatching { Files.isRegularFile(p, noFollow) }.getOrDefault(false)
-    private fun sizeOf(p: Path) = runCatching { Files.size(p) }.getOrDefault(Long.MAX_VALUE)
+    // NOFOLLOW: a symlink swapped in after isRegular() must not be sized (or later read) as the transcript (audit L3)
+    private fun sizeOf(p: Path) = runCatching { Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes::class.java, noFollow).takeIf { it.isRegularFile }?.size() ?: Long.MAX_VALUE }.getOrDefault(Long.MAX_VALUE)
 
     // ── list ─────────────────────────────────────────────────────────────────────────────────────────
 

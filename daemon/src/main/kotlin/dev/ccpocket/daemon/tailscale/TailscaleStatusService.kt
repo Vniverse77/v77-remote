@@ -80,7 +80,8 @@ internal fun findTailscale(path: String, os: String): String? {
     val names = if (windows) listOf("tailscale.exe", "tailscale") else listOf("tailscale")
     return path.split(sep).asSequence()
         .map { it.trim() }
-        .filter { it.isNotEmpty() }
+        // a relative PATH entry (`.`, `bin`) would run whatever sits in the daemon's current folder (audit L1)
+        .filter { it.isNotEmpty() && File(it).isAbsolute }
         .flatMap { dir -> names.asSequence().map { File(dir, it) } }
         .firstOrNull { file ->
             file.isFile && file.canExecute() && (file.name == "tailscale" || file.name == "tailscale.exe")
@@ -151,7 +152,7 @@ internal fun runStatusCommand(argv: List<String>, timeoutMs: Long): CmdResult? =
     val process = ProcessBuilder(argv).redirectErrorStream(true).start()
     process.outputStream.close()
     val reader = java.util.concurrent.CompletableFuture.supplyAsync {
-        runCatching { process.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+        runCatching { dev.ccpocket.daemon.util.readBounded(process.inputStream, MAX_STATUS_CHARS) }.getOrDefault("")
     }
     if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
         process.destroyForcibly()

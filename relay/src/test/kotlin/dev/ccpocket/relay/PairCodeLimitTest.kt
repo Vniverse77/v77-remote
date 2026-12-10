@@ -45,7 +45,7 @@ class PairCodeLimitTest {
 
     @Test fun rotating_addresses_inside_one_ipv6_64_shares_one_limit() {
         val store = InMemoryRelayStore()
-        RelayWsHarness(RelayServer("127.0.0.1", 0, store)).use { h ->
+        RelayWsHarness(RelayServer("127.0.0.1", 0, store, trustedProxies = setOf("127.0.0.1"))).use { h ->
             val codes = (1..10).map { lookup(h.port, "2001:db8:1:2::${it.toString(16)}") }
             assertEquals(List(10) { 400 }, codes, "ten wrong codes: each answered invalid_or_expired")
             assertEquals(429, lookup(h.port, "2001:db8:1:2:abcd::1"), "the 11th from the same /64 must be limited")
@@ -58,7 +58,7 @@ class PairCodeLimitTest {
         val now = AtomicLong(1_000_000)
         val relay = RelayServer(
             "127.0.0.1", 0, store, clock = now::get,
-            pairCodeFailureBudget = 3, pairCodeFailureWindowMs = 60_000,
+            pairCodeFailureBudget = 3, pairCodeFailureWindowMs = 60_000, trustedProxies = setOf("127.0.0.1"),
         )
         RelayWsHarness(relay).use { h ->
             // three different sources, each far under its own per-address limit

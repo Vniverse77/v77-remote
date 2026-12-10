@@ -29,14 +29,25 @@ class E2ESession internal constructor(
     private var sendCtr = 0L
     private var recvCtr = -1L // last accepted counter; the next must be strictly greater
 
+    private var wiped = false
+
+    /** Zero both keys (a revoked device, a closed link). After this the session seals nothing and opens nothing. */
+    fun wipe() {
+        wiped = true
+        sendKey.fill(0); recvKey.fill(0)
+    }
+
     fun seal(plaintext: ByteArray): ByteArray {
+        check(!wiped) { "session wiped" }
+        // a 64-bit counter never wraps in practice; refuse rather than ever reuse a GCM nonce
+        check(sendCtr >= 0) { "send counter exhausted" }
         val ctr = sendCtr++
         return ctrBytes(ctr) + E2ECrypto.seal(sendKey, nonce(ctr), plaintext, AAD)
     }
 
     /** Returns null on auth failure, malformed frame, or replay/reorder (counter not increasing). */
     fun open(frame: ByteArray): ByteArray? {
-        if (frame.size < 8 + 16) return null
+        if (wiped || frame.size < 8 + 16) return null
         val ctr = readCtr(frame)
         if (ctr <= recvCtr) return null
         val pt = E2ECrypto.open(recvKey, nonce(ctr), frame.copyOfRange(8, frame.size), AAD) ?: return null
@@ -68,6 +79,7 @@ class E2ESession internal constructor(
             val ee = E2ECrypto.agree(eph.privateRaw, responderEphPub)  // DH(E_i, E_r)
             val se = E2ECrypto.agree(staticPriv, responderEphPub)      // DH(S_i, E_r)
             val keys = derive(es, ss, ee, se, psk, sInitiator = staticPub, sResponder = peerStaticPub, eInitiator = eph.publicRaw, eResponder = responderEphPub)
+            listOf(es, ss, ee, se).forEach { it.fill(0) } // DH outputs are not needed once the keys are derived
             return E2ESession(sendKey = keys.first, recvKey = keys.second) // initiator sends k_i2r, receives k_r2i
         }
     }
@@ -112,6 +124,8 @@ class E2ESession internal constructor(
                 val keys = derive(es, ss, ee, se, psk, sInitiator = peerStaticPub, sResponder = staticPub, eInitiator = initiatorEphPub, eResponder = eph.publicRaw)
                 E2ESession(sendKey = keys.second, recvKey = keys.first) // responder sends k_r2i, receives k_i2r
             }
+            listOf(es, ss, ee, se).forEach { it.fill(0) }
+            eph.privateRaw.fill(0) // the responder's ephemeral secret is single-use
             return sessions to eph.publicRaw
         }
     }

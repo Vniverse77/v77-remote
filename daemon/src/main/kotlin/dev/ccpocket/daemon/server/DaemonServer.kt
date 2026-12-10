@@ -9,6 +9,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.close
 
 /**
  * The E2E direct listener on `/v1/ws`: runs ALONGSIDE the relay client so paired devices on this
@@ -35,10 +36,17 @@ class DaemonServer(
             routing {
                 webSocket("/v1/ws") {
                     val peer = runCatching { call.request.origin.remoteHost }.getOrDefault("?")
+                    // a browser always sends Origin; native clients never do. Refuse a page that is not the daemon's
+                    // own web UI before any work, so a hostile site cannot probe or hold handshake slots (audit M1)
+                    if (!wsOriginAllowed(call.request.headers["Origin"], call.request.headers["Host"])) {
+                        log.warn("WS from $peer refused (foreign Origin)")
+                        this.close(io.ktor.websocket.CloseReason(io.ktor.websocket.CloseReason.Codes.VIOLATED_POLICY, "origin"))
+                        return@webSocket
+                    }
                     log.info("WS connect from $peer")
                     try {
                         WsConnection(this, core.router, core.registry, gate,
-                            ownerControls = { core.bridgeControl }).serve()
+                            ownerControls = { core.bridgeControl }, peerAddress = peer).serve()
                     } finally {
                         log.info("WS disconnect from $peer")
                     }
@@ -49,3 +57,29 @@ class DaemonServer(
         server.start(wait = false)
     }
 }
+
+/**
+ * No `Origin` (native app) passes. A browser Origin passes only when its host is the very host the socket was
+ * opened against (the daemon's own web UI on another port) and is a literal IP, `localhost` or a `.ts.net`
+ * name — never a public site, including one rebinding its DNS to our address.
+ */
+internal fun wsOriginAllowed(origin: String?, hostHeader: String?): Boolean {
+    if (origin == null) return true
+    val oh = originHost(origin) ?: return false
+    val hh = hostHeader?.let { hostOnly(it) } ?: return false
+    if (!oh.equals(hh, ignoreCase = true)) return false
+    val literalIp = oh.all { it.isDigit() || it == '.' } || ':' in oh
+    return literalIp || oh == "localhost" || oh.endsWith(".ts.net")
+}
+
+private fun originHost(origin: String): String? {
+    val scheme = origin.substringBefore("://", "")
+    if (scheme != "http" && scheme != "https") return null
+    val rest = origin.substringAfter("://")
+    if (rest.isEmpty() || '/' in rest || '?' in rest || '#' in rest || '@' in rest) return null
+    return hostOnly(rest).takeIf { it.isNotEmpty() }
+}
+
+private fun hostOnly(authority: String): String =
+    if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']')
+    else authority.substringBefore(':')

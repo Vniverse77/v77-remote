@@ -257,4 +257,31 @@ class RcAgentsTest {
         assertTrue(RcAgents.safeDir("/home/u/my proj-1.2"))
         for (bad in listOf("/h/\$x", "/h/`x`", "/h/a\"b", "/h/a'b", "/h/a\\b", "/h/a\nb", "/h/a;b", "")) assertFalse(RcAgents.safeDir(bad), bad)
     }
+
+    @Test
+    fun audit_m5_wrapper_path_is_never_shell_split_and_kill_targets_are_exact() {
+        val cfg = RcAgents.newConfig("work", "claude", "/home/u/proj")
+        val weird = "/home/u/my cfg;touch x/agents/work.sh"
+        val argv = RcAgents.tmuxStartArgv(cfg, "/usr/bin/tmux", weird)
+        // the command is separate argv words, so tmux execvp()s it with no `sh -c` to split or interpret the path
+        assertEquals(listOf("/usr/bin/env", "bash", weird), argv.takeLast(3))
+        val unit = RcAgents.renderUnit(cfg, "/usr/bin/tmux", weird, "/usr/bin")
+        assertTrue("/usr/bin/env bash \"$weird\"" in unit)
+        assertTrue(unit.lines().filter { "kill-session" in it }.all { "-t \"=work\"" in it })
+    }
+
+    @Test
+    fun audit_l2_add_validates_model_and_resume_and_writes_owner_only_files() {
+        val bin = File(tmp, "bin2").apply { mkdirs() }; fakeBin(bin, "claude")
+        val env = RcEnv(home = tmp.path, configHome = File(tmp, "cfg2").path, path = bin.path, exec = Recorder())
+        val m = RcAgentManager(env) {}
+        assertFalse(m.add("claude", "a", tmp.path, model = "x; rm -rf /"))
+        assertFalse(m.add("claude", "a", tmp.path, resume = "../../etc"))
+        assertTrue(m.add("claude", "a", tmp.path, model = "sonnet", resume = "abc-123"))
+        val perms = { f: File -> java.nio.file.Files.getPosixFilePermissions(f.toPath()).joinToString("") { it.name.first().toString() } }
+        for (f in listOf(m.cfgFile("a"), m.wrapperFile("a"), m.unitFile("a"))) {
+            val p = java.nio.file.Files.getPosixFilePermissions(f.toPath())
+            assertTrue(p.none { it.name.startsWith("GROUP") || it.name.startsWith("OTHERS") }, "$f ${perms(f)}")
+        }
+    }
 }

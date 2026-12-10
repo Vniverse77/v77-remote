@@ -10,21 +10,19 @@ import java.net.HttpURLConnection
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * The rate limiters key on [clientIp], so whether a caller can CHOOSE that key decides whether a
  * 6-digit pair code is brute-forceable. Ktor's default is the FIRST `X-Forwarded-For` entry and our
  * reverse proxy APPENDS rather than replaces — that combination makes the key caller-controlled.
- * [installRelayForwardedHeaders] pins the last hop instead; this test exists to keep it pinned.
+ * [clientIp] honours the header only from a trusted proxy peer and pins the last hop; this test exists to keep it pinned.
  */
 class ClientIpTest {
 
     /** Serves `call.clientIp()` back, through the exact plugin config [RelayServer] installs. */
-    private fun withRelayHeaderConfig(block: (port: Int) -> Unit) {
+    private fun withRelayHeaderConfig(trusted: Set<String> = setOf("127.0.0.1"), block: (port: Int) -> Unit) {
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
-            installRelayForwardedHeaders()
-            routing { get("/whoami") { call.respondText(call.clientIp()) } }
+            routing { get("/whoami") { call.respondText(call.clientIp(trusted)) } }
         }
         server.start(wait = false)
         try {
@@ -61,11 +59,21 @@ class ClientIpTest {
             assertEquals(first, second)
         }
 
+    @Test fun forwarded_header_is_ignored_unless_the_peer_is_a_trusted_proxy() = withRelayHeaderConfig(trusted = emptySet()) { port ->
+        // the embedded daemon relay: no proxy in front, so every X-Forwarded-For is attacker-written (audit H1)
+        assertEquals("127.0.0.1", whoami(port, "6.6.6.6"))
+        assertEquals("127.0.0.1", whoami(port, "7.7.7.7, 8.8.8.8"))
+    }
+
+    @Test fun a_different_trusted_peer_does_not_vouch_for_loopback() = withRelayHeaderConfig(trusted = setOf("10.9.9.9")) { port ->
+        assertEquals("127.0.0.1", whoami(port, "6.6.6.6"))
+    }
+
     @Test fun no_forwarded_header_falls_back_to_the_real_peer() = withRelayHeaderConfig { port ->
         // Ktor's `origin.remoteHost` is a host NAME when there is no header to read, so a direct
         // loopback call reports "localhost" rather than the dotted quad. Either spelling is the real
         // peer, which is all that matters here — in production Caddy always supplies the header, and
         // an unproxied request reaching the relay at all means someone bypassed the proxy.
-        assertTrue(whoami(port, null) in setOf("127.0.0.1", "localhost"))
+        assertEquals("127.0.0.1", whoami(port, null))
     }
 }
