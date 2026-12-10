@@ -134,3 +134,8 @@ iosApp/Sentry.local.xcconfig
 
 # Generated public Sentry settings for a single iOS archive
 /iosApp/Observability.generated.xcconfig
+
+# Local release build outputs (uploaded to GitHub releases)
+/v77-remote-desktop-*.AppImage
+/v77-remote-desktop-*.deb
+/v77-remote-desktop-*.rpm
