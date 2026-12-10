@@ -1683,6 +1683,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     ) { Text("⋯", color = Tok.tx2, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
             }
+            // phase 3A: the session folder's git branch; tap = commit / push / PR sheet (hidden on an older daemon)
+            dev.ccpocket.app.ui.git.GitFlowHeaderChip(
+                repo,
+                dir = repo.workdir.value ?: tmuxSession?.workdir ?: tmuxSession?.cwd,
+                agentId = tmuxSession?.agent ?: (repo.sessionAgent.value ?: AgentKind.CLAUDE).name.lowercase(),
+            )
             // Branch lineage (issue #282, design frame C): sits where the context line does, because it
             // answers the same question — "which conversation am I in" — and right after a rewind that is
             // the only question. Shown only while THIS app's own branch is on screen; a session opened

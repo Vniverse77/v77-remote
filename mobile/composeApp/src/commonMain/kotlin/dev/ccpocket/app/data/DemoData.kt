@@ -130,6 +130,26 @@ object DemoData {
         "Should I go ahead?",
     )
 
+    /** Sample git-flow state (phase 3A): a worktree branch with three changes, one commit ahead. */
+    fun gitFlowFiles(): List<dev.ccpocket.protocol.GitFlowFile> = listOf(
+        dev.ccpocket.protocol.GitFlowFile("src/main/App.kt", "M"),
+        dev.ccpocket.protocol.GitFlowFile("src/main/Router.kt", "M", staged = true),
+        dev.ccpocket.protocol.GitFlowFile("docs/notes.md", "?"),
+    )
+
+    /** Demo-mode reply to a git-flow request: reads show the sample, actions "succeed" and clear the changes. */
+    fun gitFlowReply(r: dev.ccpocket.protocol.GitFlowRequest): dev.ccpocket.protocol.GitFlowResult {
+        val committed = r.op == dev.ccpocket.protocol.GIT_FLOW_COMMIT
+        val removed = r.op == dev.ccpocket.protocol.GIT_FLOW_REMOVE_WORKTREE
+        return dev.ccpocket.protocol.GitFlowResult(
+            r.requestId, r.op, ok = true, isRepo = !removed, branch = "v77/claude-demo-a1b2",
+            upstream = if (r.op == dev.ccpocket.protocol.GIT_FLOW_PUSH || r.op == dev.ccpocket.protocol.GIT_FLOW_PR) "origin/v77/claude-demo-a1b2" else null,
+            ahead = if (committed) 1 else 0, worktree = true,
+            files = if (committed) emptyList() else gitFlowFiles(),
+            prUrl = if (r.op == dev.ccpocket.protocol.GIT_FLOW_PR) "https://example.com/alex/demo/pull/12" else null,
+        )
+    }
+
     /** Sample 0.4 agent catalog for Demo mode and previews. */
     fun agentCatalog(): List<AgentInfo> = listOf(
         AgentInfo(

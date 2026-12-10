@@ -182,7 +182,8 @@ class RequestRouter(
         agyModels = { agyModels.cachedIds() },
     ),
     private val projectHistory: dev.ccpocket.daemon.launch.ProjectHistoryService = dev.ccpocket.daemon.launch.ProjectHistoryService(),
-    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux),
+    private val gitFlow: dev.ccpocket.daemon.git.GitFlowService = dev.ccpocket.daemon.git.GitFlowService(),
+    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux, gitFlow = gitFlow),
 ) {
     /** Pushes tmux agent dialog open/close events to subscribed owner phones (read-only polling). */
     private val tmuxWatcher = dev.ccpocket.daemon.tmux.TmuxDialogWatcher(scope, { tmux.list() })
@@ -623,6 +624,8 @@ class RequestRouter(
                 // a started agent whose result never reached the phone is rolled back, not left running
                 try { sink.emit(r) } catch (e: Throwable) { sessionLauncher.rollbackDelivered(r); throw e }
             }
+            // phase 3A git flow (status / commit / push / PR / remove worktree for a session dir): owner only, no reply otherwise
+            is dev.ccpocket.protocol.GitFlowRequest -> if (isOwner(origin)) scope.launch { sink.emit(gitFlow.handle(frame)) }
             is dev.ccpocket.protocol.SessionSetModel -> if (isOwner(origin)) scope.launch { sink.emit(sessionLauncher.setModel(frame)) }
             is dev.ccpocket.protocol.WatchTmuxDialogs -> if (isOwner(origin)) tmuxWatcher.subscribe(sinkKey(sink)) { sink.emit(it) }
             is dev.ccpocket.protocol.ReadTmux -> if (isOwner(origin)) scope.launch { sink.emit(tmux.read(frame)) }

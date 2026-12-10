@@ -293,6 +293,15 @@ fun ChangesPanel(model: DesktopModel, onDismiss: () -> Unit, modifier: Modifier 
             }
         }
 
+        // phase 3A: commit / push / PR for the session folder (hidden on a daemon older than contract 2)
+        val gfRepo = model.usageRepo?.takeIf { it.supportsGitFlow }
+        val gfDir = gfRepo?.workdir?.value // the daemon's own path, not the tilde-shortened display one
+        if (gfRepo != null && !gfDir.isNullOrBlank()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
+            Box(Modifier.testTag("changes-gitflow")) {
+                dev.ccpocket.app.ui.git.GitFlowSection(gfRepo, gfDir, wide = true, agentId = model.chatAgent.name.lowercase())
+            }
+        }
         // footer: keyboard hints (only what's real: ↑↓ + esc; hunk headers collapse on click)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
         Row(

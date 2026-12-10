@@ -225,10 +225,11 @@ suspend fun PocketRepository.startFleetAgentSession(
     dir: String,
     model: String? = null,
     name: String? = null,
+    newWorktree: Boolean = false,
 ): dev.ccpocket.protocol.SessionStartResult {
     val targetRepo = fleetRepoFor(accountId)
         ?: return dev.ccpocket.protocol.SessionStartResult("", ok = false, error = "computer offline")
-    val result = targetRepo.startAgentSession(agent = agent, dir = dir, model = model, name = name)
+    val result = targetRepo.startAgentSession(agent = agent, dir = dir, model = model, name = name, newWorktree = newWorktree)
     if (result.ok && !result.sessionRef.isNullOrBlank()) {
         val ref = result.sessionRef!!
         val found = targetRepo.awaitStartedTmuxSession(ref)

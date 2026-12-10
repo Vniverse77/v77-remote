@@ -136,6 +136,36 @@ class SessionLauncherTest {
         assertEquals("dir has unsupported characters", launcher().startBlocking(req(dir = bad.path)).error)
     }
 
+    private fun gitInit(dir: File) {
+        fun g(vararg a: String) {
+            val pb = ProcessBuilder(listOf("git") + a).directory(dir).redirectErrorStream(true)
+            pb.environment().putAll(mapOf("GIT_CONFIG_GLOBAL" to "/dev/null", "GIT_AUTHOR_NAME" to "T", "GIT_AUTHOR_EMAIL" to "t@example.com", "GIT_COMMITTER_NAME" to "T", "GIT_COMMITTER_EMAIL" to "t@example.com"))
+            val p = pb.start(); p.outputStream.close(); p.inputStream.readBytes(); p.waitFor(30, TimeUnit.SECONDS)
+        }
+        g("init", "-q", "-b", "main"); File(dir, "f.txt").writeText("x"); g("add", "-A"); g("commit", "-q", "-m", "i")
+    }
+
+    @Test
+    fun new_worktree_runs_the_session_in_a_fresh_checkout_and_reports_it() {
+        fake("claude", "sleep 300")
+        gitInit(proj)
+        val r = launcher().startBlocking(SessionStart("r", "claude", proj.path, keepAlive = false, newWorktree = true))
+        assertTrue(r.ok, r.error)
+        val wt = File(home, ".v77-worktrees/proj-claude-proj-t001")
+        assertEquals(wt.canonicalPath, r.dir); assertEquals("v77/claude-proj-t001", r.branch)
+        assertTrue(File(wt, "f.txt").isFile)
+        assertTrue(File(env.agentsDir, "claude-proj-t001.json").readText().contains(".v77-worktrees"))
+    }
+
+    @Test
+    fun new_worktree_in_a_plain_folder_fails_cleanly_without_leaving_an_agent() {
+        fake("claude", "sleep 300")
+        val r = launcher().startBlocking(SessionStart("r", "claude", proj.path, keepAlive = false, newWorktree = true))
+        assertFalse(r.ok); assertEquals("not a git repository", r.error)
+        assertTrue(RcAgentManager(env) { }.all().isEmpty())
+        assertFalse(File(home, ".v77-worktrees").exists())
+    }
+
     @Test
     fun add_refuses_a_dir_that_resolves_outside_home() {
         fake("claude", "sleep 300")
