@@ -72,14 +72,17 @@ class AgyQuotaService(
         private const val OK_TTL_MS = 60_000L
         private const val FAIL_TTL_MS = 15_000L
         private const val TIMEOUT_S = 20L
+        private const val MAX_OUT_BYTES = 1_000_000
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-        internal fun runUsage(exe: Path): String? = runCatching {
+        internal fun runUsage(exe: Path, timeoutS: Long = TIMEOUT_S): String? = runCatching {
             val p = ProcessBuilder(exe.toString(), "usage", "--json")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start()
             p.outputStream.close()
-            val text = p.inputStream.bufferedReader().use { it.readText() }
-            if (!p.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) { p.destroyForcibly(); null } else text
+            // read on another thread, byte-capped: a silent or endless process can never block this one (or hold the mutex)
+            val reader = java.util.concurrent.CompletableFuture.supplyAsync { dev.ccpocket.daemon.util.readBounded(p.inputStream, MAX_OUT_BYTES) }
+            if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroyForcibly(); null }
+            else runCatching { reader.get(1, TimeUnit.SECONDS) }.getOrNull()
         }.getOrNull()
 
         internal fun parse(body: String, at: Long): ClaudeQuota {
@@ -93,7 +96,7 @@ class AgyQuotaService(
                 val buckets = go["buckets"] as? JsonArray ?: return@mapIndexed emptyList()
                 buckets.mapNotNull { b ->
                     val bo = b as? JsonObject ?: return@mapNotNull null
-                    val remaining = (bo["remaining_fraction"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                    val remaining = (bo["remaining_fraction"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() } ?: return@mapNotNull null
                     val window = (bo["window"] as? JsonPrimitive)?.content
                     val session = window == "5h"
                     if (!session && window != "weekly") return@mapNotNull null
@@ -101,7 +104,7 @@ class AgyQuotaService(
                     ClaudeQuotaLimit(
                         kind = when { session -> CLAUDE_QUOTA_KIND_SESSION; scoped != null -> CLAUDE_QUOTA_KIND_WEEKLY_SCOPED; else -> CLAUDE_QUOTA_KIND_WEEKLY_ALL },
                         group = if (session) "session" else "weekly",
-                        percent = ((1.0 - remaining) * 100).roundToInt().coerceIn(0, 100),
+                        percent = ((1.0 - remaining.coerceIn(0.0, 1.0)) * 100).roundToInt().coerceIn(0, 100),
                         resetsAt = (bo["reset_time"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
                             ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
                         modelDisplayName = scoped,

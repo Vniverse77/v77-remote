@@ -71,4 +71,12 @@ class ThreadHoldersTest {
         val h = ThreadHolders(agentsDir = { File(tmp, "none") }, processes = { error("no /proc") })
         assertNull(h.heldBy("claude", id))
     }
+
+    @Test
+    fun npm_cli_js_layout_holds_but_a_random_script_named_claude_does_not() {
+        assertTrue(ThreadHolders.matches("claude", id, Proc(30, "/usr/bin/node", listOf("/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js", "--resume", id))))
+        assertTrue(ThreadHolders.matches("codex", id, Proc(31, "/usr/bin/node", listOf("/usr/lib/node_modules/@openai/codex/bin/codex.js", "resume", id))))
+        assertFalse(ThreadHolders.matches("claude", id, Proc(32, "/usr/bin/node", listOf("/tmp/claude.js", "--resume", id))))
+        assertFalse(ThreadHolders.matches("claude", id, Proc(33, "/usr/bin/node", listOf("/tmp/x/claude", "--resume", id))))
+    }
 }

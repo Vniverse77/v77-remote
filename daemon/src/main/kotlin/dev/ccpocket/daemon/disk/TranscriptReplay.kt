@@ -42,16 +42,51 @@ object TranscriptReplay {
      *  (a long heredoc command) is shortened with an ellipsis so the app still parses the object and shows
      *  the command, rather than receiving half a JSON document. */
     fun capToolInput(input: kotlinx.serialization.json.JsonElement?): String? {
-        val text = input?.toString() ?: return null
-        if (text.length <= MAX_TOOL_INPUT) return text
-        if (input !is JsonObject) return text.take(MAX_TOOL_INPUT)
-        val strings = input.values.count { it is JsonPrimitive && it.isString }
-        if (strings == 0) return text.take(MAX_TOOL_INPUT)
-        val per = ((MAX_TOOL_INPUT - 400) / strings).coerceAtLeast(200)
-        val shrunk = JsonObject(input.mapValues { (_, v) ->
-            if (v is JsonPrimitive && v.isString && v.content.length > per) JsonPrimitive(v.content.take(per) + "\n…") else v
-        })
-        return shrunk.toString().takeIf { it.length <= MAX_TOOL_INPUT * 2 } ?: text.take(MAX_TOOL_INPUT)
+        input ?: return null
+        // cheap bounded size estimate first: a multi-MB input is never serialised just to learn it is too big
+        if (estimate(input, MAX_TOOL_INPUT * 4) <= MAX_TOOL_INPUT) {
+            input.toString().let { if (it.length <= MAX_TOOL_INPUT) return it }
+        }
+        var leaves = 0
+        fun count(e: kotlinx.serialization.json.JsonElement) { if (leaves > 100_000) return; when (e) {
+            is JsonObject -> e.values.forEach(::count)
+            is kotlinx.serialization.json.JsonArray -> e.forEach(::count)
+            is JsonPrimitive -> if (e.isString) leaves++
+        } }
+        count(input)
+        var per = ((MAX_TOOL_INPUT - 400) / leaves.coerceAtLeast(1)).coerceIn(16, MAX_TOOL_INPUT)
+        while (true) {
+            if (estimate(input, MAX_TOOL_INPUT * 64, per) <= MAX_TOOL_INPUT * 2) {
+                val text = shrink(input, per).toString()
+                if (text.length <= MAX_TOOL_INPUT) return text
+            }
+            if (per <= 8) break
+            per /= 2
+        }
+        // still too big (huge arrays / many keys): a small VALID object, never half a JSON document
+        return """{"truncated":true}"""
+    }
+
+    /** Approximate JSON length, stopping as soon as it passes [limit]; strings count at most [perString] chars. */
+    private fun estimate(e: kotlinx.serialization.json.JsonElement, limit: Int, perString: Int = Int.MAX_VALUE): Int {
+        var n = 0
+        fun walk(x: kotlinx.serialization.json.JsonElement) {
+            if (n > limit) return
+            when (x) {
+                is JsonObject -> { n += 2; for ((k, v) in x) { n += k.length + 4; walk(v); if (n > limit) return } }
+                is kotlinx.serialization.json.JsonArray -> { n += 2; for (v in x) { n += 1; walk(v); if (n > limit) return } }
+                is JsonPrimitive -> n += if (x.isString) minOf(x.content.length, perString + 2) + 2 else x.content.length
+            }
+        }
+        walk(e)
+        return n
+    }
+
+    /** Every string leaf (nested objects and arrays too) cut to [per] chars plus an ellipsis; structure is kept. */
+    private fun shrink(e: kotlinx.serialization.json.JsonElement, per: Int): kotlinx.serialization.json.JsonElement = when (e) {
+        is JsonObject -> JsonObject(e.mapValues { (_, v) -> shrink(v, per) })
+        is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { shrink(it, per) })
+        is JsonPrimitive -> if (e.isString && e.content.length > per) JsonPrimitive(e.content.take(per) + "\n…") else e
     }
     private val EMPTY_USER = UserContent("", emptyList())
 

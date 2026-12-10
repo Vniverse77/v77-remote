@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 class ToolInputReplayTest {
     private fun replay(command: String): String {
@@ -35,5 +36,24 @@ class ToolInputReplayTest {
         assertTrue(text.length <= TranscriptReplay.MAX_TOOL_INPUT)
         val c = (Json.parseToJsonElement(text) as JsonObject)["command"]!!.jsonPrimitive.content
         assertTrue(c.startsWith("echo line 1\necho line 2"))
+    }
+
+    @Test fun nestedAndNonObjectInputsStayValidJsonWithinCap() {
+        val big = "x".repeat(50_000)
+        val nested = kotlinx.serialization.json.buildJsonObject {
+            put("edits", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject { put("old", big); put("new", big) })
+                add(kotlinx.serialization.json.JsonPrimitive(big))
+            })
+        }
+        val t1 = TranscriptReplay.capToolInput(nested)!!
+        assertTrue(t1.length <= TranscriptReplay.MAX_TOOL_INPUT)
+        val edits = Json.parseToJsonElement(t1).jsonObject["edits"] as kotlinx.serialization.json.JsonArray
+        assertEquals(2, edits.size)
+        val arr = kotlinx.serialization.json.JsonArray(List(5000) { kotlinx.serialization.json.JsonPrimitive("item $it " + "y".repeat(40)) })
+        val t2 = TranscriptReplay.capToolInput(arr)!!
+        assertTrue(t2.length <= TranscriptReplay.MAX_TOOL_INPUT)
+        Json.parseToJsonElement(t2) // never half a document
+        Json.parseToJsonElement(TranscriptReplay.capToolInput(kotlinx.serialization.json.JsonPrimitive(big))!!)
     }
 }

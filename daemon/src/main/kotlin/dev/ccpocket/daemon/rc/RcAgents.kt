@@ -128,9 +128,18 @@ object RcAgents {
      * file, and not a versioned path (the auto-updater deletes those). The one check every launch path shares.
      */
     fun validBinary(path: String): Boolean {
-        if (path.isEmpty() || path.length > 4096 || !safeDir(path) || path.contains("/versions/")) return false
+        // ':' would inject extra entries into the PATH baked into the unit / wrapper
+        if (path.isEmpty() || path.length > 4096 || !safeDir(path) || path.contains(':') || path.contains("/versions/")) return false
         val f = File(path)
-        return f.isAbsolute && f.isFile && f.canExecute()
+        if (!(f.isAbsolute && f.isFile && f.canExecute())) return false
+        // judge what would really run: a symlink into a versioned dir (auto-updater) or sitting in a directory any
+        // user can write to is not a stable, trusted binary
+        val real = runCatching { f.toPath().toRealPath() }.getOrNull() ?: return false
+        val rs = real.toString()
+        if (rs.contains(':') || rs.contains("/versions/") || !safeDir(rs)) return false
+        val perms = runCatching { java.nio.file.Files.getPosixFilePermissions(real.parent) }.getOrNull() ?: return false
+        if (java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE in perms) return false
+        return true
     }
 
     /** Most live RC agents the daemon will hold; further phone-driven starts are refused. */
@@ -349,7 +358,7 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
 
     /** PATH baked into the unit and wrapper: the agent's own folder first, then the usual places. */
     fun pathFor(bin: String): String =
-        listOf(File(bin).parent, "${env.home}/.local/bin", "/usr/local/bin", "/usr/bin", "/bin").distinct().joinToString(":")
+        listOf(File(bin).parent?.takeIf { !it.contains(':') }, "${env.home}/.local/bin", "/usr/local/bin", "/usr/bin", "/bin").filterNotNull().distinct().joinToString(":")
 
     sealed interface Mode { object Systemd : Mode; object Foreground : Mode }
 

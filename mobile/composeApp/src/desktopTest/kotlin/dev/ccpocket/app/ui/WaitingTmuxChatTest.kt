@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import dev.ccpocket.app.ui.chat.COMPOSER_SEND_BTN_TAG
 import dev.ccpocket.app.ui.session.WAITING_TMUX_FIELD_TAG
 import dev.ccpocket.app.ui.session.WAITING_TMUX_PENDING_TAG
+import dev.ccpocket.app.ui.session.WAITING_TMUX_RETRY_TAG
+import dev.ccpocket.app.ui.session.WAITING_TMUX_TIMEOUT_TAG
 import dev.ccpocket.protocol.SendTmux
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -81,6 +83,7 @@ class WaitingTmuxChatTest {
         val sent = mutableListOf<Any>()
         r.onSendForTest = { sent += it }
         r.openTmux(fresh)
+        r.receiveForTest(TmuxSessions(listOf(fresh.copy(state = dev.ccpocket.protocol.TmuxAgentState()))))
         assertTrue(r.sendWaitingTmuxMessage("  hello there "))
         val end = System.currentTimeMillis() + 3_000
         while (sent.none { it is SendTmux } && System.currentTimeMillis() < end) Thread.sleep(20)
@@ -126,5 +129,48 @@ class WaitingTmuxChatTest {
             File(outDir, "5-new-session-empty-chat.png").writeBytes((scene.render(100_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")).bytes)
         } finally { scene.close(); scene2.close() }
         assertTrue(File(outDir, "5-new-session-empty-chat.png").exists())
+    }
+
+    @Test
+    fun theFirstLineWaitsForThePromptAndANoticeAppearsWhenTheWaitRunsOut() {
+        val r = repo()
+        val sent = mutableListOf<Any>()
+        r.onSendForTest = { sent += it }
+        r.openTmux(fresh)
+        // the pane shows a dialog (or nothing parseable yet): the line stays queued, not typed into it
+        r.receiveForTest(TmuxSessions(listOf(fresh.copy(state = dev.ccpocket.protocol.TmuxAgentState(dialog = dev.ccpocket.protocol.TmuxDialog(kind = "trust", title = "t", options = emptyList()))))))
+        assertTrue(r.sendWaitingTmuxMessage("hi"))
+        Thread.sleep(300)
+        assertTrue(sent.none { it is SendTmux }, "not typed while a dialog is open")
+        // the prompt comes up: now it is sent, exactly once
+        r.receiveForTest(TmuxSessions(listOf(fresh.copy(state = dev.ccpocket.protocol.TmuxAgentState()))))
+        val end = System.currentTimeMillis() + 3_000
+        while (sent.none { it is SendTmux } && System.currentTimeMillis() < end) Thread.sleep(20)
+        Thread.sleep(200)
+        assertEquals(1, sent.count { it is SendTmux })
+        // nothing ever lists the conversation id: the wait ends with a visible timeout...
+        val end2 = System.currentTimeMillis() + 10_000
+        while (!r.waitingTmuxTimedOut.value && System.currentTimeMillis() < end2) Thread.sleep(50)
+        assertTrue(r.waitingTmuxTimedOut.value)
+        assertNotNull(r.waitingTmux.value)
+        // ...and a list that carries the id later still opens the chat
+        r.receiveForTest(TmuxSessions(listOf(fresh.copy(sessionId = "abc-123"))))
+        assertNull(r.waitingTmux.value)
+        assertEquals(false, r.waitingTmuxTimedOut.value)
+        // retry restarts the wait
+        r.openTmux(fresh); r.waitingTmuxTimedOut.value = true
+        r.retryWaitingTmux()
+        assertEquals(false, r.waitingTmuxTimedOut.value)
+        r.closeWaitingTmux()
+    }
+
+    @Test
+    fun theTimeoutNoticeAndRetryButtonShow() = runComposeUiTest {
+        var retried = false
+        setContent { PocketTheme(dark = true) { WaitingTmuxContent(fresh, onBack = {}, timedOut = true, onRetry = { retried = true }) } }
+        advanceFrameAndWait()
+        onNodeWithTag(WAITING_TMUX_TIMEOUT_TAG).assertIsDisplayed()
+        onNodeWithTag(WAITING_TMUX_RETRY_TAG).performClick()
+        assertTrue(retried)
     }
 }

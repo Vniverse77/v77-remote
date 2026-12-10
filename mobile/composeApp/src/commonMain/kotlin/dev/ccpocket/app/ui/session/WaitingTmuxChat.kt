@@ -2,6 +2,7 @@ package dev.ccpocket.app.ui.session
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -36,12 +37,15 @@ import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.ui.chat.ChatHeader
+import dev.ccpocket.app.ui.enterSendsKey
 import dev.ccpocket.protocol.TmuxSession
 import org.jetbrains.compose.resources.stringResource
 
 const val WAITING_TMUX_TAG = "waiting-tmux-chat"
 const val WAITING_TMUX_FIELD_TAG = "waiting-tmux-field"
 const val WAITING_TMUX_PENDING_TAG = "waiting-tmux-pending"
+const val WAITING_TMUX_TIMEOUT_TAG = "waiting-tmux-timeout"
+const val WAITING_TMUX_RETRY_TAG = "waiting-tmux-retry"
 
 /** A session that was just created and has no transcript yet: an empty chat that is replaced by the real one. */
 @Composable
@@ -51,6 +55,8 @@ internal fun WaitingTmuxChat(repo: PocketRepository) {
         s, onBack = { repo.closeWaitingTmux() },
         pending = repo.waitingTmuxPending.value,
         onSend = { repo.sendWaitingTmuxMessage(it) },
+        timedOut = repo.waitingTmuxTimedOut.value,
+        onRetry = { repo.retryWaitingTmux() },
     )
 }
 
@@ -60,8 +66,11 @@ internal fun WaitingTmuxContent(
     onBack: () -> Unit,
     pending: String? = null,
     onSend: (String) -> Unit = {},
+    timedOut: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val field = rememberTextFieldState()
+    val sendTyped = { val t = field.text.toString().trim(); if (t.isNotEmpty()) { onSend(t); field.clearText() } }
     Column(Modifier.fillMaxSize().background(Tok.base).testTag(WAITING_TMUX_TAG)) {
         ChatHeader(
             title = session.label.takeIf { it.isNotBlank() && !it.startsWith("tmux · v77-") } ?: stringResource(Res.string.new_session_title),
@@ -71,7 +80,22 @@ internal fun WaitingTmuxContent(
             onBack = onBack,
         ) {}
         Box(Modifier.weight(1f).fillMaxSize().padding(24.dp)) {
-            if (pending == null) {
+            if (timedOut) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(Res.string.tmux_waiting_timeout),
+                        color = Tok.tx2, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag(WAITING_TMUX_TIMEOUT_TAG),
+                    )
+                    Text(
+                        stringResource(Res.string.action_retry),
+                        color = Tok.tx, fontSize = 14.sp,
+                        modifier = Modifier.testTag(WAITING_TMUX_RETRY_TAG).padding(top = 12.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Tok.raised).clickable(onClick = onRetry)
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                }
+            } else if (pending == null) {
                 Text(
                     stringResource(Res.string.tmux_waiting_transcript),
                     color = Tok.tx2, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
@@ -105,7 +129,14 @@ internal fun WaitingTmuxContent(
                     textStyle = TextStyle(color = Tok.tx, fontSize = 15.sp, lineHeight = 21.sp),
                     cursorBrush = SolidColor(Tok.accent),
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                    modifier = Modifier.fillMaxWidth().testTag(WAITING_TMUX_FIELD_TAG),
+                    modifier = Modifier.fillMaxWidth().testTag(WAITING_TMUX_FIELD_TAG)
+                        // same Enter rule as the chat composer: web and desktop Enter sends, Shift+Enter is a newline
+                        .enterSendsKey(
+                            enterSends = !dev.ccpocket.app.platformCapabilities().touchFirst,
+                            composing = { field.composition != null },
+                            onNewline = { field.edit { replace(selection.min, selection.max, "\n") } },
+                            onSend = { sendTyped() },
+                        ),
                 )
                 if (field.text.isEmpty()) {
                     Text(stringResource(Res.string.chat_composer_placeholder), color = Tok.muted, fontSize = 15.sp, maxLines = 1)
@@ -113,7 +144,7 @@ internal fun WaitingTmuxContent(
             }
             RoundSendButton(
                 enabled = field.text.isNotBlank(),
-                onClick = { val t = field.text.toString().trim(); if (t.isNotEmpty()) { onSend(t); field.clearText() } },
+                onClick = { sendTyped() },
             )
         }
     }
