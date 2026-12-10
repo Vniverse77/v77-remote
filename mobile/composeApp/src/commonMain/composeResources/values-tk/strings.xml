@@ -2519,4 +2519,7 @@
     <string name="gitflow_err_not_repo_start">Bukja git ammary däl, worktree açyp bolmaýar.</string>
     <string name="gitflow_err_branch_exists">Bu worktree şahasy eýýäm bar.</string>
     <string name="gitflow_err_worktree_failed">Worktree döredip bolmady.</string>
+    <string name="ts_headline_signin">Tailscale-e girişiň.</string>
+    <string name="ts_headline_install">Tailscale guruň.</string>
+    <string name="ts_login_hint">Linux-da sudo bilen işlediň ýa-da soňra sudo gerek bolmaz ýaly bir gezek sudo tailscale set --operator=$USER işlediň.</string>
 </resources>

@@ -28,6 +28,10 @@ const val TAILSCALE_INSTALL_PAGE = "https://tailscale.com/download"
 /** Shown, never executed by the app or the daemon. */
 const val TAILSCALE_LOGIN_COMMAND = "tailscale up"
 
+/** Linux needs root for `tailscale up` unless an operator is set; shown, never executed. */
+fun tailscaleLoginCommand(os: String): String =
+    if (os == TAILSCALE_OS_LINUX) "sudo $TAILSCALE_LOGIN_COMMAND" else TAILSCALE_LOGIN_COMMAND
+
 /** Install command for the computer's OS family. Shown to the operator; never executed here. */
 fun tailscaleInstallCommand(os: String): String = when (os) {
     TAILSCALE_OS_MAC -> "brew install --cask tailscale"

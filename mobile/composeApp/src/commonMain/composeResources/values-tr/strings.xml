@@ -2519,4 +2519,7 @@
     <string name="gitflow_err_not_repo_start">Klasör bir git deposu değil, worktree açılamaz.</string>
     <string name="gitflow_err_branch_exists">Bu worktree dalı zaten var.</string>
     <string name="gitflow_err_worktree_failed">Worktree oluşturulamadı.</string>
+    <string name="ts_headline_signin">Tailscale oturumu açın.</string>
+    <string name="ts_headline_install">Tailscale kurun.</string>
+    <string name="ts_login_hint">Linux\'ta sudo ile çalıştırın veya sonradan sudo gerekmemesi için bir kez sudo tailscale set --operator=$USER çalıştırın.</string>
 </resources>

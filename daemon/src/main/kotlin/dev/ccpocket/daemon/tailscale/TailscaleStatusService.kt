@@ -11,6 +11,7 @@ import dev.ccpocket.protocol.TAILSCALE_OS_WINDOWS
 import dev.ccpocket.protocol.TAILSCALE_READY
 import dev.ccpocket.protocol.TailscaleStatus
 import dev.ccpocket.protocol.tailscaleInstallCommand
+import dev.ccpocket.protocol.tailscaleLoginCommand
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -53,7 +54,8 @@ class TailscaleStatusService(
                 "  tailscale: logged in, ${status.tailnet ?: "tailnet"}${status.ip?.let { ", $it" } ?: ""}",
             )
             TAILSCALE_LOGGED_OUT -> listOf(
-                "  tailscale is installed but not logged in. Run:  $TAILSCALE_LOGIN_COMMAND",
+                "  tailscale is installed but not logged in. Run:  ${tailscaleLoginCommand(status.os)}",
+                *(if (status.os == TAILSCALE_OS_LINUX) arrayOf("      (once: sudo tailscale set --operator=\$USER lets you skip sudo next time)") else emptyArray()),
             )
             else -> listOf(
                 "  tailscale is not installed. It is optional, but gives a private path to this computer from your phone: $TAILSCALE_INSTALL_PAGE",

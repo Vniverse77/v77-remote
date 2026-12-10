@@ -3128,9 +3128,16 @@ private fun JumpToLatestPill(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
+/** False for 0, negatives and anything before 2001 (seconds or millis): those are "unknown", not decades ago. */
+internal fun isKnownEpoch(epoch: Long): Boolean {
+    val ms = if (epoch < 1_000_000_000_000L) epoch * 1000 else epoch
+    return ms >= 978_307_200_000L
+}
+
 /** "2h ago"-style relative time; tolerates daemon timestamps in seconds or millis. */
 @Composable
 internal fun relativeTime(epoch: Long): String {
+    if (!isKnownEpoch(epoch)) return "" // unknown / 0 / epoch-zero-ish: show nothing, never "20797d ago"
     val ms = if (epoch < 1_000_000_000_000L) epoch * 1000 else epoch
     val min = ((dev.ccpocket.app.epochMillis() - ms).coerceAtLeast(0)) / 60_000
     return when {

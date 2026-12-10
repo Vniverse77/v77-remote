@@ -2516,4 +2516,7 @@
     <string name="gitflow_err_not_repo_start">The folder is not a git repository, so a worktree cannot be made.</string>
     <string name="gitflow_err_branch_exists">That worktree branch already exists.</string>
     <string name="gitflow_err_worktree_failed">Could not create the worktree.</string>
+    <string name="ts_headline_signin">Sign in to Tailscale.</string>
+    <string name="ts_headline_install">Install Tailscale.</string>
+    <string name="ts_login_hint">On Linux, run it with sudo, or run sudo tailscale set --operator=$USER once to skip sudo later.</string>
 </resources>

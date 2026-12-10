@@ -44,7 +44,7 @@ class TailscaleWizardUiTest {
     private val agents = listOf(
         AgentInfo("claude", "Claude", installed = true, loggedIn = true, models = listOf("claude-sonnet-4-6"), defaultModel = "claude-sonnet-4-6"),
     )
-    private val projects = listOf(ProjectEntry("/home/alex/projects/demo-app", "demo-app", 1L, listOf("claude"), 2))
+    private val projects = listOf(ProjectEntry("/home/alex/projects/demo-app", "demo-app", 1_765_000_000_000L - 3 * 3_600_000L, listOf("claude"), 2))
 
     @Composable
     private fun wizard(status: TailscaleStatus?, onRecheck: () -> Unit = {}) {
@@ -106,9 +106,25 @@ class TailscaleWizardUiTest {
         onNodeWithText(tailscaleInstallCommand(TAILSCALE_OS_WINDOWS)).assertIsDisplayed()
         setContent { step(TailscaleStatus(TAILSCALE_LOGGED_OUT, os = TAILSCALE_OS_LINUX)) }
         advanceFrameAndWait()
-        onNodeWithText("tailscale up").assertIsDisplayed()
+        onNodeWithText("sudo tailscale up").assertIsDisplayed()
+        onNodeWithTag("tailscale-login-hint").assertIsDisplayed()
         onNodeWithText(tailscaleInstallCommand(TAILSCALE_OS_LINUX)).assertDoesNotExist()
+        setContent { step(TailscaleStatus(TAILSCALE_LOGGED_OUT, os = TAILSCALE_OS_MAC)) }
+        advanceFrameAndWait()
+        onNodeWithText("tailscale up").assertIsDisplayed()
+        onNodeWithTag("tailscale-login-hint").assertDoesNotExist()
         onNodeWithTag("tailscale-qr").assertDoesNotExist()
+    }
+
+    @Test
+    fun headline_does_not_claim_ready_while_tailscale_is_missing_or_signed_out() = runComposeUiTest {
+        setContent { wizard(TailscaleStatus(TAILSCALE_LOGGED_OUT, os = TAILSCALE_OS_LINUX)) }
+        advanceFrameAndWait()
+        onNodeWithText("You're set.", substring = true).assertDoesNotExist()
+        onNodeWithText("Sign in to Tailscale.", substring = true).assertExists()
+        setContent { wizard(TailscaleStatus(TAILSCALE_MISSING, os = TAILSCALE_OS_LINUX)) }
+        advanceFrameAndWait()
+        onNodeWithText("Install Tailscale.", substring = true).assertExists()
     }
 
     @Test
@@ -122,6 +138,7 @@ class TailscaleWizardUiTest {
         setContent { wizard(ready) }
         advanceFrameAndWait()
         onNodeWithTag("tailscale-name").assertExists()
+        onNodeWithText("You're set.", substring = true).assertExists()
         onNodeWithTag("agent-ob-start-btn").assertExists()
     }
 

@@ -83,6 +83,8 @@ import dev.ccpocket.app.resources.agent_ob_status_signin
 import dev.ccpocket.app.resources.agent_ob_threads_many
 import dev.ccpocket.app.resources.agent_ob_threads_one
 import dev.ccpocket.app.resources.ts_step_title
+import dev.ccpocket.app.resources.ts_headline_install
+import dev.ccpocket.app.resources.ts_headline_signin
 import dev.ccpocket.app.resources.action_back
 import dev.ccpocket.app.theme.Metric
 import dev.ccpocket.app.theme.Space
@@ -320,12 +322,19 @@ fun AgentOnboardingContent(
             Spacer(Modifier.height(if (wide) 14.dp else 10.dp))
 
             // ── Headline ──
-            val headlinePrimary = if (readyCount > 0) {
+            val tsState = tailscale?.state?.let(::tailscaleWizardKind)
+            val tsPending = tsState != null && tsState != dev.ccpocket.protocol.TAILSCALE_READY
+            val headlinePrimary = if (readyCount > 0 && !tsPending) {
                 stringResource(Res.string.agent_ob_headline_prefix)
             } else {
                 stringResource(Res.string.agent_ob_headline_almost)
             }
-            val headlineSecondary = when (readyCount) {
+            val headlineSecondary = if (tsPending) {
+                stringResource(
+                    if (tsState == dev.ccpocket.protocol.TAILSCALE_MISSING) Res.string.ts_headline_install
+                    else Res.string.ts_headline_signin,
+                )
+            } else when (readyCount) {
                 0 -> stringResource(Res.string.agent_ob_headline_none)
                 1 -> stringResource(Res.string.agent_ob_headline_ready_one)
                 else -> stringResource(Res.string.agent_ob_headline_ready_many, readyCount)

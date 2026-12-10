@@ -28,6 +28,7 @@ import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.ts_checking
 import dev.ccpocket.app.resources.ts_ip_label
 import dev.ccpocket.app.resources.ts_login_body
+import dev.ccpocket.app.resources.ts_login_hint
 import dev.ccpocket.app.resources.ts_missing_body
 import dev.ccpocket.app.resources.ts_qr_caption
 import dev.ccpocket.app.resources.ts_ready_body
@@ -38,7 +39,8 @@ import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.TypeRole
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.entry.CopyableCommand
-import dev.ccpocket.protocol.TAILSCALE_LOGIN_COMMAND
+import dev.ccpocket.protocol.TAILSCALE_OS_LINUX
+import dev.ccpocket.protocol.tailscaleLoginCommand
 import dev.ccpocket.protocol.TAILSCALE_LOGGED_OUT
 import dev.ccpocket.protocol.TAILSCALE_MISSING
 import dev.ccpocket.protocol.TAILSCALE_READY
@@ -109,7 +111,8 @@ fun TailscaleWizardBody(
             )
             else -> InstructionBlock(
                 body = stringResource(Res.string.ts_login_body),
-                command = TAILSCALE_LOGIN_COMMAND,
+                command = tailscaleLoginCommand(current.os),
+                hint = if (current.os == TAILSCALE_OS_LINUX) stringResource(Res.string.ts_login_hint) else null,
                 commandTag = "tailscale-login-cmd",
                 showQr = false,
                 loading = loading,
@@ -156,6 +159,7 @@ private fun InstructionBlock(
     body: String,
     command: String,
     commandTag: String,
+    hint: String? = null,
     showQr: Boolean,
     loading: Boolean,
     wide: Boolean,
@@ -163,6 +167,7 @@ private fun InstructionBlock(
 ) {
     Text(body, color = Tok.tx2, fontSize = 14.sp, lineHeight = 20.sp)
     CopyableCommand(command, Modifier.testTag(commandTag))
+    hint?.let { Text(it, color = Tok.muted, style = TypeRole.caption, modifier = Modifier.testTag("tailscale-login-hint")) }
     if (showQr) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             TailscaleInstallQr(
