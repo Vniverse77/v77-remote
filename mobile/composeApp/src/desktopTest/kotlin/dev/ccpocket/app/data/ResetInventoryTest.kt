@@ -342,7 +342,7 @@ class ResetInventoryTest {
             put("leanHistory", "platform capability (which chat UI is running) / test seam, not session state")
             put("tmuxModelPicked", "per-pane model chip override; self-corrects whenever the daemon-reported model changes")
             put("tmuxLastSentText", "ephemeral last-sent text scratch for dialog-refusal restore")
-            listOf("daemonAgentLaunchVersion", "agentCatalog", "agentCatalogLoading", "agentCatalogLoaded", "projectHistory",
+            listOf("daemonAgentLaunchVersion", "agentCatalog", "agentCatalogLoading", "agentBinaryError", "agentCatalogLoaded", "projectHistory",
                 "projectHistoryLoading", "projectHistoryLoaded", "showAgentOnboardingFor", "agentCatalogTimeoutJob",
                 "projectHistoryTimeoutJob", "sessionStartSeq", "supportsThreadHistory", "importedThreads", "importedThread", "threadReqSeq", "pendingSessionStarts", "pendingSessionSetModels",
                 "supportsTailscaleWizard", "tailscaleStatus", "tailscaleLoading", "tailscaleTimeoutJob", "routeSelectSupported", "activeRoute")
