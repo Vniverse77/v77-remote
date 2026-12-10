@@ -151,7 +151,8 @@ class ChatRoleDesignTest {
         labelNode.assertReadableRoleLabel()
         val label = labelNode.getUnclippedBoundsInRoot()
         val container = onNodeWithTag(USER_TURN_CONTAINER_TAG).getUnclippedBoundsInRoot()
-        val inset = if (bubbles) 14f else 12f
+        // 0.4.2 polish: the desktop pane always renders the messenger bubble (14dp inset), whatever the old preference says
+        val inset = 14f
         assertTrue(kotlin.math.abs(container.right.value - inset - label.right.value) < 1f, "label stays at the trailing content edge: label=$label, container=$container")
         assertTrue(body.top >= label.bottom, "desktop label stays above message content")
         if (short) assertTrue((container.right - container.left).value < 200f, "short bubbles must hug content rather than fill the 520dp limit: $container")

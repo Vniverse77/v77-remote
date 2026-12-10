@@ -54,7 +54,6 @@ import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.chat_model_effort_picker_cd
 import dev.ccpocket.app.resources.attach_menu
 import dev.ccpocket.app.resources.dictate
-import dev.ccpocket.app.resources.qa_context_gauge
 import dev.ccpocket.app.resources.switcher_open
 import dev.ccpocket.app.resources.chat_copy_message
 import dev.ccpocket.app.resources.chat_copy_message_done
@@ -509,7 +508,7 @@ class ChatRhythmUiTest {
                 receiveForTest(live(executing = true, agent = AgentKind.CODEX, model = "gpt-6-astra", contextUsed = 338_000))
                 otherRunningSessions(10)
             }) {
-                val labels = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge, Res.string.stop)
+                val labels = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.stop)
                 val boxes = labels.associateWith { res ->
                     assertEquals(1, control(str(res)).fetchSemanticsNodes().size, "one ${str(res)}")
                     control(str(res)).onFirst().getUnclippedBoundsInRoot().also {
@@ -521,7 +520,7 @@ class ChatRhythmUiTest {
                 }
                 // 0.4.2: every control measured fits one row at 402pt, so lead and trailing groups share it; the lane
                 // only drops the trailing group below when the controls present truly do not fit (see compactStreaming...)
-                val lead = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge)
+                val lead = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open)
                 val leadRow = boxes.getValue(Res.string.attach_menu).let { (it.top + it.bottom).value / 2f }
                 lead.forEach { res ->
                     val b = boxes.getValue(res)
@@ -531,11 +530,11 @@ class ChatRhythmUiTest {
                 val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
                 assertEquals(stopRow, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the same row as Stop")
                 assertEquals(leadRow, stopRow, 1f, "one tool row at 402pt")
-                assertTrue(present("~338k"), "the context number is shown")
+                assertFalse(present("~338k"), "the context number lives in the header ring only, never in the composer")
                 assertTrue(present("9+"), "the switcher counts 9+")
                 val model = textLayout(hasAnyAncestor(hasContentDescription(str(Res.string.chat_model_effort_picker_cd))) and hasText("gpt-6-astra"))
                 assertFalse(model.isLineEllipsized(0), "the short model name reads whole on the standard phone")
-                listOf(Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge).forEach {
+                listOf(Res.string.chat_model_effort_picker_cd, Res.string.switcher_open).forEach {
                     assertEquals(Tok.surface.toArgb(), pixelInside(str(it), dx = 3f), "${str(it)} draws no resting pill")
                 }
                 // Phase 2B: with a project open the host name lives in the project menu, not in a header subtitle

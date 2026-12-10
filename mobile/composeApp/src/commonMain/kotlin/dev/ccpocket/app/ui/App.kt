@@ -172,6 +172,7 @@ import dev.ccpocket.app.SupportContext
 import dev.ccpocket.app.supportPlatformLabel
 import dev.ccpocket.app.data.ChatItem
 import dev.ccpocket.app.data.ChatRow
+import dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG
 import dev.ccpocket.app.ui.chat.HISTORY_PAGE_RETRY_MS
 import dev.ccpocket.app.ui.chat.HistoryPageAsk
 import dev.ccpocket.app.ui.chat.SHORT_WINDOW_AUTO_PAGES
@@ -1628,13 +1629,16 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     },
                 )
                 if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive) { showSessionInfo = true }
+                if (tmuxId == null) dev.ccpocket.app.ui.tmux.HeaderUsageRing(
+                    busy = repo.streaming.value, tokens = repo.contextUsed.value, window = repo.contextWindow.value,
+                    percentIn = null, model = modelLabel.takeIf { it.isNotBlank() }, onDetails = { showSessionInfo = true },
+                )
                 if (!repo.observing.value) {
-                    dev.ccpocket.app.ui.tmux.HeaderPill(
+                    dev.ccpocket.app.ui.tmux.HeaderMoreButton(
                         onClick = { showQuickActions = true },
-                        description = stringResource(Res.string.tmux_more),
                         // the long-standing "⋯" text semantics, so existing UI tests and robots keep finding it
                         modifier = Modifier.semantics { text = androidx.compose.ui.text.AnnotatedString("⋯") },
-                    ) { Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = Tok.tx2, modifier = Modifier.size(20.dp)) }
+                    )
                 }
             }
             // Branch lineage (issue #282, design frame C): sits where the context line does, because it
@@ -2189,7 +2193,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // One row whenever the controls that are actually present fit (slots counted, plus a model chip's room); only
                                 // a crowded lane (stack chip + gauge + stop + send on a 320 dp phone) drops the trailing group below.
                                 val laneSlots = 1 + (if (workingSet.otherCount > 0) 1 else 0) +
-                                    (if (repo.contextUsed.value != null) 1 else 0) +
                                     (if (dev.ccpocket.app.platformCapabilities().voiceInput) 1 else 0) +
                                     (if (showStop && showSend) 2 else 1)
                                 val stacked = touchTargets && maxWidth < 48.dp * laneSlots + 124.dp
@@ -2200,13 +2203,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     )
                                     // the chip renders nothing at zero, and is the phone's only way to jump between projects' sessions
                                     SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
-                                    // no usage reported yet = no hollow ring (the agent-terminal composer shows none either)
-                                    if (repo.contextUsed.value != null) ContextGauge(
-                                        repo.contextUsed.value,
-                                        repo.contextWindow.value,
-                                        reserveEnd = 0.dp,
-                                        flat = true,
-                                    ) { showSessionInfo = true }
+                                    // context usage lives in the header ring only: a second ring here read as a stuck spinner
                                     Spacer(Modifier.width(2.dp))
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                                         dev.ccpocket.app.ui.chat.StandardInlineModelEffortPicker(
@@ -2624,7 +2621,7 @@ internal fun MessageItem(
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             // pointerInput, not combinedClickable: a long-press detector adds no merged semantics node
             val latestOnLong by rememberUpdatedState(onLongPressUser)
-            val turnGesture = Modifier.fillMaxWidth().let { base ->
+            val turnGesture = Modifier.let { base ->
                 if (onLongPressUser == null && copyBody == null) base else base.pointerInput(copyBody) {
                     detectTapGestures(onLongPress = {
                         val rewind = latestOnLong
@@ -2637,9 +2634,14 @@ internal fun MessageItem(
                 }
             }
             Column {
+            // messenger grammar: the user's turn is a right-aligned bubble that hugs its content up to ~80% of
+            // the row on a phone (70%, capped, on wide screens); agent turns, tools and approvals stay left
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                val bubbleMax = if (maxWidth >= 600.dp) minOf(maxWidth * 0.7f, 640.dp) else maxWidth * 0.8f
+            Box(Modifier.widthIn(max = bubbleMax).testTag(USER_BUBBLE_TAG)) {
             UserTurnContainer(turnGesture, radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
                 Column(
-                    Modifier.fillMaxWidth(),
+                    Modifier,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // images ride the turn whether it was composed here or at the computer (issue #254:
@@ -2653,7 +2655,10 @@ internal fun MessageItem(
                     m.files.forEach { f ->
                         if (isVideoAttachment(f.mediaType, f.name)) SentVideoCard(f) { onOpenVideo(f) } else SentFileChip(f)
                     }
-                    val body = m.memoTodo ?: m.text
+                    // uploaded-image paths ride the prompt text; show a photo chip (or the real tiles above), never the path
+                    val inboxSplit = remember(m.text, m.memoTodo) { splitInboxImageRefs(m.memoTodo ?: m.text) }
+                    if (m.images.isEmpty()) InboxImageChips(inboxSplit.imageCount)
+                    val body = inboxSplit.text
                     if (body.isNotBlank()) {
                         // renderClip: this row is a single Text paragraph — an ~800 KB replayed prompt
                         // (skill injection) OOM'd iOS on open; render a prefix, copy keeps the whole thing
@@ -2687,6 +2692,8 @@ internal fun MessageItem(
                         )
                     }
                 }
+            }
+            }
             }
             }
         }

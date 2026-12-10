@@ -169,11 +169,35 @@ fun rememberTmuxLiveState(repo: PocketRepository, session: TmuxSession): State<T
 @Composable
 fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, onDetails: () -> Unit) {
     var open by remember { mutableStateOf(false) }
+    HeaderUsageRing(live?.busy == true, live?.contextTokens, live?.contextWindow, live?.contextPercent, live?.model, onDetails)
+    Box {
+        HeaderPill(onClick = { open = true }, description = stringResource(Res.string.tmux_more)) {
+            Icon(Icons.Rounded.MoreVert, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.tmux_refresh)) },
+                onClick = { open = false; repo.refreshTmux(); repo.readTmux(id, 40) },
+            )
+            if (dev.ccpocket.app.push.BackgroundNotify.platform != null) {
+                val muted = id in dev.ccpocket.app.push.BackgroundNotifyPrefs.mutedSessions.value
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (muted) Res.string.tmux_unmute_notifications else Res.string.tmux_mute_notifications)) },
+                    onClick = { open = false; dev.ccpocket.app.push.BackgroundNotifyPrefs.setMuted(id, !muted) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The usage-ring pill shared by EVERY chat header (tmux and plain chat): grey track, accent arc for the used
+ * share, spinner while busy with no usage reported yet, popover with what is known and a Details row.
+ */
+@Composable
+fun HeaderUsageRing(busy: Boolean, tokens: Long?, window: Long?, percentIn: Int?, model: String?, onDetails: () -> Unit) {
     var usageOpen by remember { mutableStateOf(false) }
-    val busy = live?.busy == true
-    val tokens = live?.contextTokens
-    val window = live?.contextWindow
-    val percent = live?.contextPercent
+    val percent = percentIn
         ?: if (tokens != null && window != null && window > 0L) ((tokens * 100) / window).toInt() else null
     val frac = percent?.let { (it / 100f).coerceIn(0f, 1f) }
     Box {
@@ -210,7 +234,7 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, 
                         color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                live?.model?.takeIf { it.isNotBlank() }?.let {
+                model?.takeIf { it.isNotBlank() }?.let {
                     Text(it, color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
                 }
             }
@@ -218,24 +242,6 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, 
                 text = { Text(stringResource(Res.string.header_usage_details)) },
                 onClick = { usageOpen = false; onDetails() },
             )
-        }
-    }
-    Box {
-        HeaderPill(onClick = { open = true }, description = stringResource(Res.string.tmux_more)) {
-            Icon(Icons.Rounded.MoreVert, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.tmux_refresh)) },
-                onClick = { open = false; repo.refreshTmux(); repo.readTmux(id, 40) },
-            )
-            if (dev.ccpocket.app.push.BackgroundNotify.platform != null) {
-                val muted = id in dev.ccpocket.app.push.BackgroundNotifyPrefs.mutedSessions.value
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (muted) Res.string.tmux_unmute_notifications else Res.string.tmux_mute_notifications)) },
-                    onClick = { open = false; dev.ccpocket.app.push.BackgroundNotifyPrefs.setMuted(id, !muted) },
-                )
-            }
         }
     }
 }
@@ -246,6 +252,14 @@ fun tmuxModeShortLabel(modeId: String?): String? = when (modeId) {
     TMUX_MODE_ACCEPT_EDITS -> stringResource(Res.string.tmux_mode_accept_edits_short)
     TMUX_MODE_BYPASS -> stringResource(Res.string.tmux_mode_bypass_short)
     else -> tmuxModeWireLabel(modeId)
+}
+
+/** The shared vertical "more" pill every chat header ends with. */
+@Composable
+fun HeaderMoreButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    HeaderPill(onClick = onClick, description = stringResource(Res.string.tmux_more), modifier = modifier) {
+        Icon(Icons.Rounded.MoreVert, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
+    }
 }
 
 /** One header button: 36 dp raised circle inside the 48 dp touch slot, content centred. */

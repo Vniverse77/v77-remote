@@ -484,7 +484,7 @@ fun ChatPane(model: DesktopModel, modifier: Modifier = Modifier, focused: Boolea
                                 val m = shown.items[i]
                                 MessageRow(
                                     m, isLast = i == shown.items.lastIndex, undelivered = model.sendUndelivered,
-                                    bubbles = model.chatAlignment == ChatStreamAlignment.BUBBLES,
+                                    bubbles = true, // messenger layout everywhere (0.4.2 polish); the old all-left preference no longer applies
                                     workflowRun = (m as? ChatItem.Tool)?.let(model::workflowRunFor),
                                     onOpenWorkflow = model::openWorkflowPanel,
                                     onOpenVideo = { model.openWorkspaceFile(it.path) },
@@ -1205,11 +1205,13 @@ private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) 
             } else {
                 // the permission-mode switch lives in the ⋯ popover now, mirroring mobile's quick-actions
                 // sheet (the old header pill was display-only and read as a broken control)
-                Icon(
-                    Icons.Rounded.MoreHoriz, null, tint = Tok.tx2,
-                    modifier = Modifier.size(26.dp).clip(RoundedCornerShape(999.dp))
-                        .clickable { model.showQuickActions = true }.padding(4.dp),
+                // same round pills as every other chat header: usage ring, then the vertical more button
+                dev.ccpocket.app.ui.tmux.HeaderUsageRing(
+                    busy = model.streaming, tokens = model.contextUsed, window = model.contextWindow,
+                    percentIn = null, model = model.chatModel.takeIf { it.isNotBlank() },
+                    onDetails = { model.showQuickActions = true },
                 )
+                dev.ccpocket.app.ui.tmux.HeaderMoreButton(onClick = { model.showQuickActions = true })
             }
             // ONCE per window, at the right end of the RIGHTMOST column (design frame 4): the link is a
             // window-level fact, and a dot per column would read as a per-conversation one. Opens the tray.
@@ -1278,12 +1280,14 @@ private fun UserTurn(bubbles: Boolean, content: @Composable () -> Unit) {
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        UserTurnContainer(
-            Modifier.widthIn(max = 520.dp),
-            radius = 14.dp,
-            horizontalPadding = 14.dp,
-            verticalPadding = 11.dp,
-        ) { content() }
+        Box(Modifier.widthIn(max = 520.dp).testTag(dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG)) {
+            UserTurnContainer(
+                Modifier,
+                radius = 14.dp,
+                horizontalPadding = 14.dp,
+                verticalPadding = 11.dp,
+            ) { content() }
+        }
     }
 }
 
@@ -1342,12 +1346,17 @@ private fun MessageRow(
                     }
                     if (item.text.isNotBlank()) Spacer(Modifier.height(8.dp))
                 }
-                if (item.text.isNotBlank()) {
+                val inboxSplit = remember(item.text) { dev.ccpocket.app.ui.splitInboxImageRefs(item.text) }
+                if (item.images.isEmpty() && inboxSplit.imageCount > 0) {
+                    dev.ccpocket.app.ui.InboxImageChips(inboxSplit.imageCount)
+                    if (inboxSplit.text.isNotBlank()) Spacer(Modifier.height(8.dp))
+                }
+                if (inboxSplit.text.isNotBlank()) {
                     // renderClip: one pathological row (~800 KB skill injection) shouldn't hit the
                     // pathLinked regex + single-paragraph layout whole; CopyableBlock keeps full text
-                    val shown = renderClip(item.text)
+                    val shown = renderClip(inboxSplit.text)
                     MarkdownText(shown, Tok.tx)
-                    if (shown.length < item.text.length) TruncatedNote(item.text.length)
+                    if (shown.length < inboxSplit.text.length) TruncatedNote(inboxSplit.text.length)
                 }
                 // delivery state (issue #66): "sending…" after a short grace while the daemon hasn't
                 // receipted; "✓ delivered" once the PromptAck lands, until the reply starts (stops being last).
