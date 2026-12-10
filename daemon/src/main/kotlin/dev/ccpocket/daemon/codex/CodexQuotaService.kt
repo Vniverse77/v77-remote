@@ -80,6 +80,8 @@ class CodexQuotaService(
     /** Transport seam. Tests inject a canned [AppServerOutcome]; nothing in this class's tests spawns a
      *  process, and nothing in them touches the developer's real Codex login. */
     private val transport: suspend (Path) -> AppServerOutcome = { exe -> readRateLimits(exe) },
+    /** Transcript fallback ([CodexSessionRateLimits]) used when the live read cannot answer. Test seam. */
+    private val transcriptFallback: () -> ClaudeQuota? = { CodexSessionRateLimits.readLatest(now = System.currentTimeMillis()) },
     private val resetTransport: suspend (Path, RedeemQuotaReset) -> AppServerOutcome = { exe, request ->
         readRateLimits(exe, method = RESET_METHOD, params = buildJsonObject {
             put("idempotencyKey", request.requestId)
@@ -151,10 +153,12 @@ class CodexQuotaService(
             // must treat as authoritative-nothing-to-show rather than as a transient blip
             is AppServerOutcome.RpcError ->
                 if (looksLikeAuthFailure(out.message)) fail(CLAUDE_QUOTA_NO_TOKEN, "not signed in to a Codex plan")
-                else fail(CLAUDE_QUOTA_HTTP, "Codex answered: ${sanitize(out.message)}")
-            is AppServerOutcome.Failure -> fail(CLAUDE_QUOTA_NETWORK, out.reason)
+                else fromTranscripts() ?: fail(CLAUDE_QUOTA_HTTP, "Codex answered: ${sanitize(out.message)}")
+            is AppServerOutcome.Failure -> fromTranscripts() ?: fail(CLAUDE_QUOTA_NETWORK, out.reason)
         }
     }
+
+    private suspend fun fromTranscripts(): ClaudeQuota? = withContext(Dispatchers.IO) { runCatching { transcriptFallback() }.getOrNull() }
 
     /** Serialize reads and redemption; invalidate the cache even on an uncertain transport outcome. */
     suspend fun redeem(request: RedeemQuotaReset): QuotaResetResult = mutex.withLock {

@@ -2381,4 +2381,17 @@
     <string name="agent_card_binary_missing">Not found on PATH</string>
     <string name="agent_card_binary_invalid">Not saved. Use the full path of an existing executable file.</string>
     <string name="agent_ob_continue">Continue</string>
+    <string name="usage_sheet_title">Usage</string>
+    <string name="usage_close">Close</string>
+    <string name="usage_refresh">Refresh</string>
+    <string name="usage_section_context">Context</string>
+    <string name="usage_card_context">Context window</string>
+    <string name="usage_tokens_of">%1$s of %2$s tokens</string>
+    <string name="usage_section_plan">Plan usage</string>
+    <string name="usage_card_session">Current session</string>
+    <string name="usage_section_weekly">Weekly limits</string>
+    <string name="usage_card_all_models">All models</string>
+    <string name="usage_resets_at">Resets at %1$s</string>
+    <string name="usage_resets_on">Resets %1$s</string>
+    <string name="usage_pace">Heads up. At this pace you will run out around %1$s, before it resets around %2$s.</string>
 </resources>

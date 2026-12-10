@@ -2384,4 +2384,17 @@
     <string name="agent_card_binary_missing">PATH-da tapylmady</string>
     <string name="agent_card_binary_invalid">Ýatda saklanmady. Bar bolan, işledilýän faýlyň doly ýoluny ýaz.</string>
     <string name="agent_ob_continue">Dowam et</string>
+    <string name="usage_sheet_title">Ulanyş</string>
+    <string name="usage_close">Ýapmak</string>
+    <string name="usage_refresh">Täzele</string>
+    <string name="usage_section_context">Kontekst</string>
+    <string name="usage_card_context">Kontekst penjiresi</string>
+    <string name="usage_tokens_of">%1$s / %2$s token</string>
+    <string name="usage_section_plan">Meýilnama ulanyşy</string>
+    <string name="usage_card_session">Häzirki sessiýa</string>
+    <string name="usage_section_weekly">Hepdelik çäkler</string>
+    <string name="usage_card_all_models">Ähli modeller</string>
+    <string name="usage_resets_at">Täzelenýär: %1$s</string>
+    <string name="usage_resets_on">Täzelenýär: %1$s</string>
+    <string name="usage_pace">Üns beriň. Şu tizlikde %1$s töweregi gutarar, täzelenmezden (%2$s) öň.</string>
 </resources>

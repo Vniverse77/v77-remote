@@ -1627,6 +1627,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 if (tmuxId == null) dev.ccpocket.app.ui.tmux.HeaderUsageRing(
                     busy = repo.streaming.value, tokens = repo.contextUsed.value, window = repo.contextWindow.value,
                     percentIn = null, model = modelLabel.takeIf { it.isNotBlank() }, onDetails = { showSessionInfo = true },
+                    repo = repo, agent = repo.sessionAgent.value ?: AgentKind.CLAUDE,
                 )
                 if (!repo.observing.value) {
                     dev.ccpocket.app.ui.tmux.HeaderMoreButton(

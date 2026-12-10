@@ -209,7 +209,7 @@ fun stripResetText(resetsAt: Long?, now: Long): String? {
 }
 
 @Composable
-private fun quotaWeekday(iso: Int): String = stringResource(
+internal fun quotaWeekday(iso: Int): String = stringResource(
     when (iso) {
         1 -> Res.string.schedule_wd_1; 2 -> Res.string.schedule_wd_2; 3 -> Res.string.schedule_wd_3
         4 -> Res.string.schedule_wd_4; 5 -> Res.string.schedule_wd_5; 6 -> Res.string.schedule_wd_6

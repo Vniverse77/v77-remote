@@ -142,6 +142,8 @@ class RequestRouter(
     // and independent caches, and a shared cache slot would let one backend's 60s TTL hide the other's
     // fresh numbers. Defaulted like [quota] so a router test that never asks for Codex quota needs no wiring.
     private val codexQuota: dev.ccpocket.daemon.codex.CodexQuotaService = dev.ccpocket.daemon.codex.CodexQuotaService(),
+    // Antigravity's allowance via the CLI's own `agy usage --json` (0.4.3 usage sheet).
+    private val agyQuota: dev.ccpocket.daemon.agy.AgyQuotaService = dev.ccpocket.daemon.agy.AgyQuotaService(),
     // the session-archive store's backing file (issue #202). Injectable like prefs/presets/schedules so a
     // test never reads or rewrites the developer's real ~/.cc-pocket/session-archive.json.
     private val archiveFile: java.io.File = SessionArchive.defaultFile(),
@@ -238,6 +240,7 @@ class RequestRouter(
     fun quotaAgentWires(): List<String> = buildList {
         add("claude")
         if (codexQuota.available()) add("codex")
+        if (agyQuota.available()) add("agy")
     }
 
     /** One connection's declared wire vocabulary (see [ClientCaps] in Messages.kt). Mutable: the
@@ -680,6 +683,7 @@ class RequestRouter(
                         val reply = when (frame.agent) {
                             AgentKind.CLAUDE -> quota.get(frame.forceRefresh)
                             AgentKind.CODEX -> codexQuota.get(frame.forceRefresh)
+                            AgentKind.AGY -> agyQuota.get(frame.forceRefresh)
                             // a backend whose allowance nothing here can read. NO_TOKEN, not an error:
                             // "there is no subscription number for this one" is the state the client
                             // hides, and an http_error would draw an alarm for a missing feature.
