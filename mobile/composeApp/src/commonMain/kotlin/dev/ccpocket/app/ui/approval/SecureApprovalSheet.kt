@@ -365,14 +365,14 @@ private fun ApprovalPayload(ui: ApprovalUi) {
             Column(
                 Modifier.padding(top = Metric.gapL).fillMaxWidth().clip(shape).background(Tok.base)
                     .border(Metric.hairline, Tok.hair, shape).padding(Metric.gap),
-            ) { MarkdownText(ask.inputPreview, Tok.tx) }
+            ) { MarkdownText(dev.ccpocket.app.ui.unescapeJsonDisplay(ask.inputPreview), Tok.tx) }
         ask.inputPreview.isNotEmpty() ->
             Box(
                 Modifier.padding(top = Metric.gapL).fillMaxWidth().clip(shape).background(Tok.base)
                     .border(Metric.hairline, Tok.hair, shape).padding(Metric.gap),
             ) {
                 // wraps instead of clipping: half a command is a misleading command
-                Text(ask.inputPreview, color = Tok.tx, style = TypeRole.bodyMono.copy(lineHeight = 21.sp))
+                Text(dev.ccpocket.app.ui.unescapeJsonDisplay(ask.inputPreview), color = Tok.tx, style = TypeRole.bodyMono.copy(lineHeight = 21.sp))
             }
     }
 }

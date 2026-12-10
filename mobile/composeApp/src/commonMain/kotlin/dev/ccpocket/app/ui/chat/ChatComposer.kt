@@ -388,6 +388,7 @@ fun TmuxInlineModelEffortPicker(
     state: TmuxLiveState,
     onToast: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    showEffort: Boolean = true,
 ) {
     val isLegacySupported = session.agent == null || session.agent == "claude" || session.agent == "agy"
     if (!repo.supportsAgentLaunch && !isLegacySupported) return
@@ -472,7 +473,7 @@ fun TmuxInlineModelEffortPicker(
 
     val modelName = formatTmuxModelOnly(session.agent, state.model, state.modelId, repo.tmuxModelRaw(session.id))
         ?: stringResource(Res.string.value_model_default)
-    val effortLabel = tmuxEffortLabel(state.effort) ?: formatTmuxEffortDisplay(state.effort)
+    val effortLabel = if (showEffort) tmuxEffortLabel(state.effort) ?: formatTmuxEffortDisplay(state.effort) else null
     val failFmt = stringResource(Res.string.chat_model_switch_failed, "%s")
     val tmuxBusy = switching || repo.tmuxSwitching[session.id] == true
 
@@ -549,7 +550,7 @@ fun InlineModelEffortControl(
                 .clickable(enabled = enabled && !busy, role = Role.Button) { onExpandedChange(!expanded) }
                 .testTag(INLINE_MODEL_PICKER_BTN_TAG)
                 .semantics { contentDescription = pickerCd }
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {

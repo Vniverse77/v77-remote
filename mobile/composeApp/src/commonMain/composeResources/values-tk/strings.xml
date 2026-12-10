@@ -2381,4 +2381,11 @@
     <string name="pair_confirm_body_code">Bir baglanyşyk bu telefony 6 sanly kod bilen jübütlemek isleýär. Diňe muny özüň başlan bolsaň dowam et.</string>
     <string name="pair_confirm_accept">Jübütle</string>
     <string name="pair_confirm_cancel">Ýatyr</string>
+    <string name="header_usage_title">Kontekst</string>
+    <string name="header_usage_percent">%1$d% ulanyldy</string>
+    <string name="header_usage_none">Entek ulanyş maglumaty ýok</string>
+    <string name="header_usage_tokens_of">%1$s / %2$s token</string>
+    <string name="header_usage_details">Sessiýa jikme-jiklikleri</string>
+    <string name="tmux_mode_accept_edits_short">Üýtget</string>
+    <string name="tmux_mode_bypass_short">Bypass</string>
 </resources>

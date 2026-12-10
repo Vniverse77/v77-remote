@@ -2378,4 +2378,11 @@
     <string name="pair_confirm_body_code">A link wants to pair this phone using a 6-digit code. Only continue if you started this yourself.</string>
     <string name="pair_confirm_accept">Pair</string>
     <string name="pair_confirm_cancel">Cancel</string>
+    <string name="header_usage_title">Context</string>
+    <string name="header_usage_percent">%1$d% used</string>
+    <string name="header_usage_none">No usage reported yet</string>
+    <string name="header_usage_tokens_of">%1$s of %2$s tokens</string>
+    <string name="header_usage_details">Session details</string>
+    <string name="tmux_mode_accept_edits_short">Edits</string>
+    <string name="tmux_mode_bypass_short">Bypass</string>
 </resources>
