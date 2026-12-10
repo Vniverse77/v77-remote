@@ -2,6 +2,22 @@
 
 All notable user-facing changes to V77 Remote are documented here.
 
+## [0.4.2] - 2026-12-10
+
+### Added
+- **Image paste on desktop and web:** paste a screenshot with Ctrl+V (or attach a file) in the Linux desktop app and the browser Web UI, the same as on Android.
+- **Session rename and archive** from the sessions list (right-click on desktop).
+
+### Changed
+- **Messenger-style chat:** your messages are right-aligned bubbles, agent replies, tools and approvals stay on the left.
+- **Sent images** show as a "Photo" chip (or the picture itself) instead of a long file path.
+- **One chat header everywhere:** the same round buttons on phone, desktop and web, with a single usage ring (tap for %, tokens and model) like the official Claude app.
+- Composer controls fit on small phones: short mode labels, full model name.
+
+### Fixed
+- Tool output and approvals no longer show literal `\n`.
+- Removed every "Coming soon" placeholder: unfinished settings pages and menu items are gone until they really work.
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed
