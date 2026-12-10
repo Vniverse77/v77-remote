@@ -17,7 +17,7 @@ class ConfigDirectConnectTest {
         val file = File(dir, "prefs.json")
         val r = ConfigCmd(file, osName = "Mac OS X").test(listOf("--direct-connect", "lan"))
         assertTrue(r.statusCode != 0, r.output)
-        assertTrue("never listens on all interfaces" in r.output, r.output)
+        assertTrue("takes tailscale|local|off" in r.output, r.output)
         assertNull(DaemonPrefs.load(file).directConnect)
     }
 
@@ -46,7 +46,7 @@ class ConfigDirectConnectTest {
     @Test
     fun `default clears the setting`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
-        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
+        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
         val r = ConfigCmd(file, osName = "Linux").test(listOf("--direct-connect", "default"))
         assertNull(DaemonPrefs.load(file).directConnect)
         assertTrue("direct-connect: tailscale (default)" in r.output, r.output)

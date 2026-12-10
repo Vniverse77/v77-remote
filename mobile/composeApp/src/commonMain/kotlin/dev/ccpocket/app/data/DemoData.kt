@@ -27,18 +27,18 @@ object DemoData {
     private fun ago(ms: Long) = epochMillis() - ms
 
     const val LIVE_SESSION_ID = "demo-live-0001"
-    const val LIVE_DIR = "/Users/alex/code/pairlet"
+    const val LIVE_DIR = "/Users/alex/code/demo-app"
 
     /** The project list shown on the directory browser — one live row + several with history. */
     fun dirs(): List<DirectoryEntry> = listOf(
         DirectoryEntry(
-            path = LIVE_DIR, name = "pairlet", isDir = true,
+            path = LIVE_DIR, name = "demo-app", isDir = true,
             hasSessions = true, recent = true, lastModified = ago(2 * MIN),
             open = true, executing = true,
             activeSessionId = LIVE_SESSION_ID, activeSessionTitle = "Add demo mode for App Review",
         ),
         DirectoryEntry(
-            path = "/Users/alex/code/pairlet-site", name = "pairlet-site", isDir = true,
+            path = "/Users/alex/code/demo-site", name = "demo-site", isDir = true,
             hasSessions = true, recent = true, lastModified = ago(3 * HOUR),
         ),
         DirectoryEntry(

@@ -2176,6 +2176,15 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     focusRequester = composerFocus,
                                     framed = false,
                                     onPasteImages = repo::attachImages,
+                                    // web and desktop: Enter sends, Shift+Enter is a newline; Android keeps the send button
+                                    onEnterSend = if (!dev.ccpocket.app.platformCapabilities().touchFirst) ({
+                                        val t = composer.text.trim()
+                                        val canSend = stagedContent && !(uploadsBusy || (compressing && stagedContent))
+                                        if (canSend && (t.isNotBlank() || hasReady || hasLanded) && repo.sendPrompt(t)) {
+                                            composer.clear()
+                                            repo.clearDraft(draftKey)
+                                        }
+                                    }) else null,
                                 )
                                 val workingSet = repo.workingSet()
                                 val sendWaits = uploadsBusy || (compressing && stagedContent)

@@ -20,9 +20,8 @@ import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.protocol.HostRoute
-import dev.ccpocket.protocol.ROUTE_LAN
 import dev.ccpocket.protocol.ROUTE_PREF_AUTO
-import dev.ccpocket.protocol.ROUTE_PREF_LAN
+import dev.ccpocket.protocol.ROUTE_PREF_TAILSCALE
 import dev.ccpocket.protocol.ROUTE_TAILSCALE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +36,7 @@ import kotlin.test.assertTrue
 /** Phase 3C UI: the route override (hidden for an old daemon) and the active-route chip. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class RouteUiTest {
-    private val routes = listOf(HostRoute(ROUTE_LAN, "ws://192.168.1.20:8765/v1/ws"), HostRoute(ROUTE_TAILSCALE, "ws://100.64.1.2:8765/v1/ws"))
+    private val routes = listOf(HostRoute(ROUTE_TAILSCALE, "ws://100.64.1.2:8765/v1/ws"))
 
     private fun repo(): PocketRepository {
         Locale.setDefault(Locale.ENGLISH)
@@ -51,20 +50,20 @@ class RouteUiTest {
         val r = repo()
         setContent { PocketTheme(dark = true) { Column { RouteSection(r) } } }
         advanceFrameAndWait()
-        onNodeWithText("LAN only").assertDoesNotExistCompat()
+        onNodeWithText("Tailscale only").assertDoesNotExistCompat()
         onNodeWithText("This computer runs an older daemon. Update it to choose a route.").assertExists()
     }
 
     @Test
-    fun pickingLanStoresTheOverrideAndAutoIsTheDefault() = runComposeUiTest {
+    fun pickingTailscaleStoresTheOverrideAndAutoIsTheDefault() = runComposeUiTest {
         val r = repo()
         r.routeSelectSupported.value = true
         assertEquals(ROUTE_PREF_AUTO, r.paired.value?.routePref)
         setContent { PocketTheme(dark = true) { Column { RouteSection(r) } } }
         advanceFrameAndWait()
-        onNodeWithText("LAN only").performClick()
+        onNodeWithText("Tailscale only").performClick()
         advanceFrameAndWait()
-        assertEquals(ROUTE_PREF_LAN, r.paired.value?.routePref)
+        assertEquals(ROUTE_PREF_TAILSCALE, r.paired.value?.routePref)
     }
 
     @Test
@@ -72,7 +71,7 @@ class RouteUiTest {
         val outDir = File(System.getenv("V77_04_3C_SCREENSHOT_OUT") ?: return).apply { mkdirs() }
         val r = repo()
         r.routeSelectSupported.value = true
-        r.activeRoute.value = ROUTE_LAN
+        r.activeRoute.value = ROUTE_TAILSCALE
         fun capture(name: String, w: Int, h: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
             val scene = ImageComposeScene(width = w, height = h, density = Density(1f)) {
                 PocketTheme(dark = true) { Column(Modifier.fillMaxSize().background(Tok.base).padding(16.dp)) { content() } }

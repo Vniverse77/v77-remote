@@ -106,10 +106,10 @@ class LanDirectConnectGateTest {
         val device: E2ECrypto.KeyPair = E2ECrypto.generateKeyPair()
         val deviceId = "devPaired"
 
-        /** Exactly what RunCmd hands the gate for this mode (a fixed fake LAN IP instead of the host's). */
+        /** Exactly what RunCmd hands the gate for this mode . */
         val advertised: String? = DirectConnect.advertisedUrl(
             DirectConnect.resolveBind(flag = null, pref = mode).bind, 8765,
-        ) { "192.168.7.20" }
+        )
 
         val registry = SessionRegistry(scope, backends = mapOf(AgentKind.CLAUDE to AgentBackendFactory { StubBackend() }))
         val router = RequestRouter(
@@ -157,14 +157,14 @@ class LanDirectConnectGateTest {
     }
 
     @Test
-    fun an_unpaired_device_is_refused_at_the_handshake_in_lan_mode() = assertUnpairedRefused(DirectConnectMode.LAN)
+    fun an_unpaired_device_is_refused_at_the_handshake_in_tailscale_mode() = assertUnpairedRefused(DirectConnectMode.TAILSCALE)
 
     @Test
     fun an_unpaired_device_is_refused_the_same_way_in_local_mode() = assertUnpairedRefused(DirectConnectMode.LOCAL)
 
     @Test
-    fun a_paired_device_in_lan_mode_is_told_the_lan_address() = runBlocking {
-        val f = Fixture(this, DirectConnectMode.LAN)
+    fun a_paired_device_in_local_mode_is_told_the_loopback_address() = runBlocking {
+        val f = Fixture(this, DirectConnectMode.LOCAL)
         val (ws, job) = f.connect()
         val initiator = E2ESession.initiator(f.device.privateRaw, f.device.publicRaw, f.identity.e2ePubRaw, ByteArray(0))
         ws.inbound.send(hello(f.deviceId))
@@ -177,9 +177,9 @@ class LanDirectConnectGateTest {
         val plain = assertNotNull(session.open(Wire.payloadBody(sealed.data)))
         val info = assertNotNull(PocketJson.decodeFromString<Envelope>(plain.decodeToString()).body as? DaemonInfo)
 
-        val lanUrl = assertNotNull(info.lanUrl, "lan mode must advertise an address")
-        assertEquals("ws://192.168.7.20:8765/v1/ws", lanUrl)
-        assertFalse(InetAddress.getByName(URI(lanUrl).host).isLoopbackAddress, lanUrl)
+        val lanUrl = assertNotNull(info.lanUrl, "local mode advertises the same-machine address")
+        assertEquals("ws://127.0.0.1:8765/v1/ws", lanUrl)
+        assertTrue(InetAddress.getByName(URI(lanUrl).host).isLoopbackAddress, lanUrl)
 
         ws.hangUp()
         withTimeout(5_000) { job.join() }

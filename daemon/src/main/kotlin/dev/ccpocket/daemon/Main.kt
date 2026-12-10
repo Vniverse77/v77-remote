@@ -45,8 +45,6 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 /**
  * `--relay` default: NOT a hosted relay. "tailnet" means "serve the broker inside this daemon, on this computer's
@@ -56,29 +54,6 @@ const val DEFAULT_RELAY = "tailnet"
 
 /** Default port of the embedded tailnet broker (pairing + E2E data plane); the direct listener keeps 8765. */
 const val DEFAULT_RELAY_PORT = 8766
-
-/** Pick the most likely LAN IPv4 address: a physical, non-virtual site-local (RFC1918) address. */
-fun lanIp(): String? {
-    // Virtual / overlay / tunnel NICs look like ordinary interfaces to the JVM. On Linux/macOS the
-    // hint is in the device name (zt*, utun*, docker0, veth*); on Windows the JVM hands out synthetic
-    // names (eth7, net3) and the only hint is the friendly displayName — so we check both.
-    val virtualHints = listOf("zt", "tun", "tap", "docker", "veth", "br-", "gif", "stf", "anpi",
-        "awdl", "bridge", "llw", "utun", "vmnet", "vmware", "vbox", "virtualbox",
-        "zerotier", "tailscale", "wireguard", "hyper-v", "loopback")
-    fun looksVirtual(ni: NetworkInterface): Boolean {
-        val name = ni.name.lowercase()
-        val display = (ni.displayName ?: "").lowercase()
-        return virtualHints.any { name.startsWith(it) || display.contains(it) }
-    }
-    return NetworkInterface.getNetworkInterfaces().asSequence()
-        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-        .sortedBy { if (looksVirtual(it)) 1 else 0 } // de-prioritize overlay/tunnel NICs
-        .flatMap { it.interfaceAddresses.asSequence() }
-        .mapNotNull { it.address as? Inet4Address }
-        .filter { it.isSiteLocalAddress } // RFC1918 only: 10/8, 172.16/12, 192.168/16
-        .map { it.hostAddress }
-        .firstOrNull()
-}
 
 /** The host's display name — `V77_REMOTE_NAME` when set, else the OS computer name — advertised in [dev.ccpocket.protocol.DaemonInfo] so a paired client can
  *  show it as the binding's default name (issue #62). COMPUTERNAME on Windows; the resolved local host
@@ -185,11 +160,6 @@ internal class RunCmd(
             "Default: the `v77-remote config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
             "Values: tailscale (default; this computer's Tailscale IP), a 100.x.y.z / *.ts.net address, local (127.0.0.1) or none. 0.0.0.0 is refused; overrides the setting",
     )
-    private val lanDirect by option(
-        "--lan-direct", envvar = "V77_REMOTE_LAN_DIRECT",
-        help = "also listen on this computer's private LAN address (10/8, 172.16/12, 192.168/16; never 0.0.0.0) so paired devices at home " +
-            "prefer it over Tailscale. Same Noise gate: only paired devices get through. Off by default",
-    ).flag()
     private val bindOpt by option("--bind", envvar = "V77_REMOTE_BIND",
         help = "container/NAT setups: address the broker and direct listener bind to (e.g. 0.0.0.0 inside Docker). Requires --advertise-host. Default: the Tailscale IP")
     private val advertiseHostOpt by option("--advertise-host", envvar = "V77_REMOTE_ADVERTISE_HOST",
@@ -301,7 +271,7 @@ internal class RunCmd(
         val relay: String = embeddedRelay?.advertise ?: relayOpt
         val relayDial: String = embeddedRelay?.dial ?: relay
         // Where the direct listener binds: `--direct-bind` if given, else `config --direct-connect`
-        // (local / lan / off), else 127.0.0.1. Read once here — a changed setting needs a restart.
+        // (tailscale / local / off), else 127.0.0.1. Read once here — a changed setting needs a restart.
         val direct = DirectConnect.resolveBind(directBindFlag, prefs.directConnect)
         val directBind = when (direct.bind) {
             DirectConnect.TAILSCALE_BIND -> adv?.bind ?: tailIp ?: dev.ccpocket.daemon.net.TailscaleNet.findIpv4()
@@ -319,7 +289,7 @@ internal class RunCmd(
         // any stored address and stay on the relay).
         val directUrl: () -> String? = {
             adv?.takeIf { directBind != DirectConnect.NONE }?.let { "ws://${it.advertise}:$port/v1/ws" }
-                ?: DirectConnect.advertisedUrl(directBind, port, ::lanIp)
+                ?: DirectConnect.advertisedUrl(directBind, port)
         }
         var directListening = false // set once the bind below succeeds; reported by `v77-remote status`
         // the OS computer name — advertised in DaemonInfo so a paired client shows "Pandas-MacBook-Pro"
@@ -375,29 +345,10 @@ internal class RunCmd(
                         dev.ccpocket.observability.SafeMetrics(resultQuality = dev.ccpocket.observability.ResultQuality.FALLBACK))
                     echo("direct listener failed to bind $directBind:$port (${it.message}) — relay only") }
         }
-        // Route auto-select: an opt-in second listener on ONE specific private LAN address (never 0.0.0.0).
-        // The app dials it first when reachable and falls back to the Tailscale address.
-        var lanBound: String? = null
-        if (lanDirect && directBind != DirectConnect.NONE && adv == null) {
-            val ip = lanIp()?.takeIf { dev.ccpocket.daemon.net.HostRoutes.isSiteLocal(it) }
-            if (ip == null) {
-                echo("lan direct: no private LAN address found — Tailscale/relay only")
-            } else {
-                val lanGate = LanE2E(
-                    identity, directUrl, hostName, gatewayUrl,
-                    firstContactPending = relayClient::deviceFirstContactPending,
-                    restrictedCredential = relayClient::deviceIsRestrictedCredential,
-                )
-                runCatching { DaemonServer(core, ip, port, lanGate).start() }
-                    .onSuccess { lanBound = ip; echo("lan direct listener on ws://$ip:$port/v1/ws (E2E, paired devices only)") }
-                    .onFailure { echo("lan direct listener failed to bind $ip:$port (${it.message}) — Tailscale/relay only") }
-            }
-        }
         dev.ccpocket.daemon.net.HostRoutes.provider = {
-            // LAN is re-read per handshake so a DHCP move heals; the Tailscale address is the bound one
-            val lan = if (lanBound != null) lanIp() else null
+            // the Tailscale address is the bound one
             val ts = directBind.takeIf { directListening && dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(it) }
-            dev.ccpocket.daemon.net.HostRoutes.advertise(lan, ts, port)
+            dev.ccpocket.daemon.net.HostRoutes.advertise(ts, port)
         }
         if (webPort == 0) {
             echo("web UI: disabled (--web-port 0)")
@@ -850,7 +801,7 @@ internal class ConfigCmd(
         help = "tailscale|local|off — who can reach the daemon's end-to-end encrypted direct listener (port 8765), " +
             "which lets paired devices connect directly. tailscale (default) = only on this computer's Tailscale " +
             "address (every connection must pass the paired-device handshake); local = only apps on this computer; " +
-            "off = everything goes through the embedded broker. `lan` is not supported. `run --direct-bind` overrides it. " +
+            "off = everything goes through the embedded broker. `run --direct-bind` overrides it. " +
             "Takes effect on daemon restart.",
         metavar = "tailscale|local|off",
     )
@@ -874,8 +825,8 @@ internal class ConfigCmd(
             when (raw.trim().lowercase()) {
                 "default", "unset" -> prefs.setDirectConnect(null)
                 else -> prefs.setDirectConnect(
-                    DirectConnectMode.parse(raw)?.takeIf { it != DirectConnectMode.LAN }
-                        ?: throw com.github.ajalt.clikt.core.CliktError("--direct-connect takes tailscale|local|off (lan is not supported: V77 Remote never listens on all interfaces)"),
+                    DirectConnectMode.parse(raw)
+                        ?: throw com.github.ajalt.clikt.core.CliktError("--direct-connect takes tailscale|local|off"),
                 )
             }
         }
@@ -890,7 +841,6 @@ internal class ConfigCmd(
         echo("direct-connect: ${directMode.wire}${if (prefs.directConnect == null) " (default)" else ""}")
         if (directConnect != null) {
             when (directMode) {
-                DirectConnectMode.LAN -> DirectConnect.lanNotice().forEach { echo(it) }
                 DirectConnectMode.OFF -> echo("direct-connect off: the desktop App on this computer will use the relay too.")
                 DirectConnectMode.LOCAL, DirectConnectMode.TAILSCALE -> {}
             }

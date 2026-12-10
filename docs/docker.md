@@ -6,7 +6,7 @@ PC with `docker compose up -d`, then pair the phone app with a code.
 Images (multi-arch amd64 + arm64): `ghcr.io/vniverse77/v77-remote:<version>` / `:latest` (attach mode) and
 `:<version>-agents` / `:latest-agents` (Claude Code + Codex CLI included).
 
-> **Security.** Never expose ports 8765/8766/18767 to the internet. Use Tailscale (or a LAN you trust). Every
+> **Security.** Never expose ports 8765/8766/18767 to the internet. Use Tailscale . Every
 > connection also needs a paired client: pairing code plus end-to-end encryption. The pairing port (8799)
 > listens on the container's loopback only and is never published.
 

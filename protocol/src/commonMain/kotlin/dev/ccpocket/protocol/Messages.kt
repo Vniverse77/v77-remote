@@ -311,7 +311,7 @@ data class AudioCancel(val convoId: String, val captureId: String) : ToDaemon
  * model message, never written to disk) a picked file — PDF/CSV/code/Office/… — is chunk-streamed to the
  * paired computer and LANDED in the session's workspace so the agent can Read it BY PATH. Chunks of one
  * file share [captureId]; the daemon reassembles by [idx] and writes the bytes to
- * `<cwd>/.ccpocket/inbox/<captureId>/<name>`.
+ * `<cwd>/.v77-remote/inbox/<captureId>/<name>`.
  *
  * Shape mirrors [AudioChunk] and adds two fields: [name] rides on EVERY chunk so reassembly stays
  * stateless, and [totalBytes] (set on idx 0, 0 = unknown) lets the daemon reject an over-cap upload
@@ -1374,8 +1374,7 @@ data class DaemonInfo(
      */
     val agentLaunchVersion: Int = 0,
     /**
-     * Route auto-select (0.4): every direct address this daemon listens on, tagged [ROUTE_LAN] or
-     * [ROUTE_TAILSCALE]. ABSENT (older daemon) decodes to empty: the app keeps dialling the single [lanUrl]
+     * Route auto-select (0.4): every direct address this daemon listens on, tagged [ROUTE_TAILSCALE]. ABSENT (older daemon) decodes to empty: the app keeps dialling the single [lanUrl]
      * and hides the route override.
      */
     val routes: List<HostRoute> = emptyList(),
@@ -1829,7 +1828,7 @@ data class Transcript(
 /**
  * daemon -> phone: a file upload settled — the single reply to a completed (failed, or refused)
  * [FileChunk] stream, mirroring [Transcript]. On success [path] is the landing path RELATIVE to the
- * session's cwd (`.ccpocket/inbox/<captureId>/<name>`, daemon-host separators) — the client references
+ * session's cwd (`.v77-remote/inbox/<captureId>/<name>`, daemon-host separators) — the client references
  * it with the composer's `@`-token (the #75 mechanism) so the agent Reads the file by path; no new
  * daemon read surface is involved. [name] is the sanitized basename actually written (may differ from
  * [FileChunk.name] — clients display/reference THIS one). ok=false carries a user-facing [error] and

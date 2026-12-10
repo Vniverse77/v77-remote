@@ -5,7 +5,7 @@
 - `v77-remote run` (default `--relay tailnet`) finds this computer's Tailscale IPv4 (100.64.0.0/10, interface
   enumeration, waits up to 60 s for tailscaled at boot) and serves the **existing relay broker in-process**,
   bound to that IP only, port 8766 (`--relay-port`). The daemon's own relay client connects to it.
-  The direct E2E listener (port 8765) also binds only to the Tailscale IP. `0.0.0.0` and `lan` are refused.
+  The direct E2E listener (port 8765) also binds only to the Tailscale IP. `0.0.0.0` is refused, and there is no LAN mode.
 - The phone connects straight to `ws://100.x.y.z:8766` (pairing + data) or `:8765` (direct, after pairing).
 - `v77-remote pair` prints a full link `v77remote://pair?relay=ws://100.x.y.z:8766&acct=..&dpk=..&ticket=..` as QR,
   plus host and 6-digit code for manual entry (`100.64.1.2 123456` in the app's code field).

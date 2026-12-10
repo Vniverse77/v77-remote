@@ -360,6 +360,10 @@ internal const val SESSION_OPEN_SILENT_LINK_TIMEOUT_MS = 12_000L
 /** How long the composer's notice explains a greyed-out "+" in the chat header ([PocketRepository.noteNewSessionUnavailable]). */
 internal const val NEW_SESSION_NOTICE_MS = 4_000L
 
+/** A just-created session's empty chat re-reads the session list this often, at most this many times (~3 min). */
+internal const val TMUX_WAIT_STEP_MS = 2_000L
+internal const val TMUX_WAIT_STEPS = 90
+
 /** `target` of new_session_entry / new_session_result: the chat header's "+" — the one entry that reports them. */
 internal const val NEW_SESSION_FROM_HEADER = "header"
 
@@ -624,7 +628,7 @@ class PocketRepository(
     // re-persist them; the daemon re-teaches a good address via DaemonInfo if it ever gets one
     private val badDirectUrl = HashMap<String, String>()
 
-    /** Which path carries the live link: [dev.ccpocket.protocol.ROUTE_LAN], [dev.ccpocket.protocol.ROUTE_TAILSCALE],
+    /** Which path carries the live link: [dev.ccpocket.protocol.ROUTE_TAILSCALE],
      *  [ROUTE_DIRECT_LEGACY] (an older daemon's single direct address), [ROUTE_VIA_RELAY], or null while no dial is running. */
     val activeRoute = mutableStateOf<String?>(null)
 
@@ -635,7 +639,7 @@ class PocketRepository(
     private fun directCandidates(p: PairedDaemon): List<String> =
         routeDialPlan(p.routePref, p.routes, p.directUrl).filter { it != badDirectUrl[p.accountId] }
 
-    /** The manual route override for the active computer: auto / lan / tailscale. */
+    /** The manual route override for the active computer: auto / tailscale. */
     fun setRoutePreference(pref: String) {
         val p = paired.value ?: return
         val v = parseRoutePreference(pref)
@@ -1605,12 +1609,40 @@ class PocketRepository(
         }
         switchTmuxModeId(id, wire)
     }
+    /** A just-created tmux session the user opened before its transcript exists: shown as an empty chat that
+     *  becomes the real one the moment the daemon reports its conversation id. Null = none waiting. */
+    val waitingTmux = mutableStateOf<dev.ccpocket.protocol.TmuxSession?>(null)
+    private var tmuxWaitJob: kotlinx.coroutines.Job? = null
+    internal var tmuxWaitStepMs = TMUX_WAIT_STEP_MS // a test shortens it
+
+    /** Leave the empty "waiting" chat (its Back button). */
+    fun closeWaitingTmux() { waitingTmux.value = null; tmuxWaitJob?.cancel(); tmuxWaitJob = null }
+
+    /** Show [s] as an empty chat and re-read the session list every [TMUX_WAIT_STEP_MS] (a bounded loop that
+     *  ends by itself) until the transcript appears; then open it normally. */
+    private fun waitForTmuxTranscript(s: dev.ccpocket.protocol.TmuxSession) {
+        tmuxUnresolved.value = null
+        waitingTmux.value = s
+        tmuxWaitJob?.cancel()
+        tmuxWaitJob = scope.launch {
+            repeat(TMUX_WAIT_STEPS) {
+                if (waitingTmux.value?.id != s.id) return@launch
+                refreshTmux()
+                delay(tmuxWaitStepMs)
+                val ready = tmuxSessions.firstOrNull { it.id == s.id && it.sessionId != null }
+                if (ready != null) { waitingTmux.value = null; openTmux(ready); return@launch }
+            }
+        }
+    }
+
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
         val sid = s.sessionId
         val wd = s.workdir ?: s.cwd
-        if (sid == null || wd == null) { tmuxUnresolved.value = s.id; return }
+        if (wd == null) { tmuxUnresolved.value = s.id; return }
+        if (sid == null) { waitForTmuxTranscript(s); return } // brand new: no transcript yet, open it empty
         tmuxUnresolved.value = null
+        waitingTmux.value = null
         openingTmuxSession.value = s
         s.state?.let { if (tmuxLiveStates[s.id] != it) tmuxLiveStates[s.id] = it }
         val agent = when (s.agent) {
@@ -3274,7 +3306,7 @@ class PocketRepository(
                         directAttemptInFlight = true
                         queueInitialFrames()
                         try {
-                            // route auto-select: LAN first, then Tailscale (or only the user's override); the first
+                            // route auto-select: the Tailscale address; the first
                             // address that answers carries the session, every miss falls through to the next one
                             for ((i, du) in candidates.withIndex()) {
                                 try {
@@ -4229,7 +4261,7 @@ class PocketRepository(
             is AudioChunk -> if (frame.last) handle(Transcript(frame.convoId, frame.captureId, text = "show me the open files", ok = true))
             // file upload (issue #90): pretend the file landed in the demo workspace's inbox
             is FileChunk -> if (frame.last) {
-                handle(FileUploaded(frame.convoId, frame.captureId, path = ".ccpocket/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
+                handle(FileUploaded(frame.convoId, frame.captureId, path = ".v77-remote/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
             }
             is AgentCatalogGet -> handle(AgentCatalog(DemoData.agentCatalog()))
             is AgentBinarySet -> handle(AgentBinaryResult(frame.agent, ok = true))

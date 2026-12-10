@@ -2,6 +2,11 @@
 
 All notable user-facing changes to V77 Remote are documented here.
 
+## [Unreleased]
+
+### Removed
+- **LAN direct connect is gone** (daemon `--lan-direct`, the LAN route and the "LAN only" route override). The network is Tailscale only; the desktop app on the same computer still connects over loopback.
+
 ## [0.4.2] - 2026-12-10
 
 ### Added

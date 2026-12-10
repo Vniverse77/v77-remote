@@ -318,7 +318,7 @@ class RequestRouter(
         }
 
         /** Whether this peer can decode [agent]. CLAUDE/CODEX are the baseline vocabulary every shipped
-         *  client understands; OPENCODE/KIMI are post-baseline additions each guarded by its own cap. */
+         *  client understands; post-baseline agents (e.g. AGY) are each guarded by their own cap. */
         fun allows(agent: AgentKind): Boolean = when (agent) {
             AgentKind.AGY -> supportsAgy
             AgentKind.CLAUDE, AgentKind.CODEX -> true
@@ -447,7 +447,7 @@ class RequestRouter(
 
         /**
          * Make a [Usage] reply safe for [caps]' vocabulary (issue #258). The by-model rows carry an
-         * [AgentKind], and since #217/#258 that can be OPENCODE/KIMI/ZCODE — an undeclared peer would
+         * [AgentKind], and a post-baseline agent kind is possible — an undeclared peer would
          * hard-fail the WHOLE Envelope on the unknown enum, losing the dashboard entirely.
          *
          * Undeclared rows are DOWNGRADED to the baseline CLAUDE rather than dropped: their tokens are
@@ -462,8 +462,8 @@ class RequestRouter(
         }
 
         /** Whether a peer with [caps] can decode [agent]. Null caps (legacy ingress / bridges) = undeclared,
-         *  so only the baseline CLAUDE/CODEX vocabulary is allowed. Post-baseline agents (OPENCODE issue #184,
-         *  KIMI issue #206) each need their own declared capability. Single choke point for every list/dir
+         *  so only the baseline CLAUDE/CODEX vocabulary is allowed. Post-baseline agents (e.g. AGY)
+         *  each need their own declared capability. Single choke point for every list/dir
          *  filter below so a new gated agent is added in ONE place ([ClientCapsHolder.allows]). */
         internal fun capsAllow(caps: ClientCapsHolder?, agent: AgentKind?): Boolean =
             agent == null || agent == AgentKind.CLAUDE || agent == AgentKind.CODEX || caps?.allows(agent) == true
@@ -644,7 +644,7 @@ class RequestRouter(
             }
 
             // heavy transcript scan → off the inbound pump so it can't wedge the socket
-            // issue #258: the reply's by-model rows can now carry KIMI/ZCODE badges, so the same agent
+            // the reply's by-model rows can carry post-baseline agent badges, so the same agent
             // gate the session rows use applies here — a peer that never declared the wire name would
             // hard-fail the whole Envelope on the unknown enum.
             is FetchUsage -> scope.launch { sink.emit(gateUsageAgents(UsageService.aggregate(frame.days, agent = frame.agent), caps)) }
@@ -1299,7 +1299,7 @@ class RequestRouter(
         )
     }
 
-    // ── ClientCaps filters: strip agent=OPENCODE rows for peers that never declared support, so an
+    // ── ClientCaps filters: strip post-baseline agent rows for peers that never declared support, so an
     // already-shipped build (unknown-enum decode = whole-frame drop) keeps its claude/codex lists ──
 
 

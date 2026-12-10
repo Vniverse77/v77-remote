@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>V77 Remote – Drive your Linux coding agents from phone, desktop, or browser</title>
-<meta name="description" content="Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or web browser. No telemetry. No cloud. No account. Tailscale + optional direct LAN. MIT.">
+<meta name="description" content="Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or web browser. No telemetry. No cloud. No account. Tailscale only. MIT.">
 <meta name="theme-color" content="#050d26">
 <link rel="canonical" href="https://v77remote.vniverse77.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="V77 Remote 0.4.2">
-<meta property="og:description" content="No telemetry. No cloud. No account. Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser over Tailscale or LAN.">
+<meta property="og:description" content="No telemetry. No cloud. No account. Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser over Tailscale.">
 <meta property="og:url" content="https://v77remote.vniverse77.com/">
 <meta property="og:image" content="https://v77remote.vniverse77.com/og.png">
 <meta property="og:image:alt" content="V77 Remote: Android, desktop and browser clients connected directly to a Linux machine over your own Tailscale network.">
@@ -42,7 +42,7 @@
         <p class="pledge">No telemetry. No cloud. No account.</p>
         <h1>V77 Remote</h1>
         <p class="sub">Drive Claude&nbsp;Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser.</p>
-        <p class="lede">End-to-end encrypted over your own Tailscale network or local LAN, with nothing hosted in between.</p>
+        <p class="lede">End-to-end encrypted over your own Tailscale network, with nothing hosted in between.</p>
         <div class="actions">
           <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-0.4.2-android.apk">Download APK v0.4.2</a>
           <a class="btn btn-secondary" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-desktop-0.4.2-linux-x86_64.AppImage">Desktop AppImage</a>
@@ -57,7 +57,7 @@
       </div>
       <figure class="diagram" style="margin:0">
         <svg class="line" viewBox="0 0 320 120" width="320" height="120" role="img" aria-labelledby="dt">
-          <title id="dt">Your phone, desktop or browser connected directly to your Linux machine over LAN or Tailscale, with no hosted relay in between.</title>
+          <title id="dt">Your phone, desktop or browser connected directly to your Linux machine over Tailscale, with no hosted relay in between.</title>
           <rect class="stroke dev" x="12" y="28" width="40" height="64" rx="5"/>
           <line class="stroke" x1="26" y1="82" x2="38" y2="82"/>
           <rect class="stroke dev" x="244" y="32" width="64" height="48" rx="3"/>
@@ -66,12 +66,12 @@
           <line class="stroke dim" x1="64" y1="60" x2="232" y2="60" stroke-dasharray="3 6"/>
           <g class="pkt" style="--run:150px"><rect x="64" y="56" width="8" height="8"/></g>
           <g class="pkt b" style="--run:150px"><rect x="74" y="56" width="8" height="8"/></g>
-          <text aria-hidden="true" x="148" y="46" text-anchor="middle">lan / tailnet</text>
+          <text aria-hidden="true" x="148" y="46" text-anchor="middle">tailnet</text>
           <text aria-hidden="true" x="148" y="84" text-anchor="middle">end-to-end encrypted</text>
           <text aria-hidden="true" x="32" y="112" text-anchor="middle">client</text>
           <text aria-hidden="true" x="276" y="112" text-anchor="middle">linux</text>
         </svg>
-        <figcaption>No hosted relay: direct LAN or Tailscale tunnel with end-to-end encryption.</figcaption>
+        <figcaption>No hosted relay: a direct Tailscale tunnel with end-to-end encryption.</figcaption>
       </figure>
     </section>
   </div>
@@ -92,7 +92,7 @@
           <h3 style="margin-bottom:16px">What makes V77 Remote different</h3>
           <ul class="diff">
             <li><b>No telemetry. No cloud. No account.</b><span>Zero Firebase, Sentry, or analytics. No login servers. Android credentials stay in Keystore-encrypted storage with cloud backup off.</span></li>
-            <li><b>Auto route: LAN &rarr; Tailscale</b><span>Optional direct LAN listener for instant home speed, falling back smoothly to your own Tailscale network—never a hosted relay.</span></li>
+            <li><b>Tailscale route</b><span>Your devices dial your computer straight over your own Tailscale network, never a hosted relay and never your local network.</span></li>
             <li><b>Android, Linux desktop &amp; browser</b><span>Use the signed Android APK, native Linux desktop app (.deb, AppImage, AUR), or the daemon&rsquo;s built-in Web UI at <code>:18767</code>.</span></li>
             <li><b>Focused bridge (no Git UI)</b><span>No redundant source-control panels or worktree clutter—your coding agents already handle git directly.</span></li>
             <li><b>English, Turkish &amp; Turkmen</b><span>Full UI localization in EN, TR, and TK only.</span></li>
@@ -145,7 +145,7 @@
       <ol class="steps">
         <li><div>
           <h3>Join the same Tailscale network</h3>
-          <p>Install Tailscale on your Linux machine and your phone or laptop, and sign in to the same tailnet. On a trusted home LAN, pass <code>--lan-direct</code> to enable automatic LAN-first routing.</p>
+          <p>Install Tailscale on your Linux machine and your phone or laptop, and sign in to the same tailnet.</p>
         </div></li>
         <li><div>
           <h3>Install the daemon on Linux</h3>

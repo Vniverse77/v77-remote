@@ -59,7 +59,7 @@ class FileUploadPacingTest {
         }
         assertEquals(parts, sent.size)
         assertEquals(1f, repo.pendingFiles.single().progress)
-        repo.receiveForTest(FileUploaded(convo, cap, path = ".ccpocket/inbox/$cap/clip.mov", name = "clip.mov", size = 1))
+        repo.receiveForTest(FileUploaded(convo, cap, path = ".v77-remote/inbox/$cap/clip.mov", name = "clip.mov", size = 1))
         assertEquals(FileUpState.Landed, repo.pendingFiles.single().state)
     }
 

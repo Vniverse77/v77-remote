@@ -39,3 +39,26 @@ fun unescapeJsonDisplay(text: String): String {
     }
     return out.toString()
 }
+
+private val TOOL_INPUT_PRETTY = kotlinx.serialization.json.Json { prettyPrint = true; prettyPrintIndent = "  " }
+
+private val SHELL_TOOLS = setOf("bash", "shell", "sh", "run_shell_command", "execute", "exec_command", "local_shell")
+
+/**
+ * What the tool band shows for a call's input. The daemon carries the call's input as JSON text
+ * (`{"command":"echo one\ntwo"}`). Expanded: a shell tool shows its full command, line breaks and all;
+ * any other tool shows the input pretty-printed. Collapsed: one line (a shell command's first line).
+ * Text that is not a complete JSON object (an older daemon's cut preview, a plain path) falls back to
+ * [unescapeJsonDisplay], exactly as before.
+ */
+fun toolInputDisplay(tool: String, preview: String, expanded: Boolean): String {
+    val t = preview.trim()
+    if (!t.startsWith("{")) return unescapeJsonDisplay(preview)
+    val obj = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(t) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+        ?: return unescapeJsonDisplay(preview)
+    val command = (obj["command"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+    if (command != null && tool.lowercase() in SHELL_TOOLS) {
+        return if (expanded) command.trimEnd() else command.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: command
+    }
+    return if (expanded) TOOL_INPUT_PRETTY.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), obj) else unescapeJsonDisplay(preview)
+}

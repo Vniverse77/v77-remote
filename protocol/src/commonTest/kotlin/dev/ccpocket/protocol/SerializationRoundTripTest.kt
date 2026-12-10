@@ -1216,7 +1216,7 @@ class SerializationRoundTripTest {
         // success: the landing path rides along; error is omitted (explicitNulls=false)
         val ok = Envelope(
             id = "fu1", ts = 0,
-            body = FileUploaded("c1", "cap-1", path = ".ccpocket/inbox/cap-1/report.pdf", name = "report.pdf", size = 2_400_000),
+            body = FileUploaded("c1", "cap-1", path = ".v77-remote/inbox/cap-1/report.pdf", name = "report.pdf", size = 2_400_000),
         )
         val okJson = PocketJson.encodeToString(ok)
         assertTrue("\"t\":\"pocket/file.uploaded\"" in okJson, okJson)

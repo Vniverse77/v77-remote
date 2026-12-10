@@ -17,7 +17,7 @@ import java.nio.file.Path
  * [UploadReassembler] and replies [FileUploaded] on the sink the chunks arrived on (results only reach
  * the device that uploaded — the [dev.ccpocket.daemon.transcribe.TranscribeService] pattern). The cwd
  * comes from the daemon's own registry, NEVER from the phone, so a client can't aim the write anywhere
- * but the live session's `.ccpocket/inbox/`. Writes are small appends on Dispatchers.IO; per-chunk work
+ * but the live session's `.v77-remote/inbox/`. Writes are small appends on Dispatchers.IO; per-chunk work
  * stays quick enough to ride the inbound pump inline, like audio chunks do.
  */
 class FileInboxService(

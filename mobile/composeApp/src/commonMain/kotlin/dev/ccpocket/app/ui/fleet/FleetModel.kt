@@ -298,7 +298,7 @@ object DemoFleet {
     private val allMachines = listOf(
         FleetMachine(
             "demo-mbp", "Studio-MacBook", MachineOs.MAC, MachineStatus.ONLINE,
-            MachineActivity.Active(2, "~/proj/app/pairlet"), MachineLastSeen.ActiveNow, 0, current = true,
+            MachineActivity.Active(2, "~/proj/app/demo-app"), MachineLastSeen.ActiveNow, 0, current = true,
         ),
         FleetMachine(
             "demo-studio", "mac-studio", MachineOs.MAC, MachineStatus.ONLINE,

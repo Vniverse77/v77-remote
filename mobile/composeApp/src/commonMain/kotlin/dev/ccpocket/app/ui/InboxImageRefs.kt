@@ -30,16 +30,16 @@ const val INBOX_IMAGE_CHIP_TAG = "inbox-image-chip"
 /** A user prompt split into the uploaded-image references it carried and the human text. */
 data class InboxImageSplit(val imageCount: Int, val text: String)
 
-// optional @ or quote, any path ending in .ccpocket/inbox/<id>/image-<n>.<ext>, optional closing quote
-private val INBOX_IMAGE_REF = Regex("""["']?@?[^\s"']*\.ccpocket/inbox/[^\s/"']+/image-\d+\.(?:jpe?g|png|webp|heic)["']?""", RegexOption.IGNORE_CASE)
+// optional @ or quote, any path ending in .v77-remote/inbox/<id>/image-<n>.<ext> (or the pre-0.4.3 .ccpocket/inbox), optional closing quote
+private val INBOX_IMAGE_REF = Regex("""["']?@?[^\s"']*\.(?:v77-remote|ccpocket)/inbox/[^\s/"']+/image-\d+\.(?:jpe?g|png|webp|heic)["']?""", RegexOption.IGNORE_CASE)
 
 /**
- * The prompt sent for an image upload is `<abs path>/.ccpocket/inbox/<id>/image-N.jpg <text>` (the agent
+ * The prompt sent for an image upload is `<abs path>/.v77-remote/inbox/<id>/image-N.jpg <text>` (the agent
  * reads the file by path). The user's own turn must show the picture, not the path: pull the references
  * out and count them. The text that was sent to the agent is untouched; this is display only.
  */
 fun splitInboxImageRefs(text: String): InboxImageSplit {
-    if (!text.contains(".ccpocket/inbox/")) return InboxImageSplit(0, text)
+    if (!text.contains(".v77-remote/inbox/") && !text.contains(".ccpocket/inbox/")) return InboxImageSplit(0, text)
     var count = 0
     val rest = INBOX_IMAGE_REF.replace(text) { count++; "" }
     if (count == 0) return InboxImageSplit(0, text)

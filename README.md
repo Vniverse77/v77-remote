@@ -13,7 +13,7 @@ V77 Remote lets you drive the coding agents running on your own Linux machine fr
 ## What is different in V77 Remote
 
 - **No telemetry. No cloud. No account.** No Firebase, GA4, Sentry, analytics, or cloud push (no FCM). Android credentials stay in Keystore-encrypted storage with Android Auto Backup disabled.
-- **Tailscale + optional direct LAN (no hosted relay).** The daemon runs its own embedded broker bound to your machine's Tailscale address (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`, `*.ts.net`). Enable `--lan-direct` for automatic LAN-first → Tailscale → relay routing on trusted home networks. End-to-end encryption protects every session. Design: [docs/v77/tailnet-direct.md](docs/v77/tailnet-direct.md).
+- **Tailscale only (no hosted relay, no LAN).** The daemon runs its own embedded broker bound to your machine's Tailscale address (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`, `*.ts.net`). End-to-end encryption protects every session. Design: [docs/v77/tailnet-direct.md](docs/v77/tailnet-direct.md).
 - **Android, Linux desktop, and built-in Web UI.** Connect from the release-signed Android APK, the native Linux desktop app (`.deb`, AppImage, AUR `v77-remote-desktop-bin`), or the daemon's CSP-hardened browser Web UI on `:18767`.
 - **Start sessions & import history.** Launch persistent Claude Code, Codex, Antigravity (`agy`), or Grok sessions directly from the app, browse past Claude Code & Codex threads read-only, and resume idle threads with live-process conflict protection.
 - **Reliable local Android notifications.** Opt-in foreground service delivers approval and agent-question alerts directly over your private E2E link (survives low-memory restarts without FCM).

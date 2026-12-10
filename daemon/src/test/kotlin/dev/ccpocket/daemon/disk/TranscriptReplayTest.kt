@@ -455,4 +455,23 @@ class TranscriptReplayTest {
         assertEquals("Explore: scan", card.text)
         assertEquals(null, card.workflowRunId)
     }
+
+    @Test
+    fun a_multiline_bash_command_replays_as_complete_json() {
+        // the tool row text is the input JSON; it must stay parseable and carry EVERY line of the command
+        val cmd = "echo one\n" + (2..40).joinToString("\n") { "echo line number $it with some padding text" } + "\necho done"
+        val input = kotlinx.serialization.json.buildJsonObject { put("command", kotlinx.serialization.json.JsonPrimitive(cmd)) }
+        val f = tmpFile("bash.jsonl")
+        f.writeText(
+            listOf(
+                """{"type":"user","message":{"role":"user","content":"run it"}}""",
+                """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b1","name":"Bash","input":$input}]}}""",
+            ).joinToString("\n"),
+        )
+        val tool = TranscriptReplay.read(f).single { it.role == ChatRole.TOOL }
+        assertEquals("Bash", tool.tool)
+        assertTrue(tool.text.length > 1000, "the old 1000-char cut is gone: ${tool.text.length}")
+        val parsed = kotlinx.serialization.json.Json.parseToJsonElement(tool.text) as kotlinx.serialization.json.JsonObject
+        assertEquals(cmd, (parsed["command"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
 }

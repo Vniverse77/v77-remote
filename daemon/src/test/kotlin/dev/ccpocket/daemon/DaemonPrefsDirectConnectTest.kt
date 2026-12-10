@@ -26,9 +26,9 @@ class DaemonPrefsDirectConnectTest {
     @Test
     fun `each mode is read back after a reload and resolves to its bind`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
-        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
-        assertEquals(DirectConnectMode.LAN, DaemonPrefs.load(file).directConnect)
-        assertEquals("0.0.0.0", bindFor(file))
+        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.TAILSCALE)
+        assertEquals(DirectConnectMode.TAILSCALE, DaemonPrefs.load(file).directConnect)
+        assertEquals("tailscale", bindFor(file))
 
         DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.OFF)
         assertEquals(DirectConnectMode.OFF, DaemonPrefs.load(file).directConnect)
@@ -42,7 +42,7 @@ class DaemonPrefsDirectConnectTest {
     @Test
     fun `clearing returns to the default`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
-        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
+        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
         DaemonPrefs.load(file).setDirectConnect(null)
         assertNull(DaemonPrefs.load(file).directConnect)
         assertEquals("tailscale", bindFor(file))
@@ -51,18 +51,18 @@ class DaemonPrefsDirectConnectTest {
     @Test
     fun `stored with the same lowercase words the command takes`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
-        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
-        assert("\"directConnect\":\"lan\"" in file.readText()) { file.readText() }
+        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
+        assert("\"directConnect\":\"local\"" in file.readText()) { file.readText() }
     }
 
     @Test
     fun `writing another pref keeps the setting, and setting it keeps the others`(@TempDir dir: File) {
         val file = File(dir, "prefs.json")
         DaemonPrefs.load(file).setAutoUpdate(false)
-        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LAN)
+        DaemonPrefs.load(file).setDirectConnect(DirectConnectMode.LOCAL)
         DaemonPrefs.load(file).setPushEnabled(false)
         val reloaded = DaemonPrefs.load(file)
-        assertEquals(DirectConnectMode.LAN, reloaded.directConnect)
+        assertEquals(DirectConnectMode.LOCAL, reloaded.directConnect)
         assertEquals(false, reloaded.autoUpdate)
         assertFalse(reloaded.pushEnabled)
     }

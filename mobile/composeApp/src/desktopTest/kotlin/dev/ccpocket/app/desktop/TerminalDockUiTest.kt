@@ -42,17 +42,17 @@ class TerminalDockUiTest {
         waitForIdle()
 
         // open: header cwd + the engineless fallback body + the header controls
-        assertPresent("~/code/pairlet")
+        assertPresent("~/code/demo-app")
         assertPresent(str(Res.string.term_engine_unavailable))
 
         onNode(hasContentDescription(str(Res.string.term_collapse))).performClick()
         waitForIdle()
         assertEquals(TermPanelMode.COLLAPSED, model.terminalPanel.mode)
         assertTrue(!present(str(Res.string.term_engine_unavailable)), "the collapsed strip hides the body")
-        assertPresent("~/code/pairlet") // the strip still labels the session
+        assertPresent("~/code/demo-app") // the strip still labels the session
 
         // clicking the strip (its cwd label sits inside the clickable row) restores the panel
-        onNode(hasText("~/code/pairlet")).performClick()
+        onNode(hasText("~/code/demo-app")).performClick()
         waitForIdle()
         assertEquals(TermPanelMode.OPEN, model.terminalPanel.mode)
 

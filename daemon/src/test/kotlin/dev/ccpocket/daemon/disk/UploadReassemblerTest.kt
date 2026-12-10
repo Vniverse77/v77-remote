@@ -42,7 +42,7 @@ class UploadReassemblerTest {
     }
 
     private fun landed(name: String, capture: String = "cap-1"): Path =
-        tmp.resolve(".ccpocket").resolve("inbox").resolve(capture).resolve(name)
+        tmp.resolve(".v77-remote").resolve("inbox").resolve(capture).resolve(name)
 
     // ---- reassembly ------------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ class UploadReassemblerTest {
         val c = assertIs<UploadReassembler.Result.Complete>(r)
         assertEquals("cap-1", c.captureId)
         assertEquals("report.pdf", c.name)
-        assertEquals(Path.of(".ccpocket", "inbox", "cap-1", "report.pdf").toString(), c.relPath)
+        assertEquals(Path.of(".v77-remote", "inbox", "cap-1", "report.pdf").toString(), c.relPath)
         assertEquals(10L, c.size)
         assertContentEquals("hello file".toByteArray(), Files.readAllBytes(landed("report.pdf")))
         assertFalse(Files.exists(landed("report.pdf.part"))) // no leftover partial
@@ -110,7 +110,7 @@ class UploadReassemblerTest {
         assertIs<UploadReassembler.Result.Incomplete>(b.add(chunk(idx = 0), tmp))
         assertTrue(Files.exists(landed("report.pdf.part")))
         b.cancel("c1", "cap-1")
-        assertFalse(Files.exists(tmp.resolve(".ccpocket").resolve("inbox").resolve("cap-1"))) // dir gone
+        assertFalse(Files.exists(tmp.resolve(".v77-remote").resolve("inbox").resolve("cap-1"))) // dir gone
         assertIs<UploadReassembler.Result.Stale>(b.add(chunk(idx = 1, last = true), tmp)) // no resurrection
         assertEquals(0, b.inFlight("c1"))
     }
@@ -143,7 +143,7 @@ class UploadReassemblerTest {
         val r = buf().add(chunk(idx = 0, totalBytes = MAX_UPLOAD_BYTES + 1), tmp)
         val refused = assertIs<UploadReassembler.Result.Refused>(r)
         assertEquals(UploadReassembler.ERR_TOO_LARGE, refused.error)
-        assertFalse(Files.exists(tmp.resolve(".ccpocket"))) // nothing was created
+        assertFalse(Files.exists(tmp.resolve(".v77-remote"))) // nothing was created
     }
 
     @Test
@@ -160,7 +160,7 @@ class UploadReassemblerTest {
         val bad = chunk(idx = 1, last = true).copy(base64 = "!!!not-base64!!!")
         val r = assertIs<UploadReassembler.Result.Refused>(b.add(bad, tmp))
         assertTrue("corrupted" in r.error)
-        assertFalse(Files.exists(tmp.resolve(".ccpocket").resolve("inbox").resolve("cap-1")))
+        assertFalse(Files.exists(tmp.resolve(".v77-remote").resolve("inbox").resolve("cap-1")))
     }
 
     @Test
@@ -188,7 +188,7 @@ class UploadReassemblerTest {
             assertEquals("malformed upload id", refused.error)
         }
         assertFalse(Files.exists(tmp.parent.resolve("evil")))
-        assertFalse(Files.exists(tmp.resolve(".ccpocket")))
+        assertFalse(Files.exists(tmp.resolve(".v77-remote")))
     }
 
     @Test
@@ -230,10 +230,10 @@ class UploadReassemblerTest {
         val link = Files.createSymbolicLink(tmp.resolve("link-project"), real)
         val r = buf().add(chunk(idx = 0, last = true, payload = "via link".toByteArray()), link)
         val c = assertIs<UploadReassembler.Result.Complete>(r)
-        val landedReal = real.resolve(".ccpocket").resolve("inbox").resolve("cap-1").resolve("report.pdf")
+        val landedReal = real.resolve(".v77-remote").resolve("inbox").resolve("cap-1").resolve("report.pdf")
         assertTrue(Files.exists(landedReal))
         assertContentEquals("via link".toByteArray(), Files.readAllBytes(landedReal))
-        assertEquals(Path.of(".ccpocket", "inbox", "cap-1", "report.pdf").toString(), c.relPath)
+        assertEquals(Path.of(".v77-remote", "inbox", "cap-1", "report.pdf").toString(), c.relPath)
     }
 
     @Test
@@ -242,7 +242,7 @@ class UploadReassemblerTest {
         // FS write to set up (outside the real threat model) — pin the defense regardless.
         val outside = Files.createDirectories(tmp.parent.resolve("outside-${System.nanoTime()}"))
         val victim = outside.resolve("victim.txt").also { Files.write(it, "original".toByteArray()) }
-        val inbox = Files.createDirectories(tmp.resolve(".ccpocket").resolve("inbox").resolve("cap-1"))
+        val inbox = Files.createDirectories(tmp.resolve(".v77-remote").resolve("inbox").resolve("cap-1"))
         Files.createSymbolicLink(inbox.resolve("report.pdf.part"), victim) // pre-plant the trap
         buf().add(chunk(idx = 0, last = true, payload = "attacker".toByteArray()), tmp)
         // the victim outside the tree is untouched; the real file landed inside the capture dir
@@ -256,8 +256,8 @@ class UploadReassemblerTest {
         // if `.ccpocket/inbox` itself is a symlink out of the workspace, the upload is refused before
         // any byte lands (the canonical inbox root must stay inside the canonical workdir)
         val outside = Files.createDirectories(tmp.parent.resolve("inbox-escape-${System.nanoTime()}"))
-        Files.createDirectories(tmp.resolve(".ccpocket"))
-        Files.createSymbolicLink(tmp.resolve(".ccpocket").resolve("inbox"), outside)
+        Files.createDirectories(tmp.resolve(".v77-remote"))
+        Files.createSymbolicLink(tmp.resolve(".v77-remote").resolve("inbox"), outside)
         val r = buf().add(chunk(idx = 0, last = true, payload = "x".toByteArray()), tmp)
         assertIs<UploadReassembler.Result.Refused>(r)
         assertEquals(0, outside.toFile().list()?.size ?: 0) // nothing written into the escape target
@@ -267,7 +267,7 @@ class UploadReassemblerTest {
     @Test
     fun inbox_writes_a_self_gitignore_so_the_repo_stays_clean() {
         buf().add(chunk(idx = 0, last = true), tmp)
-        val gi = tmp.resolve(".ccpocket").resolve(".gitignore")
+        val gi = tmp.resolve(".v77-remote").resolve(".gitignore")
         assertTrue(Files.exists(gi))
         assertEquals("*", Files.readAllLines(gi).single())
     }
@@ -307,8 +307,8 @@ class UploadReassemblerTest {
     fun a_dangling_gitignore_symlink_is_not_written_through() {
         val outside = Files.createDirectories(tmp.parent.resolve("gi-escape-${System.nanoTime()}"))
         val target = outside.resolve("planted")
-        Files.createDirectories(tmp.resolve(".ccpocket"))
-        Files.createSymbolicLink(tmp.resolve(".ccpocket").resolve(".gitignore"), target)
+        Files.createDirectories(tmp.resolve(".v77-remote"))
+        Files.createSymbolicLink(tmp.resolve(".v77-remote").resolve(".gitignore"), target)
         assertIs<UploadReassembler.Result.Complete>(buf().add(chunk(idx = 0, last = true), tmp))
         assertFalse(Files.exists(target), "the self-gitignore followed a planted link out of the workspace")
         runCatching { Files.walk(outside).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
@@ -321,6 +321,6 @@ class UploadReassemblerTest {
         assertIs<UploadReassembler.Result.Incomplete>(b.add(chunk(idx = 0, payload = ByteArray(8)), tmp))
         val r = b.add(chunk(idx = 1, last = true, payload = ByteArray(8)), tmp)
         assertEquals(UploadReassembler.ERR_TOO_LARGE, assertIs<UploadReassembler.Result.Refused>(r).error)
-        assertFalse(Files.exists(tmp.resolve(".ccpocket").resolve("inbox").resolve("cap-1"))) // partial swept
+        assertFalse(Files.exists(tmp.resolve(".v77-remote").resolve("inbox").resolve("cap-1"))) // partial swept
     }
 }
