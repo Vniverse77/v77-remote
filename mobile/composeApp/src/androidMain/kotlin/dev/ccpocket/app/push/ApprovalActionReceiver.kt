@@ -18,6 +18,8 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         val convoId = intent.getStringExtra(EXTRA_CONVO) ?: return
         val askId = intent.getStringExtra(EXTRA_ASK) ?: return
         val allow = intent.getBooleanExtra(EXTRA_ALLOW, false)
+        // App Lock on: "Deny" stays harmless, but an "Allow" must wait for the app's unlock gate.
+        if (allow && ActionGate.appLockEnabled(context)) { BackgroundNotifyController.openInbox(context); return }
         val repo = FleetRuntime.coordinator?.repoFor(accountId)
         if (repo != null && repo.pendingApprovals.keys.any { it.convoId == convoId && it.askId == askId }) {
             repo.resolvePendingApproval(convoId, askId, allow)
