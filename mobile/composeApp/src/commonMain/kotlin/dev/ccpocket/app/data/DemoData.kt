@@ -150,6 +150,14 @@ object DemoData {
         )
     }
 
+    /** Sample Tailscale probe: a generic tailnet, no account name. */
+    fun tailscaleStatus(): dev.ccpocket.protocol.TailscaleStatus = dev.ccpocket.protocol.TailscaleStatus(
+        state = dev.ccpocket.protocol.TAILSCALE_READY,
+        tailnet = "example.ts.net",
+        ip = "100.64.1.2",
+        os = dev.ccpocket.protocol.TAILSCALE_OS_LINUX,
+    )
+
     /** Sample 0.4 agent catalog for Demo mode and previews. */
     fun agentCatalog(): List<AgentInfo> = listOf(
         AgentInfo(

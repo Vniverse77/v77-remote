@@ -2340,6 +2340,15 @@
     <string name="agent_ob_start_session">Sessiýa başla</string>
     <string name="agent_ob_skip">Sessiýalara git</string>
     <string name="agent_ob_refresh">Täzele</string>
+    <string name="ts_step_title">Tailscale</string>
+    <string name="ts_checking">Bu kompýuterde Tailscale barlanýar…</string>
+    <string name="ts_missing_body">Bu kompýuterde Tailscale gurulmadyk. Buýrugy göçürip ol ýerde işlediň, soňra täzeden barlaň. Bu programma buýrugy işletmeýär.</string>
+    <string name="ts_login_body">Tailscale guruldy, ýöne bu kompýuter sessiýa açmady. Buýrugy kompýuterde işlediň, soňra täzeden barlaň. Bu programma ony işletmeýär.</string>
+    <string name="ts_ready_body">Bu kompýuter siziň tailnet toruňyzda.</string>
+    <string name="ts_tailnet_label">Tailnet</string>
+    <string name="ts_ip_label">Salgy</string>
+    <string name="ts_recheck">Täzeden barla</string>
+    <string name="ts_qr_caption">Gurnama sahypasy</string>
     <string name="agent_ob_menu_entry">Ajentler we gurnama</string>
     <string name="agent_ob_menu_entry_sub">Gurnalan ajentleri we soňky taslamalary gör</string>
     <string name="new_agent_session_title">Täze sessiýa</string>

@@ -54,8 +54,29 @@ class RcSetupWizardTest {
     @Test
     fun tailscale_logged_in_shows_the_100_address() {
         File(bin, "tailscale").apply { writeText("#!/bin/sh\n"); setExecutable(true) }
-        val exec = RcExec { RcExecResult(0, "100.64.1.2\n") }
-        assertTrue("100.64.1.2" in RcSetupWizard(env(exec), Io()).tailscale().joinToString())
+        val calls = mutableListOf<List<String>>()
+        val exec = RcExec {
+            calls += it
+            RcExecResult(0, """{"BackendState":"Running","TailscaleIPs":["100.64.1.2"],"CurrentTailnet":{"Name":"example.ts.net"}}""")
+        }
+        val text = RcSetupWizard(env(exec), Io()).tailscale().joinToString()
+        assertTrue("100.64.1.2" in text && "example.ts.net" in text)
+        assertEquals(listOf(File(bin, "tailscale").path, "status", "--json"), calls.single())
+        assertTrue(calls.single().none { it == "up" || it == "sudo" })
+    }
+
+    @Test
+    fun tailscale_logged_out_prints_the_up_instruction_and_does_not_run_it() {
+        File(bin, "tailscale").apply { writeText("#!/bin/sh\n"); setExecutable(true) }
+        val calls = mutableListOf<List<String>>()
+        val exec = RcExec {
+            calls += it
+            RcExecResult(0, """{"BackendState":"NeedsLogin","AuthURL":"https://login.tailscale.com/a/secret-token"}""")
+        }
+        val text = RcSetupWizard(env(exec), Io()).tailscale().joinToString("\n")
+        assertTrue("tailscale up" in text)
+        assertFalse("secret-token" in text)
+        assertTrue(calls.none { "up" in it || "sudo" in it || "login" in it })
     }
 
     @Test

@@ -1401,6 +1401,12 @@ data class DaemonInfo(
     val daemonUpdateMode: String? = null,
     /** New connections pause control while installation/restart is in progress. */
     val daemonUpdateInProgress: Boolean = false,
+    /**
+     * Capability advertisement (first-run Tailscale step): this daemon answers [TailscaleStatusGet] with a
+     * read-only `tailscale status --json` probe. ABSENT (older daemon) decodes to false: the app hides the
+     * Tailscale step and never sends the request.
+     */
+    val supportsTailscaleWizard: Boolean = false,
 ) : ToPhone
 
 @Serializable

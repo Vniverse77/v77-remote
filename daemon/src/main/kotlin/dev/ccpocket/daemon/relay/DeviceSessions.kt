@@ -572,6 +572,7 @@ class DeviceSessions(
                                 supportsDiagnostics = true, // #122: acked prompts stay ledgered until agent consumption
                 supportsProjectPins = true, // #362: this build owns the per-computer project-pin list
                 agentLaunchVersion = dev.ccpocket.protocol.AGENT_LAUNCH_VERSION, // 0.4: catalog / history / session start
+                supportsTailscaleWizard = true, // 0.4: read-only Tailscale probe for the first-run wizard
                 // #360: managed session list — same source as the LAN transport's copy
                 supportsManagedSessions = core.router.managedSessionAgentWires().isNotEmpty(),
                 managedAgents = core.router.managedSessionAgentWires(),

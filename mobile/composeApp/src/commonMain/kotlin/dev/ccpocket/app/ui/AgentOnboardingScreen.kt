@@ -82,6 +82,7 @@ import dev.ccpocket.app.resources.agent_ob_status_ready
 import dev.ccpocket.app.resources.agent_ob_status_signin
 import dev.ccpocket.app.resources.agent_ob_threads_many
 import dev.ccpocket.app.resources.agent_ob_threads_one
+import dev.ccpocket.app.resources.ts_step_title
 import dev.ccpocket.app.resources.action_back
 import dev.ccpocket.app.theme.Metric
 import dev.ccpocket.app.theme.Space
@@ -95,6 +96,7 @@ import dev.ccpocket.app.ui.session.Hairline
 import dev.ccpocket.protocol.AgentInfo
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.ProjectEntry
+import dev.ccpocket.protocol.TailscaleStatus
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -179,9 +181,11 @@ fun AgentOnboardingScreen(
     val targetRepo = repo.fleetRepoFor(accountId) ?: repo
     val computerName = repo.fleetMachineName(accountId)
 
-    LaunchedEffect(accountId, targetRepo) {
+    val tailscaleSupported = targetRepo.supportsTailscaleWizard.value && targetRepo.supportsAgentLaunch
+    LaunchedEffect(accountId, targetRepo, tailscaleSupported) {
         if (!targetRepo.agentCatalogLoaded.value) targetRepo.refreshAgentCatalog()
         if (!targetRepo.projectHistoryLoaded.value) targetRepo.refreshProjectHistory()
+        if (tailscaleSupported && targetRepo.tailscaleStatus.value == null) targetRepo.refreshTailscaleStatus()
     }
 
     dev.ccpocket.app.SystemBackHandler(enabled = true) {
@@ -196,9 +200,13 @@ fun AgentOnboardingScreen(
         projects = targetRepo.projectHistory.toList(),
         projectsLoading = targetRepo.projectHistoryLoading.value,
         showBackArrow = canNavigateBack,
+        tailscale = if (tailscaleSupported) targetRepo.tailscaleStatus.value else null,
+        tailscaleLoading = tailscaleSupported && targetRepo.tailscaleLoading.value,
+        onRecheckTailscale = { targetRepo.refreshTailscaleStatus() },
         onRefresh = {
             targetRepo.refreshAgentCatalog()
             targetRepo.refreshProjectHistory()
+            if (tailscaleSupported) targetRepo.refreshTailscaleStatus()
         },
         onStartSession = { initialDir ->
             repo.markAgentOnboardingSeen(accountId)
@@ -223,6 +231,9 @@ fun AgentOnboardingContent(
     projects: List<ProjectEntry>,
     projectsLoading: Boolean = false,
     showBackArrow: Boolean = false,
+    tailscale: TailscaleStatus? = null,
+    tailscaleLoading: Boolean = false,
+    onRecheckTailscale: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onStartSession: (initialDir: String?) -> Unit = {},
     onSkip: () -> Unit = {},
@@ -339,6 +350,21 @@ fun AgentOnboardingContent(
 
             Spacer(Modifier.height(if (wide) 20.dp else 18.dp))
             Hairline()
+
+            if (tailscale != null || tailscaleLoading) {
+                OnboardingSectionBlock(
+                    label = stringResource(Res.string.ts_step_title),
+                    wide = wide,
+                ) {
+                    TailscaleWizardBody(
+                        status = tailscale,
+                        loading = tailscaleLoading,
+                        wide = wide,
+                        onRecheck = onRecheckTailscale,
+                    )
+                }
+                Hairline()
+            }
 
             // ── Section 1: Agents ──
             OnboardingSectionBlock(

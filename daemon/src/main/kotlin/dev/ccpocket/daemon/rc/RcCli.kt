@@ -121,11 +121,13 @@ class RcSetupWizard(
     }
 
     fun tailscale(): List<String> {
-        val bin = RcAgents.which("tailscale", env.path)
-            ?: return listOf("  tailscale is not installed. It is optional, but gives a private path to this computer from your phone: https://tailscale.com/download")
-        val r = env.exec.run(listOf(bin, "ip", "-4"))
-        val ip = r.out.lines().firstOrNull { it.trim().startsWith("100.") }?.trim()
-        return if (r.ok && ip != null) listOf("  tailscale: logged in, $ip") else listOf("  tailscale is installed but not logged in. Run:  tailscale up")
+        // Read-only status. The printed install / `tailscale up` lines are instructions; this never runs them.
+        val status = dev.ccpocket.daemon.tailscale.TailscaleStatusService(
+            path = { env.path },
+            osName = { "Linux" },
+            run = { argv, _ -> val r = env.exec.run(argv); dev.ccpocket.daemon.launch.CmdResult(r.code, r.out) },
+        ).probe()
+        return dev.ccpocket.daemon.tailscale.TailscaleStatusService.wizardLines(status)
     }
 
     fun linger(): List<String> {

@@ -2340,6 +2340,15 @@
     <string name="agent_ob_start_session">Oturum başlat</string>
     <string name="agent_ob_skip">Oturumlara git</string>
     <string name="agent_ob_refresh">Yenile</string>
+    <string name="ts_step_title">Tailscale</string>
+    <string name="ts_checking">Bu bilgisayarda Tailscale kontrol ediliyor…</string>
+    <string name="ts_missing_body">Bu bilgisayarda Tailscale kurulu değil. Komutu kopyalayıp orada çalıştırın, sonra yeniden kontrol edin. Bu uygulama komutu çalıştırmaz.</string>
+    <string name="ts_login_body">Tailscale kurulu, ancak bu bilgisayar oturum açmamış. Komutu bilgisayarda çalıştırın, sonra yeniden kontrol edin. Bu uygulama onu çalıştırmaz.</string>
+    <string name="ts_ready_body">Bu bilgisayar tailnet ağınızda.</string>
+    <string name="ts_tailnet_label">Tailnet</string>
+    <string name="ts_ip_label">Adres</string>
+    <string name="ts_recheck">Yeniden kontrol et</string>
+    <string name="ts_qr_caption">Kurulum sayfası</string>
     <string name="agent_ob_menu_entry">Ajanlar ve kurulum</string>
     <string name="agent_ob_menu_entry_sub">Yüklü ajanları ve son projeleri gör</string>
     <string name="new_agent_session_title">Yeni oturum</string>

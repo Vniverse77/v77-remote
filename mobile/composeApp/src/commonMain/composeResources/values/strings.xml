@@ -2337,6 +2337,15 @@
     <string name="agent_ob_start_session">Start a session</string>
     <string name="agent_ob_skip">Go to sessions</string>
     <string name="agent_ob_refresh">Refresh</string>
+    <string name="ts_step_title">Tailscale</string>
+    <string name="ts_checking">Checking Tailscale on this computer…</string>
+    <string name="ts_missing_body">Tailscale is not installed on this computer. Copy the command and run it there, then check again. This app will not run it.</string>
+    <string name="ts_login_body">Tailscale is installed, but this computer is not signed in. Run the command on the computer, then check again. This app will not run it.</string>
+    <string name="ts_ready_body">This computer is on your tailnet.</string>
+    <string name="ts_tailnet_label">Tailnet</string>
+    <string name="ts_ip_label">Address</string>
+    <string name="ts_recheck">Check again</string>
+    <string name="ts_qr_caption">Install page</string>
     <string name="agent_ob_menu_entry">Agents &amp; setup</string>
     <string name="agent_ob_menu_entry_sub">View installed agents and recent projects</string>
     <string name="new_agent_session_title">New session</string>

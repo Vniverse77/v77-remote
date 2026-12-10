@@ -67,3 +67,14 @@ ahead/behind, changed files, `worktree`), even when the step failed.
 | `removeWorktree` | refuses the main checkout; refuses uncommitted changes unless `force` ("uncommitted changes, ..."); the branch is kept |
 All processes are argv-only (no shell), no stdin, `GIT_TERMINAL_PROMPT=0`, `GIT_LITERAL_PATHSPECS=1`, bounded output,
 30 s local / 120 s network timeout, 150 s overall, at most 2 in flight (`GitFlowService`).
+
+## Phase 3D: Tailscale step in the first-run wizard
+`DaemonInfo.supportsTailscaleWizard` (default false, absent on an older daemon). The app hides the step and does not
+send `TailscaleStatusGet` unless the flag is true.
+
+**TailscaleStatusGet** (`pocket/tailscale.statusGet`, owner only, no reply otherwise) -> **TailscaleStatus**
+(`pocket/tailscale.status`). The daemon runs `tailscale status --json` with a 2.5 s timeout, no shell, no `sudo`,
+and never `tailscale up` or an installer. `state` is `missing` (not on PATH), `logged_out` (installed, not a
+running tailnet) or `ready`. `os` is `linux` | `mac` | `windows` so the app can show the install command. `tailnet`
+and `ip` are set only when `ready`. Login URLs and account names are not on the frame. The app shows the command
+or a desktop QR to https://tailscale.com/download and never runs it.

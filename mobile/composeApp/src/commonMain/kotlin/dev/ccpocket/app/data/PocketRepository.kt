@@ -227,6 +227,8 @@ import dev.ccpocket.protocol.SessionSetModel
 import dev.ccpocket.protocol.SessionSetModelResult
 import dev.ccpocket.protocol.SessionStart
 import dev.ccpocket.protocol.SessionStartResult
+import dev.ccpocket.protocol.TailscaleStatus
+import dev.ccpocket.protocol.TailscaleStatusGet
 import dev.ccpocket.protocol.ClientCaps
 import dev.ccpocket.protocol.FetchPresets
 import dev.ccpocket.protocol.ModelsList
@@ -1270,6 +1272,11 @@ class PocketRepository(
     private val pendingGitFlows = HashMap<String, kotlinx.coroutines.CompletableDeferred<GitFlowResult>>()
     /** Phase 3A: this daemon answers [GitFlowRequest] and honours [SessionStart.newWorktree] (contract >= 2). */
     val supportsGitFlow: Boolean get() = supportsAgentLaunch && daemonAgentLaunchVersion.value >= GIT_FLOW_MIN_VERSION
+    /** Phase 3D: this daemon answers [TailscaleStatusGet]. Absent on an older daemon, so the wizard hides the step. */
+    val supportsTailscaleWizard = mutableStateOf(false)
+    val tailscaleStatus = mutableStateOf<TailscaleStatus?>(null)
+    val tailscaleLoading = mutableStateOf(false)
+    private var tailscaleTimeoutJob: Job? = null
     private val pendingSessionSetModels = LinkedHashMap<String, kotlinx.coroutines.CompletableDeferred<SessionSetModelResult>>()
 
     fun hasSeenAgentOnboarding(accountId: String): Boolean =
@@ -1286,6 +1293,7 @@ class PocketRepository(
         val targetRepo = FleetRuntime.forPrimary(this)?.repoFor(id) ?: this
         targetRepo.refreshAgentCatalog()
         targetRepo.refreshProjectHistory()
+        if (targetRepo.supportsTailscaleWizard.value) targetRepo.refreshTailscaleStatus()
     }
 
     fun refreshAgentCatalog() {
@@ -1309,6 +1317,18 @@ class PocketRepository(
             projectHistoryLoading.value = false
         }
         scope.launch { runCatching { send(ProjectHistoryGet(limit = clamped)) } }
+    }
+
+    /** Ask the daemon whether Tailscale is installed and signed in. Never installs or logs in. */
+    fun refreshTailscaleStatus() {
+        if (!supportsTailscaleWizard.value || !supportsAgentLaunch) return
+        tailscaleLoading.value = true
+        tailscaleTimeoutJob?.cancel()
+        tailscaleTimeoutJob = scope.launch {
+            delay(4_000)
+            tailscaleLoading.value = false
+        }
+        scope.launch { runCatching { send(TailscaleStatusGet) } }
     }
 
     /**
@@ -3522,6 +3542,9 @@ class PocketRepository(
         pendingSessionSetModels.values.forEach { it.complete(SessionSetModelResult(ok = false, error = "disconnected")) }
         pendingSessionSetModels.clear()
         daemonAgentLaunchVersion.value = 0
+        supportsTailscaleWizard.value = false
+        tailscaleTimeoutJob?.cancel(); tailscaleTimeoutJob = null
+        tailscaleStatus.value = null; tailscaleLoading.value = false
         agentCatalog.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
         projectHistory.clear(); projectHistoryLoading.value = false; projectHistoryLoaded.value = false
         showAgentOnboardingFor.value = null
@@ -4053,6 +4076,8 @@ class PocketRepository(
         daemonUsageAgentFilter.value = true // a current daemon honors the usage filter (issue #258)
         daemonOwnsPromptRecovery = true // demo emulates the current daemon's prompt-lifecycle contract
         daemonAgentLaunchVersion.value = AGENT_LAUNCH_VERSION
+        supportsTailscaleWizard.value = true
+        tailscaleStatus.value = DemoData.tailscaleStatus(); tailscaleLoading.value = false
         replace(agentCatalog, DemoData.agentCatalog()); agentCatalogLoaded.value = true; agentCatalogLoading.value = false
         replace(projectHistory, DemoData.projectHistory()); projectHistoryLoaded.value = true; projectHistoryLoading.value = false
         demoAsked = false
@@ -4177,6 +4202,7 @@ class PocketRepository(
                 handle(SessionStartResult(requestId = frame.requestId, ok = true, sessionRef = ref))
             }
             is GitFlowRequest -> handle(DemoData.gitFlowReply(frame))
+            is TailscaleStatusGet -> handle(DemoData.tailscaleStatus())
             is SessionSetModel -> handle(SessionSetModelResult(ok = true))
             else -> {} // CloseSession / SwitchDirectory / AudioCancel / FileUploadCancel — nothing to echo
         }
@@ -4412,6 +4438,11 @@ class PocketRepository(
                 pendingSessionStarts.remove(f.requestId)?.complete(f)
             }
             is GitFlowResult -> pendingGitFlows.remove(f.requestId)?.complete(f)
+            is TailscaleStatus -> {
+                tailscaleTimeoutJob?.cancel(); tailscaleTimeoutJob = null
+                tailscaleStatus.value = f
+                tailscaleLoading.value = false
+            }
             is SessionSetModelResult -> {
                 val firstKey = pendingSessionSetModels.keys.firstOrNull()
                 if (firstKey != null) pendingSessionSetModels.remove(firstKey)?.complete(f)
@@ -4711,6 +4742,14 @@ class PocketRepository(
                 // V77 Remote 0.4: agent launch contract (docs/dev/protocol-04.md)
                 val prevLaunchVersion = daemonAgentLaunchVersion.value
                 daemonAgentLaunchVersion.value = f.agentLaunchVersion
+                val tailscaleWas = supportsTailscaleWizard.value
+                supportsTailscaleWizard.value = f.supportsTailscaleWizard
+                if (!f.supportsTailscaleWizard) {
+                    tailscaleTimeoutJob?.cancel(); tailscaleTimeoutJob = null
+                    tailscaleStatus.value = null; tailscaleLoading.value = false
+                } else if (supportsAgentLaunch && (!tailscaleWas || tailscaleStatus.value == null)) {
+                    refreshTailscaleStatus()
+                }
                 if (supportsAgentLaunch) {
                     if (prevLaunchVersion < AGENT_LAUNCH_MIN_VERSION || !agentCatalogLoaded.value) {
                         refreshAgentCatalog()
