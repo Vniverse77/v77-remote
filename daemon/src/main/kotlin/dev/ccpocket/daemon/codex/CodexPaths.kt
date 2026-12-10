@@ -3,11 +3,11 @@ package dev.ccpocket.daemon.codex
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isDirectory
-import kotlin.io.path.isRegularFile
 
 /**
  * Codex stores rollout transcripts under `$CODEX_HOME/sessions` (default `~/.codex/sessions`), nested by
@@ -30,19 +30,25 @@ object CodexPaths {
     fun sessionIndex(): Path = codexHome().resolve("session_index.jsonl")
 
     /** Every rollout file under sessions/ (recursively), newest-mtime first, capped to bound a global scan.
-     *  File mtimes are stat'd fresh on every call (the sort needs them, and a stat is cheap); only the
-     *  directory LISTINGS are reused. A path whose stat fails is dropped — it was deleted since the listing
-     *  was taken, which is also how a stale cached entry gets filtered out. */
+     *  At most [limit] paths are stat'd, chosen by filename (the name embeds the rollout timestamp) before
+     *  any mtime read, and the stat is lstat ([LinkOption.NOFOLLOW_LINKS]): a symlink is not a rollout and
+     *  its target is never stated. Directory listings stay cached; file mtimes are read fresh. A path whose
+     *  stat fails is dropped — it was deleted since the listing was taken. */
     fun sessionFiles(limit: Int = 800, root: Path = sessionsRoot()): List<Path> {
-        if (!root.isDirectory()) return emptyList()
+        if (limit <= 0 || !root.isDirectory()) return emptyList()
         val files = ArrayList<Path>()
         collectRollouts(root, 0, files)
-        val sorted = files
-            .mapNotNull { p -> runCatching { p.getLastModifiedTime().toMillis() }.getOrNull()?.let { p to it } }
-            .sortedByDescending { it.second }
-            .take(limit)
-            .map { it.first }
-        return sorted
+        val ordered = if (files.size > limit) files.sortedByDescending { it.fileName.toString() } else files
+        val stamped = ArrayList<Pair<Path, Long>>(minOf(limit, ordered.size))
+        var stated = 0
+        for (p in ordered) {
+            if (stated >= limit) break
+            stated++
+            val m = regularMtimeMillis(p) ?: continue
+            stamped.add(p to m)
+        }
+        stamped.sortByDescending { it.second }
+        return stamped.map { it.first }
     }
 
     /** [sessionFiles] with the facts a durable decision needs (issue #360): whether the root provably does not
@@ -58,7 +64,7 @@ object CodexPaths {
         val files = ArrayList<Path>()
         val unreadable = IntArray(1)
         collectRollouts(root, 0, files, unreadable)
-        val stamped = files.mapNotNull { p -> runCatching { p.getLastModifiedTime().toMillis() }.getOrNull()?.let { p to it } }
+        val stamped = files.mapNotNull { p -> regularMtimeMillis(p)?.let { p to it } }
         val sorted = stamped.sortedByDescending { it.second }.take(limit).map { it.first }
         return Listing(sorted, truncated = stamped.size > limit, unreadableDirs = unreadable[0])
     }
@@ -79,11 +85,20 @@ object CodexPaths {
         // A logical thread can have several rollout files. Choose by mtime, exactly like the session-list
         // scanner does, so the row the user tapped and the file replayed below cannot disagree.
         val hit = files.asSequence()
-            .filter { matchesSession(it, sessionId) && it.isRegularFile() }
-            .mapNotNull { path -> runCatching { path.getLastModifiedTime().toMillis() }.getOrNull()?.let { path to it } }
+            .filter { matchesSession(it, sessionId) }
+            .mapNotNull { path -> regularMtimeMillis(path)?.let { path to it } }
             .maxByOrNull { it.second }
             ?.first
         return hit
+    }
+
+    /** lstat only. A symlink is dropped so [getLastModifiedTime] cannot follow it out of the sessions tree. */
+    private fun regularMtimeMillis(p: Path): Long? {
+        val a = runCatching {
+            Files.readAttributes(p, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        }.getOrNull() ?: return null
+        if (!a.isRegularFile) return null
+        return a.lastModifiedTime().toMillis()
     }
 
     private fun matchesSession(path: Path, sessionId: String): Boolean {
