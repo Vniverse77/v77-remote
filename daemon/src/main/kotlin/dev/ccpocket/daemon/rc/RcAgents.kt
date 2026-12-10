@@ -50,9 +50,11 @@ object SystemExec : RcExec {
             if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return RcExecResult(124, reader.getNow("")) }
             return RcExecResult(p.exitValue(), reader.get(2, TimeUnit.SECONDS))
         } catch (e: InterruptedException) {
+            // Do not return a result: the caller would keep running kill/disable on this same interrupted
+            // thread, and waitFor would die immediately. The flag stays set so the caller can roll back elsewhere.
             p.destroyForcibly()
             Thread.currentThread().interrupt()
-            return RcExecResult(130, "interrupted")
+            throw e
         } catch (e: Exception) {
             p.destroyForcibly()
             return RcExecResult(127, e.message ?: "")
@@ -184,7 +186,7 @@ object RcAgents {
     }
 
     /** The bash script the unit's tmux session runs. Holds NO secrets; all mutable state is in [cfgPath]. */
-    fun renderWrapper(cfg: RcAgentConfig, bin: String, cfgPath: String, pathEnv: String): String {
+    fun renderWrapper(cfg: RcAgentConfig, bin: String, cfgPath: String, pathEnv: String, home: String): String {
         val a = cfg.agent
         val newW = words(newArgv(a, bin, "{ID}", cfg.name, cfg.model))
         val resW = words(resumeArgv(a, bin, "{ID}", cfg.name, cfg.model))
@@ -218,7 +220,13 @@ set_str() { if [ -n "${'$'}2" ]; then set_raw "${'$'}1" "\"${'$'}2\""; else set_
 discover() {${discoverBody(a)}
 }
 has_conv() { $hasConv; }
-cd "${'$'}DIR" || { log "folder missing: ${'$'}DIR"; sleep 30; exit 1; }
+# Re-resolve at exec time. The canonical check above can lose a race with a symlink planted at DIR;
+# cd -P lands on the physical directory, and the home prefix is checked before the agent runs.
+cd -P "${'$'}DIR" || { log "folder missing: ${'$'}DIR"; sleep 30; exit 1; }
+case "${'$'}(pwd -P)" in
+  ${shq(home)}|${shq(home)}/*) ;;
+  *) log "folder is not under home: ${'$'}(pwd -P)"; sleep 30; exit 1;;
+esac
 id=${'$'}(get sessionId); [ "${'$'}id" = null ] && id=""
 started=${'$'}(get started)
 $decide
@@ -317,7 +325,7 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
         val cfg = base.copy(model = model ?: base.model).let { c -> if (resume != null) c.copy(sessionId = resume, started = true) else c }
         val cfgWithId = if (RcAgents.pinsUpfront(agent) && cfg.sessionId == null) cfg.copy(sessionId = RcAgents.newUuid()) else cfg
         val path = pathFor(bin)
-        val wrapper = RcAgents.renderWrapper(cfgWithId, bin, cfgFile(name).path, path)
+        val wrapper = RcAgents.renderWrapper(cfgWithId, bin, cfgFile(name).path, path, homeCanon)
         val unit = try { RcAgents.renderUnit(cfgWithId, tmux(), wrapperFile(name).path, path) }
         catch (e: IllegalArgumentException) { out("unsafe value for the unit file: ${e.message}"); return false }
         val json = RcAgents.JSON.encodeToString(RcAgentConfig.serializer(), cfgWithId)

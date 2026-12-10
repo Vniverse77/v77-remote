@@ -208,6 +208,51 @@ class RcAgentsTest {
     }
 
     @Test
+    fun systemExec_rethrows_interrupt_instead_of_returning() {
+        var result: RcExecResult? = null
+        var thrown = false
+        val worker = Thread {
+            try {
+                result = SystemExec.run(listOf("sleep", "30"))
+            } catch (_: InterruptedException) {
+                thrown = true
+            }
+        }
+        worker.start()
+        Thread.sleep(400)
+        worker.interrupt()
+        worker.join(5_000)
+        assertFalse(worker.isAlive)
+        assertTrue(thrown)
+        assertNull(result)
+    }
+
+    @Test
+    fun wrapper_rechecks_the_physical_dir_and_refuses_a_symlink_escape() {
+        val (m, argvLog, _) = runWrapper("claude")
+        val dir = File(m.load("t")!!.dir)
+        val outside = Files.createTempDirectory("v77-rc-out").toFile()
+        val parked = File(dir.parentFile, "work-parked")
+        try {
+            assertTrue(dir.renameTo(parked))
+            Files.createSymbolicLink(dir.toPath(), outside.toPath())
+            val pb = ProcessBuilder("bash", m.wrapperFile("t").path).redirectErrorStream(true)
+            pb.environment()["CLAUDE_CONFIG_DIR"] = File(tmp, "claude-home").path
+            pb.environment()["V77_RC_PIN_DELAY"] = "0"
+            val p = pb.start()
+            val log = File(m.cfgFile("t").path.removeSuffix(".json") + ".log")
+            val deadline = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < deadline && !log.isFile) Thread.sleep(50)
+            if (p.isAlive) p.destroyForcibly()
+            p.waitFor(5, TimeUnit.SECONDS)
+            assertFalse(argvLog.exists(), "agent must not exec after the dir is swapped for a symlink")
+            assertTrue(log.isFile && "not under home" in log.readText(), log.takeIf { it.isFile }?.readText() ?: "no log")
+        } finally {
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
     fun safe_dir_charset() {
         assertTrue(RcAgents.safeDir("/home/u/my proj-1.2"))
         for (bad in listOf("/h/\$x", "/h/`x`", "/h/a\"b", "/h/a'b", "/h/a\\b", "/h/a\nb", "/h/a;b", "")) assertFalse(RcAgents.safeDir(bad), bad)

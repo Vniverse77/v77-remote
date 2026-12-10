@@ -153,13 +153,25 @@ object ProjectPaths {
         var first: String? = null
         var relocated: String? = null
         val raw0 = java.nio.file.Files.newInputStream(transcript, *(if (followLinks) emptyArray<java.nio.file.OpenOption>() else arrayOf(java.nio.file.LinkOption.NOFOLLOW_LINKS)))
-        val limited = object : java.io.FilterInputStream(raw0) {
-            var left = maxBytes
-            override fun read(): Int { if (left <= 0) return -1; val r = super.read(); if (r >= 0) left--; return r }
-            override fun read(b: ByteArray, off: Int, len: Int): Int {
-                if (left <= 0) return -1
-                val r = super.read(b, off, minOf(len.toLong(), left).toInt()); if (r > 0) left -= r; return r
+        // Count each byte once. FilterInputStream.read(byte[],int,int) calls read(), so overriding both
+        // and decrementing in each stops the scan near half of [maxBytes].
+        val limited = object : java.io.InputStream() {
+            private var left = maxBytes
+            override fun read(): Int {
+                if (left <= 0L) return -1
+                val r = raw0.read()
+                if (r >= 0) left--
+                return r
             }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0L) return -1
+                if (len == 0) return 0
+                val n = minOf(len.toLong(), left).toInt()
+                val r = raw0.read(b, off, n)
+                if (r > 0) left -= r
+                return r
+            }
+            override fun close() = raw0.close()
         }
         limited.bufferedReader().useLines { lines ->
             for (raw in lines) {
