@@ -128,6 +128,8 @@ internal data class SidebarSessionUi(
     val lastActivityMs: Long?,
     val subtitle: String? = null,
     val session: TmuxSession? = null,
+    /** Phase 3B: an imported (old) conversation; tapping opens it as a read-only chat. */
+    val thread: dev.ccpocket.protocol.ThreadEntry? = null,
 )
 
 /** One computer group in the sidebar, with its Working and Settled sessions already split. */

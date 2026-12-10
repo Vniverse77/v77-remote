@@ -65,6 +65,7 @@ import dev.ccpocket.app.resources.sb_ctx_archive
 import dev.ccpocket.app.ui.AppShortcut
 import dev.ccpocket.app.ui.AppShortcutBus
 import dev.ccpocket.app.resources.ses_conn_connecting
+import dev.ccpocket.app.resources.thread_row_held
 import dev.ccpocket.app.resources.tmux_unresolved
 import dev.ccpocket.app.theme.Space
 import dev.ccpocket.app.theme.Tok
@@ -164,10 +165,13 @@ fun SessionsHomeScreen(
             refreshing = manualRefreshing || repo.refreshing.value,
             unresolvedSessionId = unresolvedId,
             onOpenSession = { item ->
-                if (item.online && item.session != null) {
+                if (item.thread != null) {
+                    repo.openImportedThread(item.thread)
+                } else if (item.online && item.session != null) {
                     repo.openFleetTmux(item.accountId, item.session)
                 }
             },
+            onProjectFilter = { path -> if (path != null) repo.refreshThreads(path, 100) },
             onOpenFleet = onOpenFleet,
             onOpenInbox = onOpenInbox,
             onNewSession = launchNewSession,
@@ -209,6 +213,8 @@ internal fun SidebarHomeContent(
     initialProjectPickerOpen: Boolean = false,
     initialSelectedProjectPath: String? = null,
     onOpenSession: (SidebarSessionUi) -> Unit = {},
+    /** The sidebar's project filter changed (null = all projects): the host loads that project's threads. */
+    onProjectFilter: (String?) -> Unit = {},
     onOpenFleet: () -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onNewSession: (accountId: String, initialDir: String?) -> Unit = { _, _ -> },
@@ -228,6 +234,7 @@ internal fun SidebarHomeContent(
     var stubNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(searchFocusSignal) { if (searchFocusSignal > 0) searchActive = true }
+    LaunchedEffect(selectedProjectPath) { onProjectFilter(selectedProjectPath) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val renameStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_rename))
     val archiveStub = stringResource(Res.string.sb_stub_coming_soon, stringResource(Res.string.sb_ctx_archive))
@@ -450,7 +457,8 @@ internal fun SidebarHomeContent(
                                             val unresolved = unresolvedSessionId != null && unresolvedSessionId == item.id
                                             SettledSessionRow(
                                                 item = item,
-                                                note = if (unresolved) stringResource(Res.string.tmux_unresolved) else null,
+                                                note = if (unresolved) stringResource(Res.string.tmux_unresolved)
+                                                else item.thread?.heldBy?.let { stringResource(Res.string.thread_row_held, it) },
                                                 onClick = { onOpenSession(item) },
                                                 onContextAction = { act ->
                                                     when (act) {
@@ -623,7 +631,22 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
                 session = s,
             )
         }
-        val (working, settled) = rows.partition { it.working }
+        val (working, settledTmux) = rows.partition { it.working }
+        // phase 3B: old conversations of this computer's projects as threads (the machine this app talks to)
+        val settled = if (m.current && repo.supportsThreadHistory.value && repo.importedThreads.isNotEmpty()) {
+            val known = rows.mapNotNull { it.session?.sessionId }.toSet()
+            val threadRows = repo.importedThreads.filter { it.threadId !in known }.take(100).map { t ->
+                SidebarSessionUi(
+                    id = "thread:${t.agent}:${t.threadId}", accountId = m.accountId, title = t.title, agentId = t.agent,
+                    workdir = t.path,
+                    projectName = t.path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() },
+                    working = false, online = online,
+                    selected = repo.importedThread.value?.entry?.let { it.agent == t.agent && it.threadId == t.threadId } == true,
+                    lastActivityMs = t.lastActiveEpochMs, thread = t,
+                )
+            }
+            (settledTmux + threadRows).sortedByDescending { it.lastActivityMs ?: 0L }
+        } else settledTmux
         SidebarMachineGroupUi(
             accountId = m.accountId,
             name = m.name,

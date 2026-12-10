@@ -9,6 +9,9 @@ import dev.ccpocket.protocol.HistoryMessage
 import dev.ccpocket.protocol.ProjectEntry
 import dev.ccpocket.protocol.SessionSummary
 import dev.ccpocket.protocol.SlashCommand
+import dev.ccpocket.protocol.ThreadEntry
+import dev.ccpocket.protocol.ThreadTranscript
+import dev.ccpocket.protocol.ThreadTranscriptGet
 
 /**
  * Self-contained sample data for the no-pairing Demo mode (App Store review + first-run preview).
@@ -236,4 +239,36 @@ object DemoData {
             threadCount = 1,
         ),
     )
+
+    // ── Phase 3B: imported threads (generic demo data) ───────────────────────────────────────────
+    const val THREAD_FREE_ID = "5b0c1d2e-3f40-4a51-8b62-73849a5b6c01"
+    const val THREAD_HELD_ID = "5b0c1d2e-3f40-4a51-8b62-73849a5b6c02"
+
+    fun threads(): List<ThreadEntry> = listOf(
+        ThreadEntry("claude", THREAD_FREE_ID, "/home/vniverse/projects/v77-remote", "Fix retry backoff in the worker pool", ago(2 * HOUR)),
+        ThreadEntry("claude", THREAD_HELD_ID, "/home/vniverse/projects/v77-remote", "Review the relay reconnect flow", ago(5 * HOUR), heldBy = "claude-main"),
+        ThreadEntry("codex", "5b0c1d2e-3f40-4a51-8b62-73849a5b6c03", "/home/vniverse/projects/relay-core", "List the failing tests", ago(26 * HOUR)),
+        ThreadEntry("claude", "5b0c1d2e-3f40-4a51-8b62-73849a5b6c04", "/home/vniverse/dotfiles", "Continued session", ago(4 * DAY)),
+    )
+
+    /** An imported turn: the prompt, three tool calls (Worked for 3m 16s) and the clean answer. */
+    fun threadTranscript(req: ThreadTranscriptGet): ThreadTranscript {
+        val entry = threads().firstOrNull { it.threadId == req.threadId && it.agent == req.agent }
+            ?: return ThreadTranscript(req.requestId, ok = false, error = "not_found", agent = req.agent, threadId = req.threadId)
+        val rows = listOf(
+            HistoryMessage(ChatRole.USER, "Add exponential backoff with capped jitter and make the flaky network test stable.", seq = 1),
+            HistoryMessage(ChatRole.TOOL, "src/pool/WorkerPool.kt", tool = "Read", ok = true, durationSec = 38, seq = 2),
+            HistoryMessage(ChatRole.TOOL, "src/pool/RetryPolicy.kt", tool = "Edit", ok = true, durationSec = 92, seq = 3),
+            HistoryMessage(ChatRole.TOOL, "./gradlew test --tests RetryPolicyTest", tool = "Bash", ok = true, durationSec = 66, seq = 4),
+            HistoryMessage(
+                ChatRole.ASSISTANT,
+                "Backoff is in. `RetryPolicy.nextDelayMs()` now uses decorrelated jitter capped at 15 s, and the flaky test no longer depends on wall-clock timing.\n\n- **Cap:** 15 000 ms, jitter on by default\n- **Tests:** `RetryPolicyTest` passes 12 of 12",
+                seq = 5,
+            ),
+        )
+        return ThreadTranscript(
+            req.requestId, ok = true, agent = entry.agent, threadId = entry.threadId, path = entry.path, title = entry.title,
+            messages = rows, firstSeq = 1, hasMore = false, heldBy = entry.heldBy,
+        )
+    }
 }

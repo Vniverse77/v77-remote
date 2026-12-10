@@ -2627,7 +2627,7 @@ private fun forkCaptionOf(s: SessionSummary, all: List<SessionSummary>): (@Compo
     forkParentTitle(s, all)?.let { parent -> { ForkLineageCaption(parent) } }
 
 @Composable
-private fun MessageItem(
+internal fun MessageItem(
     m: ChatItem,
     // Workflow run bound to a Workflow tool card (issue #106) — null with an old daemon or for other tools
     workflowRun: dev.ccpocket.protocol.WorkflowRun? = null,
@@ -2850,7 +2850,7 @@ internal fun planMarkdownOf(preview: String): String {
  * the same 16dp, for the mirror reason: the reply's copy sits at its end (TurnCopyFooter) and its square reaches 16dp
  * down out of the footer row.
  */
-private fun dev.ccpocket.app.data.ChatPresentation.rhythmExtraAbove(ri: Int): Dp {
+internal fun dev.ccpocket.app.data.ChatPresentation.rhythmExtraAbove(ri: Int): Dp {
     if (ri <= 0) return 0.dp
     fun itemOf(r: ChatRow?) = (r as? ChatRow.Original)?.takeIf { it.groupKey == null }?.let { items.getOrNull(it.sourceIndex) }
     val cur = itemOf(rows.getOrNull(ri))

@@ -2522,4 +2522,19 @@
     <string name="ts_headline_signin">Tailscale-e girişiň.</string>
     <string name="ts_headline_install">Tailscale guruň.</string>
     <string name="ts_login_hint">Linux-da sudo bilen işlediň ýa-da soňra sudo gerek bolmaz ýaly bir gezek sudo tailscale set --operator=$USER işlediň.</string>
+    <string name="thread_loading">Gürrüň açylýar…</string>
+    <string name="thread_empty">Bu gürrüňde görkezmeli habar ýok.</string>
+    <string name="thread_retry">Täzeden synanyş</string>
+    <string name="thread_badge_imported">Import edilen</string>
+    <string name="thread_err_not_found">Bu gürrüň indi kompýuterde ýok.</string>
+    <string name="thread_err_too_large">Bu gürrüň bu ýerde açmak üçin gaty uly.</string>
+    <string name="thread_err_timeout">Kompýuter bu gürrüňi okamaga gaty köp wagt sarp etdi.</string>
+    <string name="thread_err_unreadable">Bu gürrüň okalmady.</string>
+    <string name="thread_held_title">Diňe okamak</string>
+    <string name="thread_held_by">%1$s tarapyndan saklanýar. Şol ýerde dowam et ýa-da boşamagyna garaş.</string>
+    <string name="thread_free_title">Import edilen gürrüň</string>
+    <string name="thread_free_hint">Başga hiç zat ulanmaýar. Dowam et, ony dowam etdirýän agent başlaýar.</string>
+    <string name="thread_continuing">Başlanýar…</string>
+    <string name="thread_continue_failed">Bu gürrüňi dowam etdirip bolmady.</string>
+    <string name="thread_row_held">Diňe okamak · %1$s saklaýar</string>
 </resources>

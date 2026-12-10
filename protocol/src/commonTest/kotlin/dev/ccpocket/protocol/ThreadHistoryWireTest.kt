@@ -36,7 +36,7 @@ class ThreadHistoryWireTest {
         val g = PocketJson.decodeFromString<Envelope>("""{"id":"x","ts":0,"body":{"t":"pocket/threads.get","requestId":"r","agent":"claude","threadId":"t","future":1}}""").body as ThreadTranscriptGet
         assertNull(g.beforeSeq)
         assertEquals(60, g.limit)
-        val h = PocketJson.decodeFromString<HistoryMessage>("""{"role":"TOOL","text":"x"}""")
+        val h = PocketJson.decodeFromString<HistoryMessage>("""{"role":"tool","text":"x"}""")
         assertNull(h.durationSec)
         assertFalse(DaemonInfo().supportsThreadHistory)
     }
