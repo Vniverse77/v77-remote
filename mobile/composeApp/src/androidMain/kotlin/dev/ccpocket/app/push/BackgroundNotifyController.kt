@@ -119,10 +119,14 @@ object BackgroundNotifyController {
         )
     }
 
+    internal fun onServiceStarted() { serviceRunning = true }
+    internal fun onServiceStopped() { serviceRunning = false }
+
     fun uninstall() {
         jobs.forEach { it.cancel() }; jobs = emptyList()
         if (serviceRunning) { runCatching { BackgroundService.stop(appContext) }; serviceRunning = false }
         tracker.reset()
+        postedAgent.clear()
     }
 
     /** All waiting (non-question) approvals on every live link, with each one's deadline when known. */
@@ -269,9 +273,10 @@ object BackgroundNotifyController {
             .setSubText(n.project)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(ctx, NotificationChannels.APPROVALS_CHANNEL_ID, ApprovalNoticeText.PUBLIC_TEXT))
-            .setCategory(Notification.CATEGORY_REMINDER)
+            .setCategory(Notification.CATEGORY_MESSAGE) // a decision somebody is waiting for, not a reminder
             .setContentIntent(body)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true) // a re-post of the same request updates the card, it does not buzz again
             .addAction(action("Allow once", true, 1))
             .addAction(action("Deny", false, 2))
             .also { b ->

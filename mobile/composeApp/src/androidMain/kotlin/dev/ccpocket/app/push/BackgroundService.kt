@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import dev.ccpocket.app.data.SharedRuntime
+import dev.ccpocket.app.secure.initSecureStore
 
 /**
  * Opt-in foreground service that keeps the app process (and with it the E2E link to the paired daemon, which
@@ -27,7 +29,21 @@ class BackgroundService : Service() {
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
             else startForeground(NOTIF_ID, n)
         }.onFailure { stopSelf(); return START_NOT_STICKY }
+        BackgroundNotifyController.onServiceStarted()
+        // START_STICKY restarts this service in a FRESH process after a low-memory kill, with no Activity: nothing
+        // would re-create the link, dial the daemon, or attach the notification watchers, so the ongoing line stayed
+        // on "reconnecting" and approvals / questions never reached the shade. Bring the runtime + relay up from
+        // here (idempotent when an Activity already did it).
+        initSecureStore(applicationContext)
+        if (!BackgroundNotifyPrefs.enabled.value) { stopSelf(); return START_NOT_STICKY }
+        val fleet = SharedRuntime.ensureConnected()
+        BackgroundNotifyController.install(applicationContext, SharedRuntime.scope!!, fleet)
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        BackgroundNotifyController.onServiceStopped()
+        super.onDestroy()
     }
 
     companion object {
