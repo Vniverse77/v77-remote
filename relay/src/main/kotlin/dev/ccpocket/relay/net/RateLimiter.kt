@@ -17,6 +17,7 @@ class RateLimiter(private val clock: () -> Long = System::currentTimeMillis) {
     fun check(key: String, limit: Int, windowMs: Long, lockoutOnBreach: Boolean = false): Boolean {
         val now = clock()
         var allowed = false
+        if (buckets.size >= MAX_BUCKETS && !buckets.containsKey(key)) evict(now)
         buckets.compute(key) { _, cur ->
             val b = cur ?: Bucket(now, 0, 0, 0)
             if (now < b.lockedUntil) {
@@ -58,6 +59,16 @@ class RateLimiter(private val clock: () -> Long = System::currentTimeMillis) {
         val cutoff = clock() - idleMs
         buckets.entries.removeAll { it.value.windowStart < cutoff && it.value.lockedUntil < clock() }
     }
+
+    /** Hard bound on the map (audit H1): drop the stalest unlocked buckets so forged keys cannot grow it forever. */
+    private fun evict(now: Long) {
+        sweep(idleMs = 60_000)
+        if (buckets.size < MAX_BUCKETS) return
+        buckets.entries.filter { it.value.lockedUntil <= now }.sortedBy { it.value.windowStart }
+            .take(MAX_BUCKETS / 10).forEach { buckets.remove(it.key, it.value) }
+    }
+
+    private companion object { const val MAX_BUCKETS = 50_000 }
 
     private fun backoffMs(strikes: Int): Long {
         val mins = minOf(15L, 1L shl (strikes - 1).coerceIn(0, 4))
