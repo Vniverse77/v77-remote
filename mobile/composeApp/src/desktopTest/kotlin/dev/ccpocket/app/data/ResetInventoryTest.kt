@@ -349,6 +349,7 @@ class ResetInventoryTest {
                 .forEach { put(it, "0.4 agent-launch state: per-daemon truth cleared by the same disconnect path (see the agentLaunchVersion block in PocketRepository.disconnect); covered by AgentLaunch tests") }
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
             put("waitingTmux", "empty chat for a just-created session; the wait ends itself and Back clears it")
+            put("waitingTmuxPending", "first message typed into the waiting chat; cleared with the wait")
             put("tmuxWaitJob", "the bounded transcript wait; cancelled by closeWaitingTmux")
             put("tmuxWaitStepMs", "a test hook for the wait interval")
             listOf("uploadAcked", "uploadProgressSeen", "uploadSendDone")

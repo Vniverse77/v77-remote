@@ -2392,5 +2392,5 @@
     <string name="usage_resets_at">Resets at %1$s</string>
     <string name="usage_resets_on">Resets %1$s</string>
     <string name="usage_pace">Heads up. At this pace you will run out around %1$s, before it resets around %2$s.</string>
-    <string name="tmux_waiting_transcript">New session. The conversation appears here as soon as its first message is written.</string>
+    <string name="tmux_waiting_transcript">New session. Write the first message to start.</string>
 </resources>

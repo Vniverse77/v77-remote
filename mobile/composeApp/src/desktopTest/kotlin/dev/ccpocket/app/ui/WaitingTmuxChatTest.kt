@@ -8,6 +8,13 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import dev.ccpocket.app.ui.chat.COMPOSER_SEND_BTN_TAG
+import dev.ccpocket.app.ui.session.WAITING_TMUX_FIELD_TAG
+import dev.ccpocket.app.ui.session.WAITING_TMUX_PENDING_TAG
+import dev.ccpocket.protocol.SendTmux
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import dev.ccpocket.app.advanceFrameAndWait
@@ -69,15 +76,55 @@ class WaitingTmuxChatTest {
     }
 
     @Test
+    fun theFirstMessageGoesToThePaneAndShowsAsAPendingBubbleWhileWaiting() {
+        val r = repo()
+        val sent = mutableListOf<Any>()
+        r.onSendForTest = { sent += it }
+        r.openTmux(fresh)
+        assertTrue(r.sendWaitingTmuxMessage("  hello there "))
+        val end = System.currentTimeMillis() + 3_000
+        while (sent.none { it is SendTmux } && System.currentTimeMillis() < end) Thread.sleep(20)
+        val f = sent.filterIsInstance<SendTmux>().single()
+        assertEquals("t1", f.id); assertEquals("hello there", f.text); assertTrue(f.enter)
+        assertEquals("hello there", r.waitingTmuxPending.value)
+        assertNotNull(r.waitingTmux.value, "still waiting for the transcript")
+        r.receiveForTest(TmuxSessions(listOf(fresh.copy(sessionId = "abc-123"))))
+        val end2 = System.currentTimeMillis() + 5_000
+        while (r.waitingTmux.value != null && System.currentTimeMillis() < end2) Thread.sleep(20)
+        assertNull(r.waitingTmux.value)
+        assertNull(r.waitingTmuxPending.value)
+        r.closeWaitingTmux()
+    }
+
+    @Test
+    fun theComposerSendsTypedTextAndThePendingBubbleAppears() = runComposeUiTest {
+        var got: String? = null
+        val pending = androidx.compose.runtime.mutableStateOf<String?>(null)
+        setContent { PocketTheme(dark = true) { WaitingTmuxContent(fresh, onBack = {}, pending = pending.value, onSend = { got = it; pending.value = it }) } }
+        advanceFrameAndWait()
+        onNodeWithTag(WAITING_TMUX_FIELD_TAG).performTextInput("first one")
+        advanceFrameAndWait()
+        onNodeWithTag(COMPOSER_SEND_BTN_TAG).performClick()
+        advanceFrameAndWait()
+        assertEquals("first one", got)
+        onNodeWithTag(WAITING_TMUX_PENDING_TAG).assertIsDisplayed()
+    }
+
+    @Test
     fun renderScreenshot() {
         val outDir = File(System.getenv("V77_044_SHOTS") ?: return).apply { mkdirs() }
         val scene = ImageComposeScene(width = 780, height = 960, density = Density(2f)) {
             PocketTheme(dark = true) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Tok.base)) { WaitingTmuxContent(fresh, onBack = {}) } }
         }
+        val scene2 = ImageComposeScene(width = 780, height = 960, density = Density(2f)) {
+            PocketTheme(dark = true) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Tok.base)) { WaitingTmuxContent(fresh, onBack = {}, pending = "Add a README to this project") } }
+        }
         try {
+            repeat(4) { Snapshot.sendApplyNotifications(); scene2.render(it * 16_000_000L) }
+            File(outDir, "5b-new-session-composer.png").writeBytes((scene2.render(100_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")).bytes)
             repeat(4) { Snapshot.sendApplyNotifications(); scene.render(it * 16_000_000L) }
             File(outDir, "5-new-session-empty-chat.png").writeBytes((scene.render(100_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")).bytes)
-        } finally { scene.close() }
+        } finally { scene.close(); scene2.close() }
         assertTrue(File(outDir, "5-new-session-empty-chat.png").exists())
     }
 }

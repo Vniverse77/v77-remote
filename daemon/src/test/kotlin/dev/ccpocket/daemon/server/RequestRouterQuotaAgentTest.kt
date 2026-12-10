@@ -1,6 +1,7 @@
 package dev.ccpocket.daemon.server
 
 import dev.ccpocket.daemon.DaemonPrefs
+import dev.ccpocket.daemon.agy.AgyQuotaService
 import dev.ccpocket.daemon.claude.AuthService
 import dev.ccpocket.daemon.claude.ClaudeQuotaService
 import dev.ccpocket.daemon.codex.CodexQuotaService
@@ -57,6 +58,7 @@ class RequestRouterQuotaAgentTest {
     private fun router(
         scope: CoroutineScope,
         codexInstalled: Boolean = true,
+        agyInstalled: Boolean = false,
     ): RequestRouter {
         val tmp = Files.createTempDirectory("ccp-router-quota").toFile()
         return RequestRouter(
@@ -84,15 +86,25 @@ class RequestRouterQuotaAgentTest {
                 binary = { if (codexInstalled) Path.of("/nonexistent/codex") else null },
                 transport = { CodexQuotaService.AppServerOutcome.Result(codexBody) },
             ),
+            // hermetic: never runs the real `agy` binary
+            agyQuota = AgyQuotaService(
+                binary = { if (agyInstalled) Path.of("/nonexistent/agy") else null },
+                run = { agyBody },
+            ),
         )
     }
+
+    private val agyBody = """
+        {"command":{"data":{"groups":[{"name":"Gemini","buckets":[{"window":"5h","remaining_fraction":0.75,"reset_time":"2026-12-10T10:00:00Z"}]}]}}}
+    """.trimIndent()
 
     private fun reply(
         frame: ClaudeQuotaGet,
         origin: String? = null,
+        agyInstalled: Boolean = false,
     ): ClaudeQuota? = runBlocking {
         val got = CompletableDeferred<ClaudeQuota>()
-        router(CoroutineScope(Dispatchers.Default)).handle(
+        router(CoroutineScope(Dispatchers.Default), agyInstalled = agyInstalled).handle(
             frame,
             { f -> if (f is ClaudeQuota) got.complete(f) },
             origin = origin,
@@ -138,6 +150,14 @@ class RequestRouterQuotaAgentTest {
     }
 
     @Test
+    fun an_agy_request_reads_the_injected_agy_usage_when_installed() {
+        val r = reply(ClaudeQuotaGet(agent = AgentKind.AGY), agyInstalled = true)!!
+        assertEquals(AgentKind.AGY, r.agent)
+        assertEquals(CLAUDE_QUOTA_OK, r.status)
+        assertEquals(25, r.limits.single().percent)
+    }
+
+    @Test
     fun the_reply_label_is_the_DECODED_request_value_not_the_services_own_idea_of_itself() {
         // The Codex service tags its own readings CODEX. What goes out is the request's agent, so that a
         // future request for an agent this daemon coerces to CLAUDE comes back labelled claude — visibly
@@ -170,6 +190,8 @@ class RequestRouterQuotaAgentTest {
 
         val without = withTimeout(10_000) { router(scope, codexInstalled = false).quotaAgentWires() }
         assertEquals(listOf("claude"), without)
+        val withAgy = withTimeout(10_000) { router(scope, codexInstalled = true, agyInstalled = true).quotaAgentWires() }
+        assertEquals(listOf("claude", "codex", "agy"), withAgy)
         assertFalse("codex" in without, "advertising codex on a machine without it invites an unanswerable request")
     }
 }
