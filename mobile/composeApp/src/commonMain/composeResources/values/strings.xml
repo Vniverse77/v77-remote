@@ -440,7 +440,7 @@
     <string name="ctx_window_for">Window for %1$s</string>
     <string name="ctx_save_for_model">Save for this model</string>
     <string name="text_size_section">TEXT SIZE</string>
-    <string name="text_size_sample">Sample message text — 示例 123</string>
+    <string name="text_size_sample">Sample message text — 123</string>
     <string name="appearance_section">APPEARANCE</string>
     <string name="appearance_system">System</string>
     <string name="appearance_light">Light</string>
@@ -609,7 +609,7 @@
     <string name="qa_files">Files</string>
     <string name="files_title">Files</string>
     <string name="files_empty">This session hasn't changed any files yet.</string>
-    <!-- ── files browser: 变更 / 全部 dual view ──────────────────── -->
+    <!-- ── files browser: Changed / All dual view ──────────────────── -->
     <string name="files_changes_note">%1$d changed</string>
     <string name="files_view_changes">Changed</string>
     <string name="files_view_all">All</string>

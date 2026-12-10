@@ -440,7 +440,7 @@
     <string name="ctx_window_for">%1$s için pencere</string>
     <string name="ctx_save_for_model">Bu model için kaydet</string>
     <string name="text_size_section">YAZI BOYUTU</string>
-    <string name="text_size_sample">Örnek mesaj metni — 示例 123</string>
+    <string name="text_size_sample">Örnek mesaj metni — 123</string>
     <string name="appearance_section">GÖRÜNÜM</string>
     <string name="appearance_system">Sistem</string>
     <string name="appearance_light">Açık</string>
@@ -610,7 +610,7 @@
     <string name="qa_files">Dosyalar</string>
     <string name="files_title">Dosyalar</string>
     <string name="files_empty">Bu oturum henüz hiçbir dosyayı değiştirmedi.</string>
-    <!-- ── files browser: 变更 / 全部 dual view ──────────────────── -->
+    <!-- ── files browser: Changed / All dual view ──────────────────── -->
     <string name="files_changes_note">%1$d değişti</string>
     <string name="files_view_changes">Değişenler</string>
     <string name="files_view_all">Tümü</string>

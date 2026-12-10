@@ -440,7 +440,7 @@
     <string name="ctx_window_for">%1$s üçin penjire</string>
     <string name="ctx_save_for_model">Bu model üçin sakla</string>
     <string name="text_size_section">TEKST ÖLÇEGI</string>
-    <string name="text_size_sample">Nusga habar teksti — 示例 123</string>
+    <string name="text_size_sample">Nusga habar teksti — 123</string>
     <string name="appearance_section">GÖRNÜŞ</string>
     <string name="appearance_system">Ulgam</string>
     <string name="appearance_light">Ýagty</string>
@@ -610,7 +610,7 @@
     <string name="qa_files">Faýllar</string>
     <string name="files_title">Faýllar</string>
     <string name="files_empty">Bu sessiýa entek hiç bir faýly üýtgetmedi.</string>
-    <!-- ── files browser: 变更 / 全部 dual view ──────────────────── -->
+    <!-- ── files browser: Changed / All dual view ──────────────────── -->
     <string name="files_changes_note">%1$d üýtgedi</string>
     <string name="files_view_changes">Üýtgän</string>
     <string name="files_view_all">Hemmesi</string>
