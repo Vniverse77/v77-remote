@@ -37,6 +37,9 @@ data class TmuxSession(
     /** Parsed live state (model, effort, mode, busy, context usage, open dialog), or null when the pane is not
      *  a known agent (or an older daemon). Refreshed on every list and every [TmuxScreen]. */
     val state: TmuxAgentState? = null,
+    /** tmux's own last-activity time of the session (epoch millis, `#{session_activity}`), or null on an older
+     *  daemon. The phone's relative time ("now", "5m") reads this, never a project folder's modified time. */
+    val activityEpochMs: Long? = null,
 )
 
 /** Canonical mode ids used by [TmuxAgentState.mode] / [TmuxAgentState.modes] / [SetTmuxMode.mode]. */

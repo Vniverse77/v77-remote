@@ -2396,4 +2396,10 @@
     <string name="usage_resets_on">Sıfırlanma: %1$s</string>
     <string name="usage_pace">Dikkat. Bu hızla %1$s civarında biter, sıfırlanmadan (%2$s) önce.</string>
     <string name="tmux_waiting_transcript">Yeni oturum. Başlamak için ilk mesajı yaz.</string>
+    <string name="agent_card_open_page">Resmi sayfayı aç</string>
+    <string name="agent_card_open_page_caption">Sayfayı tarayıcıda aç, kurulum adımlarını izle, sonra Yenile\'ye bas.</string>
+    <string name="agent_install_official_script">Resmi betik</string>
+    <string name="agent_install_npm">npm</string>
+    <string name="agent_install_arch">Arch (AUR)</string>
+    <string name="agent_install_official_page">Resmi sayfa</string>
 </resources>

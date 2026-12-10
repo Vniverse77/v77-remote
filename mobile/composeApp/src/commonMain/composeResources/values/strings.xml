@@ -2393,4 +2393,10 @@
     <string name="usage_resets_on">Resets %1$s</string>
     <string name="usage_pace">Heads up. At this pace you will run out around %1$s, before it resets around %2$s.</string>
     <string name="tmux_waiting_transcript">New session. Write the first message to start.</string>
+    <string name="agent_card_open_page">Open the official page</string>
+    <string name="agent_card_open_page_caption">Open this page in a browser, follow the install steps, then press Refresh.</string>
+    <string name="agent_install_official_script">Official script</string>
+    <string name="agent_install_npm">npm</string>
+    <string name="agent_install_arch">Arch (AUR)</string>
+    <string name="agent_install_official_page">Official page</string>
 </resources>

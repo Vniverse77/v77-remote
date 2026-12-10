@@ -488,6 +488,9 @@ fun ToolTurnBand(
     statusSlot: (@Composable () -> Unit)? = null,
     /** Tool result text shown when the band is expanded. */
     output: String? = null,
+    /** false for the sole member of an opened fold: the fold's own header already names the tool, so the
+     *  member shows only its outcome, its full payload and its output (no second "Bash <command>" header). */
+    showToolChip: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth()) {
         if (framed) Hairline()
@@ -497,8 +500,8 @@ fun ToolTurnBand(
                 .padding(vertical = if (framed) 11.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(Metric.gapS),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
+            if (showToolChip || statusSlot != null || status != null || unknownOutcome) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (showToolChip) Text(
                     tool, color = Tok.tx, style = TypeRole.captionMono.merge(tightCenter(TypeRole.captionMono.fontSize)).copy(letterSpacing = 0.sp), fontWeight = FontWeight.Medium,
                     modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Tok.raised)
                         .padding(horizontal = 7.dp, vertical = 5.dp),

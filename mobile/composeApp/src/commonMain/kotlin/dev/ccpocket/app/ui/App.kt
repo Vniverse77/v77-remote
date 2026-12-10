@@ -1811,6 +1811,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     onOpenVideo = { videoViewer = it },
                                     onTightenAutoRun = repo::tightenAutoRun,
                                     inProcessBlock = true,
+                                    processSingle = (shown.rows.firstOrNull { it is ChatRow.ProcessGroup && it.groupKey == orig.groupKey } as? ChatRow.ProcessGroup)
+                                        ?.sourceIndices?.count() == 1,
                                     processStep = shown.stepState(mi),
                                 )
                             }
@@ -2601,6 +2603,8 @@ internal fun MessageItem(
     // a member of an opened process fold (Tool Process Live v1): drawn inside the fold's card, whose header is
     // its label and whose hairlines are its rules — so no "Tool" source label and an unframed band
     inProcessBlock: Boolean = false,
+    /** The opened fold this member sits in holds exactly this one step (its header already shows the tool). */
+    processSingle: Boolean = false,
     // …and the fold's verdict on a tool member, so the band says "No result" exactly when the header counts it so
     processStep: dev.ccpocket.app.data.StepState? = null,
     // voice memo → tasks: a batch is sending into this chat right now — what a still-pending memo bubble means
@@ -2726,7 +2730,7 @@ internal fun MessageItem(
             WorkflowCard(workflowRun) { onOpenWorkflow(workflowRun.runId) }
         } else if (isSubagentTool(m.tool)) SubagentCard(m) else {
             val isPlan = m.tool == "ExitPlanMode" || m.tool == "exit_plan_mode"
-            var expanded by remember(m) { mutableStateOf(isPlan) } // plans read open by default (issue #10)
+            var expanded by remember(m) { mutableStateOf(isPlan || (inProcessBlock && processSingle)) } // plans read open by default (issue #10)
             // read-doc-inline handoff (Component 2): a Write/Edit tool card carries the written file's path as
             // its preview (ToolMeta tilde-abbreviates it) — render that path as an openable chip so a tap opens
             // the file in the viewer, while the rest of the card keeps its expand/collapse. Only for file-path
@@ -2737,6 +2741,7 @@ internal fun MessageItem(
                 if (toolSourceLabeled && !inProcessBlock && !isPlan) TurnSourceLabel(stringResource(Res.string.chat_src_tool), Modifier.padding(bottom = 7.dp))
                 ToolTurnBand(
                     framed = !inProcessBlock,
+                    showToolChip = !(inProcessBlock && processSingle),
                     unknownOutcome = processStep == dev.ccpocket.app.data.StepState.UNKNOWN,
                     // the real tool token, verbatim — "Plan" is the one rename, because that is what
                     // ExitPlanMode's payload actually is

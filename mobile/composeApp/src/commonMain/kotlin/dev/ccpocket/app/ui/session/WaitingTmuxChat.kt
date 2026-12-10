@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -88,7 +91,10 @@ internal fun WaitingTmuxContent(
         }
         val pill = RoundedCornerShape(16.dp)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = 8.dp)
+            // the app root pads only top/sides/IME, so this bottom-docked composer owns the nav-bar inset
+            // (like the chat composer); with the keyboard up the root's imePadding has consumed it -> zero
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = Space.gutter, vertical = 8.dp)
                 .clip(pill).background(Tok.surface).border(1.dp, Tok.hair, pill)
                 .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
