@@ -1,6 +1,8 @@
 package dev.ccpocket.app.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import dev.ccpocket.app.SessionRoute
 import dev.ccpocket.app.data.PocketRepository
@@ -83,7 +85,10 @@ class ConsentGatedLaunchTest {
         waitForIdle()
 
         assertTrue(TelEvent.AppLaunch in events(), "app_launch goes out once the user agreed")
-        assertTrue(TelEvent.PairStarted in events(), "the parked link is handled after consent")
+        assertTrue(TelEvent.PairStarted !in events(), "a pairing link never redeems on sight, even after consent")
+        onNodeWithTag("pair-confirm-accept").performClick()
+        waitForIdle()
+        assertTrue(TelEvent.PairStarted in events(), "the parked link is handled once the user confirms")
         assertNull(links.value)
         assertEquals(b.accountId, r.paired.value?.accountId)
         assertEquals(listOf(b.accountId), dials)
@@ -116,6 +121,31 @@ class ConsentGatedLaunchTest {
 
         assertEquals(TelEvent.AppLaunch, events().first(), "app_launch first, as before")
         assertNull(links.value)
+        assertNull(r.paired.value, "an OS-delivered pairing link waits for the user's confirmation")
+        onNodeWithTag("pair-confirm-accept").performClick()
+        waitForIdle()
         assertEquals(b.accountId, r.paired.value?.accountId)
+    }
+
+    @Test
+    fun cancellingTheConfirmationPairsNothing() = runComposeUiTest {
+        val r = repo(consented = true)
+        val links = MutableStateFlow<String?>(pairLink)
+        setContent { ConsentGatedLaunchEffects(r, links, MutableStateFlow(null)) }
+        waitForIdle()
+        onNodeWithTag("pair-confirm-cancel").performClick()
+        waitForIdle()
+        assertNull(r.paired.value)
+        assertTrue(TelEvent.PairStarted !in events())
+        assertTrue(dials.isEmpty())
+    }
+
+    @Test
+    fun theConfirmationNamesTheRelayHost() {
+        assertEquals("127.0.0.1:9", dev.ccpocket.app.pairing.pairingConfirmTarget(pairLink))
+        assertEquals("127.0.0.1:9", dev.ccpocket.app.pairing.pairingConfirmTarget(pairLink.replace("ccpocket://", "v77remote://")))
+        assertEquals("", dev.ccpocket.app.pairing.pairingConfirmTarget("ccpocket://pair?code=123456"))
+        assertNull(dev.ccpocket.app.pairing.pairingConfirmTarget("ccpocket://session?wd=%2Fw&sid=s1"))
+        assertNull(dev.ccpocket.app.pairing.pairingConfirmTarget("ccpocket://handoff?id=1"))
     }
 }

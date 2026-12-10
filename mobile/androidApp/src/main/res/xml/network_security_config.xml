@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cleartext is off for everything that goes through the Android platform stack (WebView, HttpURLConnection,
+  OkHttp, downloads). The relay/daemon links (ws:// to a Tailscale or LAN host) run on Ktor CIO raw sockets,
+  which this policy does not govern; they are restricted to tailnet hosts in code (RelayEndpoint.requireTailnet)
+  and carry their own Noise/AES-GCM end-to-end encryption. A per-range allow-list is not expressible here
+  anyway: network-security-config matches host names, not 100.64.0.0/10 or 192.168.0.0/16.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

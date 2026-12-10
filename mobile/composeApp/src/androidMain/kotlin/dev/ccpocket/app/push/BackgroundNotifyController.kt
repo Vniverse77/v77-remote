@@ -219,14 +219,16 @@ object BackgroundNotifyController {
         // keep the first two and the LAST one so Deny/No is always reachable from the notification.
         val shown = if (e.options.size <= 3) e.options else listOf(e.options[0], e.options[1], e.options.last())
         shown.forEach { o ->
-            val pi = PendingIntent.getBroadcast(
+            // Android 8-11 cannot require unlock for an action (setAuthenticationRequired is API 31+): a tap on the
+            // lock screen would answer a shell-permission prompt without unlocking, so there the button only opens the app.
+            val pi = if (Build.VERSION.SDK_INT >= 31) PendingIntent.getBroadcast(
                 ctx, rc * 31 + o.index,
                 Intent(TmuxAnswerReceiver.ACTION).setComponent(ComponentName(ctx.packageName, TmuxAnswerReceiver::class.java.name))
                     .putExtra(TmuxAnswerReceiver.EXTRA_ACCOUNT, accountId)
                     .putExtra(TmuxAnswerReceiver.EXTRA_ID, e.id)
                     .putExtra(TmuxAnswerReceiver.EXTRA_INDEX, o.index),
                 flags,
-            )
+            ) else body
             b.addAction(
                 Notification.Action.Builder(Icon.createWithResource(ctx, smallIcon(ctx)), shortLabel(o.label), pi)
                     .also { if (Build.VERSION.SDK_INT >= 31) it.setAuthenticationRequired(true) }.build(),

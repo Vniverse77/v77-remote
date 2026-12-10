@@ -150,3 +150,19 @@ private fun pctDecode(s: String): String {
     flush()
     return out.toString()
 }
+
+/**
+ * What an OS-delivered link would pair this phone with, for the confirmation dialog: the relay host of a full
+ * pairing link, or "" for the 6-digit code form (no host is named in the link). Null when [raw] is not a
+ * pairing link at all, i.e. nothing that needs the user's consent. Never throws.
+ */
+fun pairingConfirmTarget(raw: String): String? = when (val l = parseIncomingLink(canonicalLinkScheme(raw))) {
+    is IncomingLink.Code -> ""
+    is IncomingLink.Pair -> Pairing.parse(l.url)?.relay
+        ?.let(::pctDecode)
+        ?.substringAfter("://")
+        ?.substringBefore('/')
+        ?.takeIf { it.isNotBlank() }
+        ?: ""
+    else -> null
+}

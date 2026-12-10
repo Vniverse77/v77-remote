@@ -2373,4 +2373,9 @@
     <string name="thread_continuing">Starting…</string>
     <string name="thread_continue_failed">Could not continue this conversation.</string>
     <string name="thread_row_held">Read-only · held by %1$s</string>
+    <string name="pair_confirm_title">Pair with this computer?</string>
+    <string name="pair_confirm_body">A link wants to pair this phone with %1$s. Only continue if you started this yourself, for example by scanning the QR code from your own computer.</string>
+    <string name="pair_confirm_body_code">A link wants to pair this phone using a 6-digit code. Only continue if you started this yourself.</string>
+    <string name="pair_confirm_accept">Pair</string>
+    <string name="pair_confirm_cancel">Cancel</string>
 </resources>

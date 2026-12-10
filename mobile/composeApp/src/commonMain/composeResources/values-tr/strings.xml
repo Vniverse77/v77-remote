@@ -2376,4 +2376,9 @@
     <string name="thread_continuing">Başlatılıyor…</string>
     <string name="thread_continue_failed">Bu konuşma sürdürülemedi.</string>
     <string name="thread_row_held">Salt okunur · %1$s tutuyor</string>
+    <string name="pair_confirm_title">Bu bilgisayarla eşleşilsin mi?</string>
+    <string name="pair_confirm_body">Bir bağlantı bu telefonu %1$s ile eşleştirmek istiyor. Yalnızca bunu kendin başlattıysan, örneğin kendi bilgisayarındaki QR kodu okutarak, devam et.</string>
+    <string name="pair_confirm_body_code">Bir bağlantı bu telefonu 6 haneli kodla eşleştirmek istiyor. Yalnızca bunu kendin başlattıysan devam et.</string>
+    <string name="pair_confirm_accept">Eşleştir</string>
+    <string name="pair_confirm_cancel">İptal</string>
 </resources>

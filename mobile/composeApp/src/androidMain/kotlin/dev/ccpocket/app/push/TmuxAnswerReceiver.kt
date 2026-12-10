@@ -16,6 +16,8 @@ class TmuxAnswerReceiver : BroadcastReceiver() {
         val accountId = intent.getStringExtra(EXTRA_ACCOUNT) ?: return
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         val index = intent.getIntExtra(EXTRA_INDEX, -1).takeIf { it >= 0 } ?: return
+        // App Lock on: never answer from the shade (any option may approve); the app's gate asks for the unlock first.
+        if (ActionGate.appLockEnabled(context)) { BackgroundNotifyController.openApp(context); return }
         val repo = FleetRuntime.coordinator?.repoFor(accountId)
         if (repo != null && repo.connected.value && repo.tmuxDialogEvents.containsKey(id)) {
             repo.chooseTmuxOption(id, index)
