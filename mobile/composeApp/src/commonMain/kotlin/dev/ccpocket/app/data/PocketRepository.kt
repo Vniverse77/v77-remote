@@ -363,6 +363,8 @@ internal const val NEW_SESSION_NOTICE_MS = 4_000L
 /** A just-created session's empty chat re-reads the session list this often, at most this many times (~3 min). */
 internal const val TMUX_WAIT_STEP_MS = 2_000L
 internal const val TMUX_WAIT_STEPS = 90
+/** How long the first line waits for the agent prompt before it is sent anyway. */
+internal const val TMUX_PROMPT_TIMEOUT_MS = 20_000L
 
 /** `target` of new_session_entry / new_session_result: the chat header's "+" — the one entry that reports them. */
 internal const val NEW_SESSION_FROM_HEADER = "header"
@@ -1639,37 +1641,82 @@ class PocketRepository(
     private var tmuxWaitJob: kotlinx.coroutines.Job? = null
     internal var tmuxWaitStepMs = TMUX_WAIT_STEP_MS // a test shortens it
 
+    /** True once the wait ran out with no transcript: the screen says so and offers [retryWaitingTmux]. */
+    val waitingTmuxTimedOut = mutableStateOf(false)
+    /** Text typed into the waiting chat that is not yet in the pane: it is sent once the agent shows its prompt. */
+    private var waitingTmuxQueued: String? = null
+
     /** Leave the empty "waiting" chat (its Back button). */
-    fun closeWaitingTmux() { waitingTmux.value = null; waitingTmuxPending.value = null; tmuxWaitJob?.cancel(); tmuxWaitJob = null }
+    fun closeWaitingTmux() {
+        waitingTmux.value = null; waitingTmuxPending.value = null; waitingTmuxQueued = null; waitingTmuxTimedOut.value = false
+        tmuxWaitJob?.cancel(); tmuxWaitJob = null
+    }
 
     /** The first message typed into the waiting chat: shown as a pending user bubble until the transcript takes over. */
     val waitingTmuxPending = mutableStateOf<String?>(null)
 
-    /** Deliver the first message to the waiting session's tmux pane; the wait loop keeps running. */
+    /** Is the session's pane at the agent's prompt (parsed state known, no dialog open, not mid-turn)? */
+    private fun tmuxPromptReady(id: String): Boolean {
+        val st = tmuxStateFor(id) ?: return false
+        return st.dialog == null && !st.busy
+    }
+
+    /** Send the queued first line once the pane is ready; after [TMUX_PROMPT_TIMEOUT_MS] send it anyway unless a
+     *  dialog is open (the daemon refuses typing into a dialog, so it stays queued for the retry). */
+    private fun flushWaitingQueue(waitedMs: Long) {
+        val s = waitingTmux.value ?: return
+        val q = waitingTmuxQueued ?: return
+        val st = tmuxStateFor(s.id)
+        val ready = tmuxPromptReady(s.id) || (waitedMs >= TMUX_PROMPT_TIMEOUT_MS && st?.dialog == null)
+        if (!ready) return
+        waitingTmuxQueued = null
+        sendTmux(s.id, text = q, enter = true)
+    }
+
+    /** Deliver the first message to the waiting session's tmux pane (now when its prompt is up, else as soon as it is); the wait loop keeps running. */
     fun sendWaitingTmuxMessage(text: String): Boolean {
-        val s = waitingTmux.value ?: return false
+        waitingTmux.value ?: return false
         val t = text.trim()
         if (t.isEmpty()) return false
-        waitingTmuxPending.value = t
-        sendTmux(s.id, text = t, enter = true)
+        waitingTmuxQueued = waitingTmuxQueued?.let { "$it\n$t" } ?: t
+        waitingTmuxPending.value = waitingTmuxQueued
+        flushWaitingQueue(0)
+        return true
+    }
+
+    /** Timed out on the waiting screen: look again for another full wait. */
+    fun retryWaitingTmux() { waitingTmux.value?.let { waitForTmuxTranscript(it) } }
+
+    /** The session now has its conversation id: leave the waiting chat and open the real one. */
+    private fun openWaitingIfReady(): Boolean {
+        val s = waitingTmux.value ?: return false
+        val ready = tmuxSessions.firstOrNull { it.id == s.id && it.sessionId != null } ?: return false
+        waitingTmux.value = null; waitingTmuxPending.value = null; waitingTmuxQueued = null; waitingTmuxTimedOut.value = false
+        openTmux(ready)
         return true
     }
 
     /** Show [s] as an empty chat and re-read the session list every [TMUX_WAIT_STEP_MS] (a bounded loop that
-     *  ends by itself) until the transcript appears; then open it normally. */
+     *  ends by itself) until the transcript appears; then open it normally. When the loop runs out the screen
+     *  says so with a retry, and a later list that carries the conversation id still opens it. */
     private fun waitForTmuxTranscript(s: dev.ccpocket.protocol.TmuxSession) {
         tmuxUnresolved.value = null
-        if (waitingTmux.value?.id != s.id) waitingTmuxPending.value = null
+        if (waitingTmux.value?.id != s.id) { waitingTmuxPending.value = null; waitingTmuxQueued = null }
+        waitingTmuxTimedOut.value = false
         waitingTmux.value = s
         tmuxWaitJob?.cancel()
         tmuxWaitJob = scope.launch {
+            var waited = 0L
             repeat(TMUX_WAIT_STEPS) {
                 if (waitingTmux.value?.id != s.id) return@launch
                 refreshTmux()
+                readTmux(s.id, 5)
                 delay(tmuxWaitStepMs)
-                val ready = tmuxSessions.firstOrNull { it.id == s.id && it.sessionId != null }
-                if (ready != null) { waitingTmux.value = null; waitingTmuxPending.value = null; openTmux(ready); return@launch }
+                waited += tmuxWaitStepMs
+                if (openWaitingIfReady()) return@launch
+                flushWaitingQueue(waited)
             }
+            if (waitingTmux.value?.id == s.id) waitingTmuxTimedOut.value = true
         }
     }
 
@@ -4550,6 +4597,8 @@ class PocketRepository(
                 f.items.forEach { s ->
                     s.state?.let { st -> if (tmuxLiveStates[s.id] != st) tmuxLiveStates[s.id] = st }
                 }
+                // a session that was waiting (even after the wait timed out) opens the moment its id shows up
+                openWaitingIfReady()
             }
             is AgentBinaryResult -> {
                 if (f.ok) agentBinaryError.remove(f.agent) else agentBinaryError[f.agent] = f.error ?: "failed"

@@ -2396,6 +2396,7 @@
     <string name="usage_resets_on">Täzelenýär: %1$s</string>
     <string name="usage_pace">Üns beriň. Şu tizlikde %1$s töweregi gutarar, täzelenmezden (%2$s) öň.</string>
     <string name="tmux_waiting_transcript">Täze sessiýa. Başlamak üçin ilkinji habary ýaz.</string>
+    <string name="tmux_waiting_timeout">Sessiýa wagtynda başlamady. Kompýuterde barla, soň ýene synanyş.</string>
     <string name="agent_card_open_page">Resmi sahypany aç</string>
     <string name="agent_card_open_page_caption">Sahypany brauzerde aç, gurnama ädimlerini ýerine ýetir, soňra Täzele düwmesine bas.</string>
     <string name="agent_install_official_script">Resmi skript</string>

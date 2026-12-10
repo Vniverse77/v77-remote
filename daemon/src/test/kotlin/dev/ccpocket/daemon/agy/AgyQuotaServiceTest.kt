@@ -36,4 +36,22 @@ class AgyQuotaServiceTest {
         assertEquals(CLAUDE_QUOTA_HTTP, AgyQuotaService.parse("not json", 1L).status)
         assertEquals(CLAUDE_QUOTA_HTTP, AgyQuotaService.parse("""{"command":{"data":{"groups":[]}}}""", 1L).status)
     }
+
+    @Test fun nonFiniteNumbersNeverCrashTheParser() {
+        val body = """{"command":{"data":{"groups":[{"name":"A","buckets":[{"window":"weekly","remaining_fraction":"NaN"},{"window":"5h","remaining_fraction":"Infinity"},{"window":"weekly","remaining_fraction":7}]}]}}}"""
+        val q = AgyQuotaService.parse(body, 1L)
+        assertEquals(CLAUDE_QUOTA_OK, q.status)
+        assertEquals(1, q.limits.size)
+        assertEquals(0, q.limits.single().percent)
+    }
+
+    @Test fun anEndlessSilentOrNoisyProcessTimesOutInsteadOfBlocking() {
+        val dir = java.nio.file.Files.createTempDirectory("agyq")
+        val noisy = dir.resolve("agy-noisy").also { java.nio.file.Files.writeString(it, "#!/bin/sh\nexec yes xxxxxxxx\n"); it.toFile().setExecutable(true) }
+        val silent = dir.resolve("agy-silent").also { java.nio.file.Files.writeString(it, "#!/bin/sh\nexec sleep 30\n"); it.toFile().setExecutable(true) }
+        val t0 = System.currentTimeMillis()
+        assertNull(AgyQuotaService.runUsage(noisy, 1))
+        assertNull(AgyQuotaService.runUsage(silent, 1))
+        assertEquals(true, System.currentTimeMillis() - t0 < 10_000)
+    }
 }

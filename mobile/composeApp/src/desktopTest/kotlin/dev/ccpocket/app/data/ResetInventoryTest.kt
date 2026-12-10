@@ -350,6 +350,8 @@ class ResetInventoryTest {
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
             put("waitingTmux", "empty chat for a just-created session; the wait ends itself and Back clears it")
             put("waitingTmuxPending", "first message typed into the waiting chat; cleared with the wait")
+            put("waitingTmuxTimedOut", "the wait ran out (retry shown); cleared with the wait")
+            put("waitingTmuxQueued", "first line not yet in the pane; cleared with the wait")
             put("tmuxWaitJob", "the bounded transcript wait; cancelled by closeWaitingTmux")
             put("tmuxWaitStepMs", "a test hook for the wait interval")
             listOf("uploadAcked", "uploadProgressSeen", "uploadSendDone")

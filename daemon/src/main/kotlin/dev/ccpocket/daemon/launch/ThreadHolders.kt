@@ -66,10 +66,8 @@ class ThreadHolders(
     companion object {
         /** Does [p] run [agent] on conversation [id]? Exact argv tokens only: an id inside a longer word never matches. */
         internal fun matches(agent: String, id: String, p: Proc): Boolean {
-            val argv = (listOf(p.command) + p.args)
-            // path SEGMENTS, so `.../share/claude/versions/2.1.5` (the native binary) and `node .../bin/claude` both count
-            val isAgent = argv.take(3).any { a -> a.replace('\\', '/').lowercase().split('/').any { it == agent || it == "$agent.exe" } }
-            if (!isAgent) return false
+            // the shared matcher (same rule as the tmux pane probe): native binary, npm cli.js, bin shim; not any script named like an agent
+            if (AgentProcess.nameOf(listOf(p.command) + p.args) != agent) return false
             for ((i, a) in p.args.withIndex()) {
                 val next = p.args.getOrNull(i + 1)
                 when (agent) {

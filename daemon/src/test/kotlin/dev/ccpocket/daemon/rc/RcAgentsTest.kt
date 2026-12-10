@@ -295,4 +295,22 @@ class RcAgentsTest {
         val bad = env.copy(binaryOverride = { File(other, "gone").path })
         assertFalse(RcAgentManager(bad) {}.add("claude", "ov", tmp.path, dryRun = true))
     }
+
+    @Test
+    fun validBinary_rejects_path_injection_versioned_real_paths_and_writable_parents() {
+        val d = java.nio.file.Files.createTempDirectory("vb").toFile()
+        fun exe(f: File) = f.apply { parentFile.mkdirs(); writeText("#!/bin/sh\n"); setExecutable(true) }
+        val ok = exe(File(d, "good/claude"))
+        assertTrue(RcAgents.validBinary(ok.path))
+        assertFalse(RcAgents.validBinary(exe(File(d, "a:b/claude")).path), "colon injects into PATH")
+        // symlink whose REAL path is a versioned binary
+        val real = exe(File(d, "share/versions/2.1.5"))
+        val link = File(d, "bin/claude").also { it.parentFile.mkdirs(); java.nio.file.Files.createSymbolicLink(it.toPath(), real.toPath()) }
+        assertFalse(RcAgents.validBinary(link.path))
+        // world-writable parent
+        val ww = exe(File(d, "ww/claude"))
+        java.nio.file.Files.setPosixFilePermissions(ww.parentFile.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString("rwxrwxrwx"))
+        assertFalse(RcAgents.validBinary(ww.path))
+        d.deleteRecursively()
+    }
 }

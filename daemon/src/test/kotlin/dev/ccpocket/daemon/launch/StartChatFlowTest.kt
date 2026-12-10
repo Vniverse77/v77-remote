@@ -153,5 +153,22 @@ done
         assertEquals("codex", TmuxService.agentNameOf(listOf("node", "/x/bin/codex", "resume", "i")))
         assertNull(TmuxService.agentNameOf(listOf("bash", "/home/u/.config/v77-remote/agents/demo.sh")))
         assertNull(TmuxService.agentNameOf(listOf("vim", "claude")))
+        // an arbitrary script that merely carries the name is NOT an agent
+        assertNull(TmuxService.agentNameOf(listOf("node", "/tmp/claude.js", "--resume", "i")))
+        assertNull(TmuxService.agentNameOf(listOf("node", "/tmp/claude", "--resume", "i")))
+        assertNull(TmuxService.agentNameOf(listOf("python3", "/home/u/proj/codex.py")))
+    }
+
+    @Test
+    fun resolveHosted_never_copies_the_config_id_onto_another_agent() {
+        val cfg = dev.ccpocket.daemon.rc.RcAgentConfig("n", "claude", "/home/u/p", "v77-n", "n", sessionId = "cfgid1234", started = true)
+        val svc = TmuxService(rcAgents = { listOf(cfg) })
+        val probed = TmuxService.Hosted("codex", null, "/home/u/q")
+        val h = svc.resolveHosted("v77-n", "n", "/home/u/z", probed)!!
+        assertEquals("codex", h.agent); assertNull(h.sessionId); assertEquals("/home/u/q", h.workdir)
+        // same agent still completes from the config (agy has no transcript check)
+        val agyCfg = cfg.copy(agent = "agy")
+        val h2 = TmuxService(rcAgents = { listOf(agyCfg) }).resolveHosted("v77-n", "n", null, TmuxService.Hosted("agy", null, null))!!
+        assertEquals("cfgid1234", h2.sessionId)
     }
 }

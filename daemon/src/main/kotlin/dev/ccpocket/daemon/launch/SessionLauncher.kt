@@ -38,6 +38,10 @@ class SessionLauncher(
     private val fallbackId: () -> String = { UUID.randomUUID().toString().take(8) },
     /** Resume guard (phase 3B): a conversation another process or RC agent holds is never resumed a second time. */
     private val holders: ThreadHolders = ThreadHolders(),
+    /** Does a live process under pane pid [Long] run [agent] on conversation [id]? Injectable for tests. */
+    private val paneRuns: (Long, String, String) -> Boolean = ::paneRunsConversation,
+    /** A freshly started pane spends a moment in its wrapper before the agent process exists: wait this long for it. */
+    private val paneGraceMs: Long = 3_000,
 ) {
     private val inflight = Semaphore(MAX_INFLIGHT_STARTS)
     private val addLock = ReentrantLock()
@@ -150,8 +154,19 @@ class SessionLauncher(
         val name = holders.pinnedAgent(agent, id) ?: return null
         val env = envFactory()
         val cfg = RcAgentManager(env) { }.load(name) ?: return null
-        val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
-        return if (up) "${cfg.socket}:${cfg.session}" else null
+        val tmuxBin = RcAgents.which("tmux", env.path) ?: "tmux"
+        val up = env.exec.run(listOf(tmuxBin, "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
+        if (!up) return null
+        // a pinned config + a tmux session is not proof: the agent may have died, leaving a bare shell. Require a
+        // live descendant of the pane that is this agent on this conversation.
+        val pid = env.exec.run(listOf(tmuxBin, "-L", cfg.socket, "display-message", "-p", "-t", "=${cfg.session}:", "#{pane_pid}"))
+            .let { if (it.ok) it.out.trim().toLongOrNull() else null } ?: return null
+        val deadline = System.currentTimeMillis() + paneGraceMs
+        while (true) {
+            if (paneRuns(pid, agent, id)) return "${cfg.socket}:${cfg.session}"
+            if (System.currentTimeMillis() >= deadline) return null
+            Thread.sleep(250)
+        }
     }
 
     /** Canonical absolute dir that exists and lies in (or is) the user's home; null otherwise. */
@@ -222,6 +237,20 @@ class SessionLauncher(
     }
 
     companion object {
+        /** True when the pane's process tree holds a live [agent] process started on conversation [id]. */
+        internal fun paneRunsConversation(panePid: Long, agent: String, id: String): Boolean = runCatching {
+            val root = ProcessHandle.of(panePid).orElse(null) ?: return false
+            (sequenceOf(root) + root.descendants().toList().asSequence()).any { h ->
+                if (!h.isAlive) return@any false
+                val argv = runCatching {
+                    java.nio.file.Files.readAllBytes(java.nio.file.Path.of("/proc/${h.pid()}/cmdline")).toString(Charsets.UTF_8)
+                        .split(Char(0)).filter { it.isNotEmpty() }
+                }.getOrDefault(emptyList())
+                if (argv.isEmpty()) return@any false
+                ThreadHolders.matches(agent, id, ThreadHolders.Proc(h.pid(), argv.first(), argv.drop(1)))
+            }
+        }.getOrDefault(false)
+
         const val START_TIMEOUT_MS = 20_000L
         const val MAX_INFLIGHT_STARTS = 2
 

@@ -12,6 +12,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
@@ -109,5 +111,34 @@ class ComposerEnterKeyTest {
             File(outDir, "1-enter-newline-composer.png").writeBytes((scene.render(100_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")).bytes)
         } finally { scene.close() }
     }
-}
 
+    @Test
+    fun aHeldEnterActsOncePerPress() {
+        var t = 0L
+        val g = EnterPressGuard(now = { t }, staleMs = 1_000)
+        assertTrue(g.firstDown())
+        t += 600; assertEquals(false, g.firstDown(), "auto-repeat")
+        t += 30; assertEquals(false, g.firstDown(), "auto-repeat")
+        g.up()
+        t += 10; assertTrue(g.firstDown(), "a new press after KeyUp")
+        t += 5_000; assertTrue(g.firstDown(), "a lost KeyUp expires, Enter is never dead")
+    }
+
+    @Test
+    fun enterSendsFromTheWaitingScreensField() = runComposeUiTest {
+        val got = mutableListOf<String>()
+        setContent { dev.ccpocket.app.theme.PocketTheme(dark = true) {
+            dev.ccpocket.app.ui.session.WaitingTmuxContent(
+                dev.ccpocket.protocol.TmuxSession(id = "t1", label = "x", socket = "s", session = "n", agent = "claude"),
+                onBack = {}, onSend = { got += it },
+            )
+        } }
+        advanceFrameAndWait()
+        val field = onNodeWithTag(dev.ccpocket.app.ui.session.WAITING_TMUX_FIELD_TAG)
+        field.performTextInput("first line")
+        advanceFrameAndWait()
+        field.performKeyInput { pressKey(Key.Enter) }
+        advanceFrameAndWait()
+        assertEquals(listOf("first line"), got)
+    }
+}

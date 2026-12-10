@@ -87,8 +87,10 @@ class TmuxService(
         val cfg = if (socket.startsWith("v77-")) runCatching { rcAgents() }.getOrDefault(emptyList())
             .firstOrNull { it.socket == socket && it.session == session } else null
         val agent = probed?.agent ?: cfg?.agent ?: return null
-        val workdir = probed?.workdir ?: cfg?.dir ?: paneCwd
-        var id = probed?.sessionId ?: cfg?.sessionId?.takeIf { it.isNotBlank() }
+        val workdir = probed?.workdir ?: cfg?.takeIf { it.agent == agent }?.dir ?: paneCwd
+        // the config's conversation id belongs to the config's agent: never copy it onto a probed process of another agent
+        val cfgId = cfg?.takeIf { it.agent == agent }?.sessionId?.takeIf { it.isNotBlank() }
+        var id = probed?.sessionId ?: cfgId
         if (agent == "claude" && id != null && !transcriptExists(workdir, id)) id = null
         return Hosted(agent, id, workdir)
     }
@@ -610,24 +612,9 @@ class TmuxService(
             return null
         }
 
-        private val INTERPRETERS = setOf("node", "bun", "deno", "bash", "sh", "env", "python", "python3")
-
-        /**
-         * `claude` / `agy` / `codex` for an argv. The CLI is often a script, so the process is `node .../claude` or
-         * `bash .../claude` and argv[0] is the interpreter: look past it (and `env`'s flags) at the script path.
-         */
-        internal fun agentNameOf(argv: List<String>): String? {
-            fun base(a: String) = a.substringAfterLast('/').removeSuffix(".js").removeSuffix(".mjs").removeSuffix(".cjs")
-            val known = setOf("claude", "agy", "codex")
-            val first = base(argv.firstOrNull() ?: return null)
-            if (first in known) return first
-            if (first !in INTERPRETERS) return null
-            val script = argv.drop(1).firstOrNull { !it.startsWith("-") && it != "node" && it != "bash" } ?: return null
-            val b = base(script)
-            if (b in known) return b
-            // npm layout: .../@anthropic-ai/claude-code/cli.js
-            return if (b == "cli" && script.split('/').contains("claude-code")) "claude" else null
-        }
+        /** `claude` / `agy` / `codex` for an argv: one shared rule with the resume guard ([dev.ccpocket.daemon.launch.AgentProcess]). */
+        internal fun agentNameOf(argv: List<String>): String? =
+            dev.ccpocket.daemon.launch.AgentProcess.nameOf(argv)?.takeIf { it != "grok" }
 
         /** The RC agent configs on disk (a missing dir or an unreadable file is simply no config). */
         fun readRcAgents(): List<dev.ccpocket.daemon.rc.RcAgentConfig> {

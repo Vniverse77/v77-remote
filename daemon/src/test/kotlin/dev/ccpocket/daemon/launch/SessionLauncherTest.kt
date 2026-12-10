@@ -274,4 +274,19 @@ class SessionLauncherTest {
     fun root_check_is_by_uid_not_name() {
         assertEquals(uid == "0", SessionLauncher.effectiveUidIsRoot())
     }
+
+    @Test
+    fun an_open_of_a_pinned_session_needs_a_live_agent_process_in_the_pane() {
+        fake("claude", """case "${'$'}1" in --version) echo 2.1.0;; auth) echo '{"loggedIn":true}';; *) sleep 300;; esac""")
+        val id = "0b6b8a52-0000-4000-8000-0000000000bb"
+        val holders = ThreadHolders(agentsDir = { env.agentsDir }, processes = { emptyList() })
+        fun l(runs: Boolean) = SessionLauncher(catalog, tmux, { env }, home.path, { false }, { false }, { "t001" }, 16, holders = holders, paneRuns = { _, _, _ -> runs }, paneGraceMs = 0)
+        assertTrue(l(true).startBlocking(SessionStart("r1", "claude", proj.path, name = "first", resume = id, keepAlive = false)).ok)
+        // the tmux session and the pin exist, the agent process is gone: that is not a live session
+        val dead = l(false).ownRunningSession("claude", id)
+        assertNull(dead)
+        assertEquals("v77-first:first", l(true).ownRunningSession("claude", id))
+        // the real check: a pane whose tree has no claude on that id is not a hit
+        assertFalse(SessionLauncher.paneRunsConversation(ProcessHandle.current().pid(), "claude", id))
+    }
 }
