@@ -36,7 +36,34 @@ data class AgentInfo(
     val defaultModel: String? = null,
     /** Shown when [installed] is false, e.g. an install command. */
     val installHint: String? = null,
+    /** Provider onboarding (0.4.3): copyable install commands, one per way to install (Arch, npm, official script). */
+    val installCommands: List<AgentInstallOption> = emptyList(),
+    /** Command to run in a terminal on the computer when [loggedIn] is false (e.g. `codex login`). */
+    val signInCommand: String? = null,
+    /** The executable the daemon will launch (override or PATH hit); null when not installed. */
+    val binaryPath: String? = null,
+    /** The owner-chosen executable path saved on the daemon, or null when the PATH lookup is used. */
+    val binaryOverride: String? = null,
+    /** True when this daemon accepts [AgentBinarySet]; an older daemon leaves it false and the field stays hidden. */
+    val binaryOverridable: Boolean = false,
 )
+
+/** One way to install an agent: [label] such as "npm", "Arch (AUR)" or "Official script", [command] to copy. */
+@Serializable
+data class AgentInstallOption(val label: String, val command: String)
+
+/**
+ * phone -> daemon: save (or clear with null/blank) the executable path for [agent]. The daemon validates that it is
+ * an absolute path to an existing executable file. Reply: one [AgentBinaryResult], then a fresh [AgentCatalog].
+ */
+@Serializable
+@SerialName("pocket/agents.binarySet")
+data class AgentBinarySet(val agent: String, val path: String? = null) : ToDaemon
+
+/** daemon -> phone: result of [AgentBinarySet]. On failure [error] is a short human message. */
+@Serializable
+@SerialName("pocket/agents.binaryResult")
+data class AgentBinaryResult(val agent: String, val ok: Boolean, val error: String? = null) : ToPhone
 
 /** daemon -> phone: reply to [AgentCatalogGet]. */
 @Serializable

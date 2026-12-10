@@ -43,6 +43,11 @@ class AgentCatalogService(
     /** Cached agy model ids if the daemon has them (never blocks). */
     private val agyModels: () -> List<String> = { emptyList() },
     private val budgetMs: Long = 2_800,
+    /** Where owner-chosen executable paths are saved (`{"codex":"/opt/codex"}`); only paths, never secrets. */
+    private val overridesFile: File = File(
+        System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.config", "v77-remote/agent-paths.json",
+    ),
+    private val envHas: (String) -> Boolean = { !System.getenv(it).isNullOrBlank() },
 ) {
     @Volatile private var cache: Pair<Long, AgentCatalog>? = null
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "agent-catalog").apply { isDaemon = true } }
@@ -55,8 +60,39 @@ class AgentCatalogService(
         }
     }
 
+    /** The saved executable for [id] when it is still a valid one, else null (the PATH lookup then applies). */
+    fun overrideOf(id: String): String? = savedOverride(id)?.takeIf { RcAgents.validBinary(it) }
+
     /** The installed binary for [id], or null. Not cached: callers validate a launch against the live PATH. */
-    fun binaryOf(id: String): String? = RcAgents.which(id, path())
+    fun binaryOf(id: String): String? = overrideOf(id) ?: RcAgents.which(id, path())
+
+    private fun savedOverride(id: String): String? = runCatching {
+        (JSON.parseToJsonElement(overridesFile.readText()) as? JsonObject)?.get(id)?.let { (it as? JsonPrimitive)?.contentOrNull }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /**
+     * Saves ([path] valid) or clears ([path] null/blank) the executable for [id]. Returns null on success, else a short
+     * message. Only the path text is stored; the file is never opened or read.
+     */
+    fun setOverride(id: String, path: String?): String? {
+        if (SPECS.none { it.id == id }) return "unknown agent"
+        val p = path?.trim()?.takeIf { it.isNotEmpty() }
+        if (p != null && !RcAgents.validBinary(p)) return "not an executable file (use a full path)"
+        synchronized(overridesLock) {
+            val cur = runCatching { (JSON.parseToJsonElement(overridesFile.readText()) as? JsonObject) }.getOrNull() ?: JsonObject(emptyMap())
+            val next = cur.toMutableMap().apply { if (p == null) remove(id) else put(id, JsonPrimitive(p)) }
+            runCatching {
+                overridesFile.parentFile?.mkdirs()
+                val tmp = File(overridesFile.path + ".tmp")
+                tmp.writeText(JsonObject(next).toString())
+                RcAgents.ownerOnly(tmp)
+                java.nio.file.Files.move(tmp.toPath(), overridesFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }.onFailure { return "could not save" }
+        }
+        cache = null
+        return null
+    }
+    private val overridesLock = Any()
 
     /** Fresh single-agent row (used by SessionStart validation); shares nothing with the cache. */
     fun infoFor(id: String): AgentInfo? = SPECS.firstOrNull { it.id == id }?.let { probe(it, binaryOf(id), clock() + budgetMs) }
@@ -66,14 +102,18 @@ class AgentCatalogService(
         val futures = SPECS.map { spec -> spec to pool.submit(Callable { probe(spec, binaryOf(spec.id), deadline) }) }
         return AgentCatalog(futures.map { (spec, f) ->
             runCatching { f.get(maxOf(1, deadline - clock()), TimeUnit.MILLISECONDS) }.getOrNull()
-                ?: AgentInfo(spec.id, spec.displayName, installed = binaryOf(spec.id) != null, installHint = hintFor(spec.id, binaryOf(spec.id)))
+                ?: notInstalledRow(spec)
         })
     }
 
-    private fun hintFor(id: String, bin: String?) = if (bin == null) RcAgents.INSTALL_HINT[id] else null
+    private fun notInstalledRow(spec: AgentSpec) = AgentInfo(
+        spec.id, spec.displayName, installed = false, installHint = RcAgents.INSTALL_HINT[spec.id],
+        installCommands = RcAgents.INSTALL_COMMANDS[spec.id].orEmpty(), signInCommand = RcAgents.SIGN_IN_COMMAND[spec.id],
+        binaryOverride = savedOverride(spec.id), binaryOverridable = true,
+    )
 
     private fun probe(spec: AgentSpec, bin: String?, deadline: Long): AgentInfo {
-        if (bin == null) return AgentInfo(spec.id, spec.displayName, installed = false, installHint = hintFor(spec.id, null))
+        if (bin == null) return notInstalledRow(spec)
         val ver = pool.submit(Callable { version(bin) })
         val login = pool.submit(Callable { runCatching { spec.login(this, bin) }.getOrDefault(null to null) })
         val left = { maxOf(1, deadline - clock()) }
@@ -82,7 +122,9 @@ class AgentCatalogService(
         val models = runCatching { spec.models(this) }.getOrDefault(emptyList())
         val def = runCatching { spec.defaultModel(this) }.getOrNull()
         return AgentInfo(spec.id, spec.displayName, installed = true, version = v, loggedIn = ok, account = account,
-            models = models, defaultModel = def?.takeIf { it in models })
+            models = models, defaultModel = def?.takeIf { it in models },
+            installCommands = RcAgents.INSTALL_COMMANDS[spec.id].orEmpty(), signInCommand = RcAgents.SIGN_IN_COMMAND[spec.id],
+            binaryPath = bin, binaryOverride = savedOverride(spec.id), binaryOverridable = true)
     }
 
     private fun version(bin: String): String? {
@@ -92,6 +134,7 @@ class AgentCatalogService(
     }
 
     internal fun cmd(argv: List<String>, timeoutMs: Long = 2_000): CmdResult? = run(argv, timeoutMs)
+    internal fun envSet(name: String) = envHas(name)
     internal fun exists(rel: String) = File(home, rel).isFile
     internal fun agyModelIds() = agyModels()
 
@@ -116,7 +159,14 @@ class AgentCatalogService(
             AgentSpec("grok", "Grok",
                 models = { emptyList() },
                 defaultModel = { null },
-                login = { _, _ -> null to null }), // no cheap documented status command: unknown
+                // `grok about` could print the account, but the CLI keeps its login in ~/.grok/auth.json: existence only
+                login = { s, _ ->
+                    when {
+                        s.exists(".grok/auth.json") -> true to "signed in"
+                        s.envSet("GROK_API_KEY") || s.envSet("XAI_API_KEY") -> true to "API key"
+                        else -> false to null
+                    }
+                }),
         )
 
         private fun AgentCatalogService.claudeDefault(): String? =

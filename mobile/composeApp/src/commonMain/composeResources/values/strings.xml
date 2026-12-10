@@ -2368,4 +2368,17 @@
     <string name="header_usage_details">Session details</string>
     <string name="tmux_mode_accept_edits_short">Edits</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="agent_card_install_title">Install on your computer</string>
+    <string name="agent_card_signin_title">Sign in on your computer</string>
+    <string name="agent_card_run_there">Run this in a terminal on your computer, then press Refresh. This app never runs it for you.</string>
+    <string name="agent_card_binary_title">Binary path</string>
+    <string name="agent_card_binary_hint">Optional. The full path to the executable, if it is not on PATH.</string>
+    <string name="agent_card_binary_save">Save</string>
+    <string name="agent_card_binary_reset">Reset</string>
+    <string name="agent_card_binary_edit">Edit</string>
+    <string name="agent_card_binary_auto">Auto</string>
+    <string name="agent_card_binary_custom">Custom</string>
+    <string name="agent_card_binary_missing">Not found on PATH</string>
+    <string name="agent_card_binary_invalid">Not saved. Use the full path of an existing executable file.</string>
+    <string name="agent_ob_continue">Continue</string>
 </resources>

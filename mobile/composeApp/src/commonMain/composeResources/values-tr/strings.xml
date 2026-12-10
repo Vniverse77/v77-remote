@@ -2371,4 +2371,17 @@
     <string name="header_usage_details">Oturum ayrıntıları</string>
     <string name="tmux_mode_accept_edits_short">Düzenle</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="agent_card_install_title">Bilgisayarına kur</string>
+    <string name="agent_card_signin_title">Bilgisayarında oturum aç</string>
+    <string name="agent_card_run_there">Bunu bilgisayarındaki bir terminalde çalıştır, sonra Yenile\'ye bas. Uygulama bunu senin yerine çalıştırmaz.</string>
+    <string name="agent_card_binary_title">Çalıştırılabilir dosya yolu</string>
+    <string name="agent_card_binary_hint">İsteğe bağlı. PATH\'te değilse çalıştırılabilir dosyanın tam yolu.</string>
+    <string name="agent_card_binary_save">Kaydet</string>
+    <string name="agent_card_binary_reset">Sıfırla</string>
+    <string name="agent_card_binary_edit">Düzenle</string>
+    <string name="agent_card_binary_auto">Otomatik</string>
+    <string name="agent_card_binary_custom">Özel</string>
+    <string name="agent_card_binary_missing">PATH\'te bulunamadı</string>
+    <string name="agent_card_binary_invalid">Kaydedilmedi. Var olan, çalıştırılabilir bir dosyanın tam yolunu yaz.</string>
+    <string name="agent_ob_continue">Devam</string>
 </resources>

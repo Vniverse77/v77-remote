@@ -75,7 +75,7 @@ import dev.ccpocket.app.resources.agent_ob_refresh
 import dev.ccpocket.app.resources.agent_ob_section_agents
 import dev.ccpocket.app.resources.agent_ob_section_projects
 import dev.ccpocket.app.resources.agent_ob_signin_hint
-import dev.ccpocket.app.resources.agent_ob_skip
+import dev.ccpocket.app.resources.agent_ob_continue
 import dev.ccpocket.app.resources.agent_ob_start_session
 import dev.ccpocket.app.resources.agent_ob_status_not_installed
 import dev.ccpocket.app.resources.agent_ob_status_ready
@@ -300,13 +300,16 @@ fun AgentOnboardingContent(
             }
             Spacer(Modifier.weight(1f))
             val refreshCd = stringResource(Res.string.agent_ob_refresh)
-            Box(
-                Modifier.size(40.dp).clip(CircleShape)
+            Row(
+                Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(999.dp))
                     .clickable(role = Role.Button, onClick = onRefresh)
-                    .semantics { contentDescription = refreshCd },
-                contentAlignment = Alignment.Center,
+                    .semantics { contentDescription = refreshCd }
+                    .padding(horizontal = 10.dp).testTag("agent-ob-refresh"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.Refresh, null, tint = Tok.tx2, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.Refresh, null, tint = Tok.tx2, modifier = Modifier.size(17.dp))
+                Text(refreshCd, color = Tok.tx2, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = tightCenter(13.sp), maxLines = 1)
             }
         }
 
@@ -411,7 +414,8 @@ fun AgentOnboardingContent(
                     else -> {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             sortedAgents.forEach { agent ->
-                                AgentStatusRow(agent)
+                                // the binary-path editor lives in Settings > Providers only: not for a newcomer's first screen
+                                AgentProviderCard(agent)
                             }
                         }
                     }
@@ -498,11 +502,12 @@ fun AgentOnboardingContent(
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(Metric.radiusS))
                             .clickable(role = Role.Button, onClick = onSkip)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("agent-ob-continue-btn"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            stringResource(Res.string.agent_ob_skip),
+                            stringResource(Res.string.agent_ob_continue),
                             color = Tok.tx2,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -550,11 +555,12 @@ fun AgentOnboardingContent(
                             .fillMaxWidth()
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(Metric.radiusS))
-                            .clickable(role = Role.Button, onClick = onSkip),
+                            .clickable(role = Role.Button, onClick = onSkip)
+                            .testTag("agent-ob-continue-btn"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            stringResource(Res.string.agent_ob_skip),
+                            stringResource(Res.string.agent_ob_continue),
                             color = Tok.tx2,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -603,185 +609,6 @@ private fun OnboardingSectionBlock(
                 style = TypeRole.label,
             )
             content()
-        }
-    }
-}
-
-@Composable
-private fun AgentStatusRow(agent: AgentInfo) {
-    val ready = agent.isReady
-    val needsSignIn = agent.installed && agent.loggedIn == false
-    Row(
-        Modifier.fillMaxWidth().alpha(if (agent.installed) 1f else 0.78f),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AgentIconBadge(
-            agentId = agent.id,
-            displayName = agent.displayName,
-            active = ready || needsSignIn,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    agent.displayName,
-                    color = if (agent.installed) Tok.tx else Tok.tx2,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = tightCenter(15.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                agent.version?.takeIf { it.isNotBlank() }?.let { v ->
-                    Text(
-                        v,
-                        color = Tok.muted,
-                        fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        style = tightCenter(11.5.sp),
-                        maxLines = 1,
-                    )
-                }
-            }
-            when {
-                ready -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = Tok.ok,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            stringResource(Res.string.agent_ob_status_ready),
-                            color = Tok.ok,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = tightCenter(13.sp),
-                            maxLines = 1,
-                        )
-                        agent.account?.takeIf { it.isNotBlank() }?.let { acc ->
-                            Text(
-                                "·",
-                                color = Tok.muted,
-                                fontSize = 13.sp,
-                                style = tightCenter(13.sp),
-                            )
-                            Text(
-                                acc,
-                                color = Tok.tx2,
-                                fontSize = 13.sp,
-                                style = tightCenter(13.sp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                needsSignIn -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(Tok.warn))
-                        Text(
-                            stringResource(Res.string.agent_ob_status_signin),
-                            color = Tok.warn,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = tightCenter(13.sp),
-                            maxLines = 1,
-                        )
-                    }
-                    val signInCmd = agent.id
-                    Text(
-                        monoInline(stringResource(Res.string.agent_ob_signin_hint, signInCmd), signInCmd),
-                        color = Tok.muted,
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                else -> {
-                    Text(
-                        stringResource(Res.string.agent_ob_status_not_installed),
-                        color = Tok.muted,
-                        fontSize = 13.sp,
-                        style = tightCenter(13.sp),
-                        maxLines = 1,
-                    )
-                    agent.installHint?.takeIf { it.isNotBlank() }?.let { hint ->
-                        InstallHintCopyRow(hint, Modifier.padding(top = 4.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InstallHintCopyRow(command: String, modifier: Modifier = Modifier) {
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1500)
-            copied = false
-        }
-    }
-    val shape = RoundedCornerShape(9.dp)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Tok.surface)
-            .border(1.dp, Tok.hair, shape)
-            .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            command,
-            color = Tok.tx2,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            lineHeight = 16.sp,
-            modifier = Modifier.weight(1f),
-        )
-        val btnShape = RoundedCornerShape(7.dp)
-        Row(
-            Modifier
-                .clip(btnShape)
-                .background(Tok.raised)
-                .border(1.dp, if (copied) Tok.ok.copy(alpha = 0.45f) else Tok.hair, btnShape)
-                .clickable(role = Role.Button) {
-                    clipboard.setText(AnnotatedString(command))
-                    copied = true
-                }
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                contentDescription = null,
-                tint = if (copied) Tok.ok else Tok.tx2,
-                modifier = Modifier.size(13.dp),
-            )
-            Text(
-                stringResource(if (copied) Res.string.agent_ob_copied else Res.string.agent_ob_copy_cmd),
-                color = if (copied) Tok.ok else Tok.tx2,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                style = tightCenter(11.5.sp),
-                maxLines = 1,
-            )
         }
     }
 }

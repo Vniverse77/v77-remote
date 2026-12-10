@@ -109,7 +109,7 @@ class SessionLauncher(
         // the login row is cached for 30 s; null (unknown) is allowed through, only a definite "no" blocks
         if (catalog.get().agents.firstOrNull { it.id == req.agent }?.loggedIn == false) return fail(req, "not logged in")
 
-        val env = envFactory()
+        val env = envFactory().copy(binaryOverride = catalog::overrideOf)
         val log = StringBuilder()
         val mgr = RcAgentManager(env) { log.appendLine(it) }
         // one lock across "does it exist" and "create it", so two calls can never share a name

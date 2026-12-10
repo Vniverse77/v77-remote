@@ -533,49 +533,25 @@ private fun ProvidersPage(repo: PocketRepository, onLeave: () -> Unit) {
     if (agents.isEmpty()) {
         Text(stringResource(Res.string.set2_providers_empty), color = Tok.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Tok.surface)) {
-        agents.forEachIndexed { i, a ->
-            if (i > 0) Hairline(Modifier.padding(horizontal = 14.dp))
-            ProviderRow(a)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        agents.forEach { a ->
+            AgentProviderCard(
+                a,
+                binaryError = repo.agentBinaryError[a.id],
+                onSetBinary = if (a.binaryOverridable) { path -> repo.setAgentBinaryPath(a.id, path) } else null,
+            )
         }
     }
     FirstHopRow(
+        title = stringResource(Res.string.agent_ob_refresh), subtitle = stringResource(Res.string.agent_card_run_there),
+        modifier = Modifier.padding(top = 12.dp).testTag("providers-refresh"),
+        onClick = { repo.refreshAgentCatalog() },
+    )
+    FirstHopRow(
         title = stringResource(Res.string.agent_ob_menu_entry), subtitle = stringResource(Res.string.agent_ob_menu_entry_sub),
-        modifier = Modifier.padding(top = 12.dp),
+        modifier = Modifier.padding(top = 8.dp),
         onClick = { onLeave(); repo.openAgentOnboarding() },
     )
-}
-
-@Composable
-private fun ProviderRow(a: AgentInfo) {
-    val src = remember { MutableInteractionSource() }
-    val hover by src.collectIsHoveredAsState()
-    val needsSignIn = a.installed && a.loggedIn == false
-    Row(
-        Modifier.fillMaxWidth().background(if (hover) Tok.raised.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent)
-            .hoverable(src).padding(horizontal = 14.dp, vertical = 12.dp).testTag("provider-${a.id}"),
-        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AgentIconBadge(a.id, a.displayName, active = a.isReady || needsSignIn, boxSize = 32.dp, glyphSize = 17)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(a.displayName, color = Tok.tx, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                a.version?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Tok.muted, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-            val (label, color) = when {
-                a.isReady -> stringResource(Res.string.agent_ob_status_ready) to Tok.ok
-                needsSignIn -> stringResource(Res.string.agent_ob_status_signin) to Tok.accent
-                else -> stringResource(Res.string.agent_ob_status_not_installed) to Tok.muted
-            }
-            Text(label, color = color, fontSize = 12.5.sp)
-            a.account?.takeIf { it.isNotBlank() }?.let { Text(it, color = Tok.tx2, fontSize = 12.sp) }
-            if (!a.installed) a.installHint?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Tok.tx2, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
-            }
-        }
-    }
 }
 
 @Composable

@@ -29,6 +29,15 @@ class AgentLaunchWireCompatTest {
         rt(SessionStartResult("r1", false, error = "not installed"), "pocket/session.startResult")
         rt(SessionSetModel("claude:work", "opus", "agy"), "pocket/session.setModel")
         rt(SessionSetModelResult(false, "busy"), "pocket/session.setModelResult")
+        rt(AgentBinarySet("codex", "/opt/codex/bin/codex"), "pocket/agents.binarySet")
+        rt(AgentBinarySet("codex"), "pocket/agents.binarySet")
+        rt(AgentBinaryResult("codex", false, "not an executable file"), "pocket/agents.binaryResult")
+        rt(
+            AgentCatalog(listOf(AgentInfo("codex", "Codex", installed = false,
+                installCommands = listOf(AgentInstallOption("npm", "npm install -g @openai/codex")),
+                signInCommand = "codex login", binaryPath = "/b/codex", binaryOverride = "/b/codex", binaryOverridable = true))),
+            "pocket/agents.catalog",
+        )
     }
 
     @Test
@@ -37,6 +46,8 @@ class AgentLaunchWireCompatTest {
         assertTrue(s.keepAlive); assertEquals(null, s.resume); assertEquals(null, s.model)
         val a = PocketJson.decodeFromString<Envelope>("""{"id":"x","ts":0,"body":{"t":"pocket/agents.catalog","agents":[{"id":"agy","displayName":"Antigravity","futureKey":1}]}}""").body as AgentCatalog
         assertFalse(a.agents[0].installed); assertEquals(null, a.agents[0].loggedIn)
+        assertTrue(a.agents[0].installCommands.isEmpty()); assertEquals(null, a.agents[0].signInCommand)
+        assertFalse(a.agents[0].binaryOverridable)
     }
 
     @Test
