@@ -2383,4 +2383,6 @@
     <string name="header_usage_none">No usage reported yet</string>
     <string name="header_usage_tokens_of">%1$s of %2$s tokens</string>
     <string name="header_usage_details">Session details</string>
+    <string name="tmux_mode_accept_edits_short">Edits</string>
+    <string name="tmux_mode_bypass_short">Bypass</string>
 </resources>

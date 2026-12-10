@@ -150,6 +150,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
@@ -1626,10 +1627,12 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 )
                 if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive) { showSessionInfo = true }
                 if (!repo.observing.value) {
-                    Box(
-                        Modifier.size(if (dev.ccpocket.app.ui.chat.composerTouchTargets()) Metric.touch else 38.dp).clip(CircleShape).clickable { showQuickActions = true },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("⋯", color = Tok.tx2, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    dev.ccpocket.app.ui.tmux.HeaderPill(
+                        onClick = { showQuickActions = true },
+                        description = stringResource(Res.string.tmux_more),
+                        // the long-standing "⋯" text semantics, so existing UI tests and robots keep finding it
+                        modifier = Modifier.semantics { text = androidx.compose.ui.text.AnnotatedString("⋯") },
+                    ) { Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = Tok.tx2, modifier = Modifier.size(20.dp)) }
                 }
             }
             // Branch lineage (issue #282, design frame C): sits where the context line does, because it

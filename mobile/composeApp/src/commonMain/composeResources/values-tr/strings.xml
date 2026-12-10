@@ -2386,4 +2386,6 @@
     <string name="header_usage_none">Henüz kullanım bilgisi yok</string>
     <string name="header_usage_tokens_of">%1$s / %2$s token</string>
     <string name="header_usage_details">Oturum ayrıntıları</string>
+    <string name="tmux_mode_accept_edits_short">Düzenle</string>
+    <string name="tmux_mode_bypass_short">Bypass</string>
 </resources>

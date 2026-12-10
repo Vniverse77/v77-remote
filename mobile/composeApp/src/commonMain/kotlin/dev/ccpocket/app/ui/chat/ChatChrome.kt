@@ -191,17 +191,8 @@ fun ChatHeader(
 @Composable
 fun NewSessionHeaderButton(available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(if (available) Res.string.new_session_title else Res.string.new_session_unavailable)
-    Box(
-        modifier.size(Metric.touch).clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-                if (!available) disabled()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Add, contentDescription = null, tint = if (available) Tok.tx2 else Tok.muted, modifier = Modifier.size(16.dp))
+    dev.ccpocket.app.ui.tmux.HeaderPill(onClick = onClick, description = label, modifier = modifier, disabled = !available) {
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = if (available) Tok.tx2 else Tok.muted, modifier = Modifier.size(20.dp))
     }
 }
 

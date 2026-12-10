@@ -2386,4 +2386,6 @@
     <string name="header_usage_none">Entek ulanyş maglumaty ýok</string>
     <string name="header_usage_tokens_of">%1$s / %2$s token</string>
     <string name="header_usage_details">Sessiýa jikme-jiklikleri</string>
+    <string name="tmux_mode_accept_edits_short">Üýtget</string>
+    <string name="tmux_mode_bypass_short">Bypass</string>
 </resources>

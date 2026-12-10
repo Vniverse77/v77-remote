@@ -1,5 +1,6 @@
 package dev.ccpocket.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -56,42 +58,64 @@ class UiConsistency042Test {
         assertEquals("[\"C:\\temp\\x\"]".replace("\\t", "\t"), unescapeJsonDisplay("[\"C:\\temp\\x\"]"))
     }
 
-    @Test
-    fun modelChipKeepsItsSizeAt360dpWithTheLongestModeLabel() = runDesktopComposeUiTest(360, 640) {
-        mainClock.autoAdvance = false
-        setContent {
-            val scope = rememberCoroutineScope()
-            val repo = remember {
-                PocketRepository(scope, PairedDaemon("wss://test.invalid", "acct", "pub", "dev", "cred", hostName = "demo"))
-            }
-            val composer = remember { ComposerState("") }
-            val session = TmuxSession(id = "t1", label = "demo", socket = "claude", session = "main", agent = "claude")
-            PocketTheme(dark = true) {
-                WideLayoutScope(Modifier.fillMaxSize(), policy = WideLayoutPolicy(LayoutDeviceClass.PHONE)) {
-                    Box(Modifier.fillMaxSize()) {
-                        TmuxComposer(
-                            repo = repo, session = session,
-                            state = TmuxLiveState(model = "Opus 5.5", effort = "high", mode = TMUX_MODE_BYPASS),
-                            composer = composer, focusRequester = FocusRequester(), draftKey = "k",
-                            onFocused = {}, onOpenSheet = {},
-                        )
+    private fun composerCase(widthDp: Int, mode: String, model: String, shotName: String?): String {
+        var report = ""
+        runDesktopComposeUiTest(widthDp, 220) {
+            mainClock.autoAdvance = false
+            setContent {
+                val scope = rememberCoroutineScope()
+                val repo = remember {
+                    PocketRepository(scope, PairedDaemon("wss://test.invalid", "acct", "pub", "dev", "cred", hostName = "demo"))
+                }
+                val composer = remember { ComposerState("") }
+                val session = TmuxSession(id = "t1", label = "demo", socket = "claude", session = "main", agent = "claude")
+                PocketTheme(dark = true) {
+                    WideLayoutScope(Modifier.fillMaxSize(), policy = WideLayoutPolicy(LayoutDeviceClass.PHONE)) {
+                        Box(Modifier.fillMaxSize().background(dev.ccpocket.app.theme.Tok.base), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                            TmuxComposer(
+                                repo = repo, session = session,
+                                state = TmuxLiveState(model = model, effort = "high", mode = mode),
+                                composer = composer, focusRequester = FocusRequester(), draftKey = "k",
+                                onFocused = {}, onOpenSheet = {},
+                            )
+                        }
                     }
                 }
             }
+            advanceFrameAndWait()
+            if (shotName != null) System.getenv("V77_042_SHOTS")?.let { dir ->
+                val bmp = onRoot().captureToImage().asSkiaBitmap()
+                val png = org.jetbrains.skia.Image.makeFromBitmap(bmp).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!
+                java.io.File(dir, "$shotName.png").writeBytes(png.bytes)
+            }
+            val chip = onNodeWithTag(INLINE_MODEL_PICKER_BTN_TAG).getBoundsInRoot()
+            val send = onNodeWithTag(COMPOSER_SEND_BTN_TAG).getBoundsInRoot()
+            val attach = onNodeWithTag(COMPOSER_ATTACH_BTN_TAG).getBoundsInRoot()
+            assertTrue(chip.right <= send.left + 1.dp, "w=$widthDp $mode: model chip overlaps the right-hand buttons")
+            assertTrue(chip.left >= attach.right - 1.dp, "w=$widthDp $mode: model chip overlaps the attach button")
+            assertTrue(send.right <= widthDp.dp, "w=$widthDp $mode: send button is pushed off screen")
+            val modeNodes = onAllNodes(androidx.compose.ui.test.hasContentDescription("", substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            val modelText = onAllNodes(androidx.compose.ui.test.hasText(model.substringBefore(' '), substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().firstOrNull()
+            val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            modelText?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            val overflow = results.firstOrNull()?.hasVisualOverflow ?: false
+            report = "w=$widthDp mode=$mode model=$model chip=${(chip.right - chip.left).value}dp overflow=$overflow nodes=${modeNodes.size}"
+            if (widthDp >= 360 && model == "Opus 5.5") assertTrue(!overflow, "model name truncated: $report")
         }
-        advanceFrameAndWait()
-        System.getenv("V77_042_SHOTS")?.let { dir ->
-            val bmp = onRoot().captureToImage().asSkiaBitmap()
-            val png = org.jetbrains.skia.Image.makeFromBitmap(bmp).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!
-            java.io.File(dir, (System.getenv("V77_042_NAME") ?: "composer-360") + ".png").writeBytes(png.bytes)
+        return report
+    }
+
+    @Test
+    fun composerChipsFitAtEveryPhoneWidthForEveryModeAndLongModel() {
+        val modes = listOf("ask", "accept_edits", "plan", "auto", TMUX_MODE_BYPASS)
+        val out = StringBuilder()
+        for (w in listOf(320, 360, 390, 600)) runCatching { composerCase(w, TMUX_MODE_BYPASS, "Opus 5.5", "composer-bypass-$w") }
+        for (w in listOf(320, 360, 390, 600)) for (m in modes) for (model in listOf("Opus 5.5", "Claude Sonnet 4.5 (1M context)")) {
+            out.appendLine(runCatching { composerCase(w, m, model, null) }.getOrElse { "FAIL " + it.message })
         }
-        val chip = onNodeWithTag(INLINE_MODEL_PICKER_BTN_TAG).getBoundsInRoot()
-        assertTrue(chip.right - chip.left >= 90.dp, "model chip collapsed to ${chip.right - chip.left}")
-        val send = onNodeWithTag(COMPOSER_SEND_BTN_TAG).getBoundsInRoot()
-        val attach = onNodeWithTag(COMPOSER_ATTACH_BTN_TAG).getBoundsInRoot()
-        assertTrue(chip.right <= send.left + 1.dp, "model chip overlaps the right-hand buttons")
-        assertTrue(chip.left >= attach.right - 1.dp, "model chip overlaps the attach button")
-        assertTrue(send.right <= 360.dp, "send button is pushed off screen")
+        System.getenv("V77_042_SHOTS")?.let { java.io.File(it, "composer-matrix.txt").writeText(out.toString()) }
+        assertTrue("FAIL" !in out, out.toString())
     }
 
     @Test

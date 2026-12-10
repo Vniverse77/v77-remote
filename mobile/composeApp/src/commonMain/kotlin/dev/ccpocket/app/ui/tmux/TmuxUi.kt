@@ -76,7 +76,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -238,12 +240,26 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, 
     }
 }
 
+/** Short mode label for tight composers (never raw ids). Falls back to the full label where that is already short. */
+@Composable
+fun tmuxModeShortLabel(modeId: String?): String? = when (modeId) {
+    TMUX_MODE_ACCEPT_EDITS -> stringResource(Res.string.tmux_mode_accept_edits_short)
+    TMUX_MODE_BYPASS -> stringResource(Res.string.tmux_mode_bypass_short)
+    else -> tmuxModeWireLabel(modeId)
+}
+
 /** One header button: 36 dp raised circle inside the 48 dp touch slot, content centred. */
 @Composable
-internal fun HeaderPill(onClick: () -> Unit, description: String, content: @Composable () -> Unit) {
+internal fun HeaderPill(
+    onClick: () -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+    disabled: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Box(
-        Modifier.size(Metric.touch).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+        modifier.size(Metric.touch).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description; if (disabled) this.disabled() },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Tok.raised), contentAlignment = Alignment.Center) { content() }
@@ -462,48 +478,47 @@ fun TmuxComposer(
             }
 
             // ── Bottom row: [📎] [Mode ▾]   [✦ Model · Effort ▾] [🎙] (↑) ──
-            // The mode label gives way (ellipsis) before the model chip does: the model chip always
-            // keeps at least its icon + arrow + a few characters, so it can never collapse to a sliver.
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            val slot = dev.ccpocket.app.ui.chat.composerSlotSize(36.dp)
-            val fixedSlots = slot * 2 + (if (dev.ccpocket.app.platformCapabilities().voiceInput) slot else 0.dp)
-            val modeLabelMax = (maxWidth - fixedSlots - 4.dp * 4 - MODEL_CHIP_MIN_WIDTH - MODE_CHIP_CHROME)
-                .coerceAtMost(170.dp)
-            // too tight for even a few letters: the chip keeps its icon + tone (warn / accent) and drops the label
-            val showModeLabel = modeLabelMax >= MODE_LABEL_MIN_WIDTH
+            // Both chips get their intrinsic width whenever the pair fits. Only when it truly does not:
+            // the mode label shortens first, then the effort suffix goes, then the mode drops to icon + tone.
+            // The model name itself is never cut while there is free space.
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                // no gaps: every 48 dp slot already carries ~6 dp of empty touch margin on each side
             ) {
                 AttachPaperclipButton(
                     active = repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
                     onClick = { onOpenSheet(TmuxSheet.ACTIONS) },
                 )
-                if (shownMode != null) {
-                    val modeTone = when (shownMode) {
-                        TMUX_MODE_BYPASS -> ChipTone.WARN
-                        TMUX_MODE_PLAN, TMUX_MODE_AUTO -> ChipTone.ACCENT
-                        else -> ChipTone.NEUTRAL
-                    }
-                    PillSelectorChip(
-                        label = (modeLabel ?: stringResource(Res.string.tmux_mode)).takeIf { showModeLabel },
-                        a11yLabel = modeLabel ?: stringResource(Res.string.tmux_mode),
-                        icon = tmuxModeWireIcon(shownMode),
-                        tone = modeTone,
-                        maxLabelWidth = modeLabelMax,
-                        onClick = { onOpenSheet(TmuxSheet.MODE) },
-                    )
+                val modeTone = when (shownMode) {
+                    TMUX_MODE_BYPASS -> ChipTone.WARN
+                    TMUX_MODE_PLAN, TMUX_MODE_AUTO -> ChipTone.ACCENT
+                    else -> ChipTone.NEUTRAL
                 }
-
-                Box(Modifier.weight(1f).widthIn(min = MODEL_CHIP_MIN_WIDTH), contentAlignment = Alignment.CenterEnd) {
-                    TmuxInlineModelEffortPicker(
-                        repo = repo,
-                        session = session,
-                        state = state,
-                        onToast = onToast,
-                    )
-                }
+                val fullLabel = modeLabel ?: stringResource(Res.string.tmux_mode)
+                val shortLabel = tmuxModeShortLabel(shownMode) ?: fullLabel
+                AdaptiveChipPair(
+                    Modifier.weight(1f),
+                    hasMode = shownMode != null,
+                    mode = { form ->
+                        PillSelectorChip(
+                            label = when (form) { ModeForm.FULL -> fullLabel; ModeForm.SHORT -> shortLabel; ModeForm.ICON -> null },
+                            a11yLabel = fullLabel,
+                            icon = tmuxModeWireIcon(shownMode),
+                            tone = modeTone,
+                            onClick = { onOpenSheet(TmuxSheet.MODE) },
+                        )
+                    },
+                    model = { showEffort ->
+                        TmuxInlineModelEffortPicker(
+                            repo = repo,
+                            session = session,
+                            state = state,
+                            onToast = onToast,
+                            showEffort = showEffort,
+                        )
+                    },
+                )
 
                 if (dev.ccpocket.app.platformCapabilities().voiceInput) {
                     ComposerMicButton(
@@ -535,16 +550,53 @@ fun TmuxComposer(
                     )
                 }
             }
-            }
         }
     }
 }
 
-/** Smallest width the composer's model chip may take: padding + agent logo + a few characters + arrow. */
-internal val MODEL_CHIP_MIN_WIDTH = 96.dp
-/** Mode chip width that is not label text (icon, arrow, paddings). */
-private val MODE_CHIP_CHROME = 47.dp
-private val MODE_LABEL_MIN_WIDTH = 40.dp
+internal enum class ModeForm { FULL, SHORT, ICON }
+
+/**
+ * The composer's mode chip + model chip in one slot. Tries, in order, the forms below and takes the first whose
+ * measured intrinsic widths fit; the last (icon, no effort) lets the model text ellipsise as a final resort.
+ * The mode chip sits left, the model chip right.
+ */
+@Composable
+private fun AdaptiveChipPair(
+    modifier: Modifier,
+    hasMode: Boolean,
+    mode: @Composable (ModeForm) -> Unit,
+    model: @Composable (showEffort: Boolean) -> Unit,
+) {
+    val tries = listOf(
+        ModeForm.FULL to true, ModeForm.SHORT to true, ModeForm.ICON to true, ModeForm.SHORT to false, ModeForm.ICON to false,
+    )
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
+        val maxW = constraints.maxWidth
+        val gap = 4.dp.roundToPx()
+        val loose = androidx.compose.ui.unit.Constraints(maxWidth = 2000.dp.roundToPx()) // finite: weight(fill=false) children ignore Infinity
+        var pick = tries.last()
+        var fits = false
+        var modeProbeW = 0
+        for ((i, t) in tries.withIndex()) {
+            // probes: measured only (never placed) and hidden from semantics, so tests and TalkBack see one chip each
+            val mw = if (hasMode) subcompose("pm$i") { Box(Modifier.clearAndSetSemantics {}) { mode(t.first) } }.maxOf { it.measure(loose).width } else 0
+            val dw = subcompose("pd$i") { Box(Modifier.clearAndSetSemantics {}) { model(t.second) } }.maxOf { it.measure(loose).width }
+            val need = mw + (if (mw > 0 && dw > 0) gap else 0) + dw
+            pick = t; modeProbeW = mw
+            if (need <= maxW) { fits = true; break }
+        }
+        val modeP = if (hasMode) subcompose("mode") { mode(pick.first) }.map { it.measure(loose) } else emptyList()
+        val modeW = modeP.maxOfOrNull { it.width } ?: 0
+        val modelC = if (fits) loose else androidx.compose.ui.unit.Constraints(maxWidth = (maxW - modeW - gap).coerceAtLeast(0))
+        val modelP = subcompose("model") { model(pick.second) }.map { it.measure(modelC) }
+        val h = maxOf(modeP.maxOfOrNull { it.height } ?: 0, modelP.maxOfOrNull { it.height } ?: 0)
+        layout(maxW, h) {
+            modeP.forEach { it.placeRelative(0, (h - it.height) / 2) }
+            modelP.forEach { it.placeRelative(maxW - it.width, (h - it.height) / 2) }
+        }
+    }
+}
 
 private enum class ChipTone { NEUTRAL, ACCENT, WARN }
 
@@ -554,7 +606,6 @@ private fun PillSelectorChip(
     a11yLabel: String,
     icon: ImageVector?,
     tone: ChipTone,
-    maxLabelWidth: androidx.compose.ui.unit.Dp = 170.dp,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -589,7 +640,7 @@ private fun PillSelectorChip(
             style = tightCenter(12.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = maxLabelWidth),
+            
         )
         Icon(
             Icons.Rounded.KeyboardArrowDown,

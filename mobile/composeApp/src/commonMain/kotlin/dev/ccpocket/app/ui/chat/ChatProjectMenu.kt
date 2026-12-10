@@ -144,20 +144,16 @@ fun ChatProjectMenuButton(
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Tok.muted, modifier = Modifier.size(15.dp))
             }
         } else {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { expanded = !expanded }
-                    .testTag(CHAT_PROJECT_MENU_BTN_TAG)
-                    .semantics { contentDescription = menuDesc },
-                contentAlignment = Alignment.Center,
+            dev.ccpocket.app.ui.tmux.HeaderPill(
+                onClick = { expanded = !expanded },
+                description = menuDesc,
+                modifier = Modifier.testTag(CHAT_PROJECT_MENU_BTN_TAG),
             ) {
                 Icon(
                     Icons.Outlined.FolderOpen,
                     contentDescription = null,
                     tint = if (expanded) Tok.accent else Tok.tx2,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
