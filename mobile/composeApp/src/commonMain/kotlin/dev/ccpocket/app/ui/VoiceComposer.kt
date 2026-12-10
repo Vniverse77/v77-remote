@@ -122,6 +122,8 @@ fun ComposerField(
     framed: Boolean = true,
     /** Optional rich-content image paste handler (Android clipboard/keyboard image paste). */
     onPasteImages: ((List<ByteArray>) -> Unit)? = null,
+    /** Web and desktop: Enter sends (Shift+Enter is a newline). null on Android, where Enter stays a newline. */
+    onEnterSend: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
     // The TEXT owns the field's inset, not the field itself. A shared outer `horizontal = 14.dp` also
@@ -145,7 +147,8 @@ fun ComposerField(
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = textEndInset, top = 11.dp, bottom = 11.dp)
                 .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m }
-                .let { m -> onPasteImages?.let { m.imagePasteReceiver(it) } ?: m },
+                .let { m -> onPasteImages?.let { m.imagePasteReceiver(it) } ?: m }
+                .composerEnterKey(state, enterSends = onEnterSend != null) { onEnterSend?.invoke() },
         )
         if (state.text.isEmpty()) {
             Text(

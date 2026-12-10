@@ -51,7 +51,7 @@ class ToolInputDisplayTest {
         val longCmd = "set -e\ncd ~/projects/demo-app\n./gradlew test --tests RetryPolicyTest\necho \"done: \$(date)\"\ngit status --short"
         val json = """{"command":${kotlinx.serialization.json.JsonPrimitive(longCmd)},"description":"Run the tests"}"""
         fun capture(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-            val scene = ImageComposeScene(width = 390, height = 480, density = Density(2f)) {
+            val scene = ImageComposeScene(width = 780, height = 960, density = Density(2f)) {
                 PocketTheme(dark = true) { Column(Modifier.fillMaxSize().background(Tok.base).padding(16.dp)) { content() } }
             }
             try {

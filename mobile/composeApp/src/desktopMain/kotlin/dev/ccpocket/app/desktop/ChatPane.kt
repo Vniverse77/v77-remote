@@ -1863,6 +1863,8 @@ private fun Composer(model: DesktopModel, suppressAutoFocus: Boolean = false) {
                                         true
                                     }
                                     e.key != Key.Enter || e.type != KeyEventType.KeyDown -> false
+                                    // an accent/dead-key (or CJK) composition owns Enter: it commits the marked text, never sends
+                                    composer.composing -> false
                                     e.isShiftPressed -> { // ⇧⏎ newline, as the hint row below promises
                                         val sel = composer.selection
                                         composer.update(composer.text.replaceRange(sel.min, sel.max, "\n"), TextRange(sel.min + 1))
