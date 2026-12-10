@@ -122,3 +122,21 @@ class TailscaleStatusServiceTest {
         assertNull(runStatusCommand(listOf("sudo", "tailscale", "status", "--json"), 100))
     }
 }
+
+class TailscaleHardeningTest {
+    @kotlin.test.Test fun relative_path_entries_are_never_searched() {
+        val dir = java.nio.file.Files.createTempDirectory("ts-rel").toFile()
+        java.io.File(dir, "tailscale").apply { writeText("#!/bin/sh\n"); setExecutable(true) }
+        val old = System.getProperty("user.dir")
+        // "." / a relative dir resolve against the daemon's cwd: refuse, only absolute entries count
+        kotlin.test.assertNull(findTailscale(".:bin:${dir.name}", "linux"))
+        kotlin.test.assertEquals(java.io.File(dir, "tailscale").path, findTailscale(dir.path, "linux"))
+        check(old == System.getProperty("user.dir"))
+    }
+
+    @kotlin.test.Test fun bounded_read_keeps_only_the_cap_and_drains_the_rest() {
+        val big = ByteArray(5_000_000) { 'a'.code.toByte() }
+        val s = dev.ccpocket.daemon.util.readBounded(big.inputStream(), 1000)
+        kotlin.test.assertEquals(1000, s.length)
+    }
+}

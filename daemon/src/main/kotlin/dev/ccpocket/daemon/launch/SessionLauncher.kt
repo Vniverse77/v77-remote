@@ -98,7 +98,7 @@ class SessionLauncher(
         if (!RcAgentManager.isLinux()) return fail(req, "Linux only for now")
         if (req.agent !in RcAgents.SUPPORTED) return fail(req, "unknown agent")
         if (catalog.binaryOf(req.agent) == null) return fail(req, "agent not installed")
-        val dir = resolveDir(req.dir) ?: return fail(req, if (File(req.dir).isDirectory) "dir not under home" else "dir not found")
+        val dir = resolveDir(req.dir) ?: return fail(req, "dir not found") // one answer for missing AND outside-home: no oracle for folders outside $HOME (audit L3)
         if (!RcAgents.safeDir(dir)) return fail(req, "dir has unsupported characters")
         val model = req.model?.takeIf { it.isNotBlank() }
         if (model != null && !MODEL_RE.matches(model)) return fail(req, "model not supported")

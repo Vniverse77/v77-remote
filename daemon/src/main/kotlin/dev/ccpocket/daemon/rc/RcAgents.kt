@@ -46,7 +46,7 @@ object SystemExec : RcExec {
         val p = try { ProcessBuilder(argv).redirectErrorStream(true).start() } catch (e: Exception) { return RcExecResult(127, e.message ?: "") }
         try {
             p.outputStream.close()
-            val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { p.inputStream.bufferedReader().readText() }.getOrDefault("") }
+            val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { dev.ccpocket.daemon.util.readBounded(p.inputStream, 1_000_000) }.getOrDefault("") }
             if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return RcExecResult(124, reader.getNow("")) }
             return RcExecResult(p.exitValue(), reader.get(2, TimeUnit.SECONDS))
         } catch (e: InterruptedException) {
@@ -114,7 +114,7 @@ object RcAgents {
 
     /** Absolute path of [bin] on [path], or null. Versioned paths are refused (the auto-updater deletes them). */
     fun which(bin: String, path: String): String? =
-        path.split(':').filter { it.isNotBlank() }.map { File(it, bin) }
+        path.split(':').filter { it.isNotBlank() && File(it).isAbsolute }.map { File(it, bin) }
             .firstOrNull { it.isFile && it.canExecute() }?.path?.takeIf { !it.contains("/versions/") }
 
     fun detect(path: String): Map<String, String?> = SUPPORTED.associateWith { which(it, path) }

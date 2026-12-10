@@ -68,11 +68,11 @@ class SessionLauncherTest {
         assertEquals("dir not found", launcher().startBlocking(req(dir = File(home, "missing").path)).error)
         assertEquals("dir not found", launcher().startBlocking(req(dir = "relative/dir")).error)
         val outside = File(tmp, "outside").apply { mkdirs() }
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = outside.path)).error)
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = "/")).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = outside.path)).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = "/")).error)
         // a symlink inside home that points outside must not smuggle the dir in
         val link = File(home, "link"); Files.createSymbolicLink(link.toPath(), outside.toPath())
-        assertEquals("dir not under home", launcher().startBlocking(req(dir = link.path)).error)
+        assertEquals("dir not found", launcher().startBlocking(req(dir = link.path)).error)
         assertEquals("model not supported", launcher().startBlocking(SessionStart("r", "claude", proj.path, model = "x; rm -rf /")).error)
         assertEquals("invalid name", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "Bad Name")).error)
         assertEquals("name is reserved", launcher().startBlocking(SessionStart("r", "claude", proj.path, name = "claude")).error)
