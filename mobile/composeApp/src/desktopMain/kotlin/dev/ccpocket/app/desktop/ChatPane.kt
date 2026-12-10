@@ -567,7 +567,7 @@ fun ChatPane(model: DesktopModel, modifier: Modifier = Modifier, focused: Boolea
                                 // every verb is bound to the ask THIS card shows (audit M4): in a burst the next
                                 // card lands in the same place, and a double click must not decide it unread
                                 InlinePermCard(
-                                    ask, model.chatAgent, model.chatWorkdir, model.chatBranch,
+                                    ask, model.chatAgent, model.chatWorkdir,
                                     onAllow = { rem -> if (model.isStillAsking(ask)) model.resolve(allow = true, remember = rem) },
                                     onDeny = { if (model.isStillAsking(ask)) model.resolve(allow = false, remember = false) },
                                     timedOut = model.askTimedOut,
@@ -1188,7 +1188,7 @@ private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) 
                 )
             }
             if (model.paneScoped) {
-                // split column (issue #311): Changes / Git / ⋯ all drive the FOCUSED conversation, so from
+                // split column (issue #311): ⋯ drives the FOCUSED conversation, so from
                 // here they would act on a session the user is not looking at. A column carries its own two
                 // verbs instead — take the focus (which is what unlocks the full set), or close the column.
                 Text(
@@ -1203,8 +1203,6 @@ private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) 
                         .clickable { model.closeThisPane() }.padding(5.dp),
                 )
             } else {
-                ChangesPill(model) // "± N" — the session's changed files, opens the Changes browser
-                GitPill(model) // "⎇ branch ↑2" — the repository's state, opens the Git panel (issue #280)
                 // the permission-mode switch lives in the ⋯ popover now, mirroring mobile's quick-actions
                 // sheet (the old header pill was display-only and read as a broken control)
                 Icon(
@@ -1217,7 +1215,6 @@ private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) 
             // window-level fact, and a dot per column would read as a per-conversation one. Opens the tray.
             if (edge.rightmost) TrailingWindowControls(model, chrome)
         }
-        val branch = model.chatBranch?.let { "  ·  ⑂ $it" } ?: ""
         // machine-first line: which computer this session lives on leads the mono meta (fleet language)
         val machine = model.activeComputer?.name?.let { "$it  ·  " } ?: ""
         // model segment always says SOMETHING (never a dangling " · ") for a pre-first-turn session the
@@ -1251,7 +1248,7 @@ private fun ChatSubHeader(model: DesktopModel, onTerminalMenu: () -> Unit = {}) 
                     listOf(ContextMenuItem(copyPath) { clipboard.setText(AnnotatedString(model.chatWorkdir)) })
                 }) {
                     Text(
-                        pathLinked("$machine${model.chatWorkdir}$branch  ·  $modelLabel"),
+                        pathLinked("$machine${model.chatWorkdir}  ·  $modelLabel"),
                         color = Tok.tx2, fontFamily = Dk.mono, fontSize = 11.sp, style = tightCenter(11.sp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

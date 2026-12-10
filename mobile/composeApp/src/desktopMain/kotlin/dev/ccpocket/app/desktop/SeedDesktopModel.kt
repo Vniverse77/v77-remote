@@ -179,41 +179,8 @@ open class SeedDesktopModel : DesktopModel {
     override var showFolderPicker by mutableStateOf(false)
     override var showModelPopover by mutableStateOf(false)
     override var showQuotaPopover by mutableStateOf(false)
-    override var showChanges by mutableStateOf(false)
-    override var showGit by mutableStateOf(false)
-    override var showWorktrees by mutableStateOf(false)
     override var showSkills by mutableStateOf(false)
 
-    // ── Git panel (#280) / worktrees (#281): canned but STRUCTURALLY complete — one staged file, one
-    // working change, one untracked path and two checkouts, so the overlay's grouping, chips and the
-    // worktree card all render in a screenshot without a daemon. Mutations are inert by design: the
-    // seed model fakes state, never verbs.
-    override val gitStatus = dev.ccpocket.protocol.GitStatus(
-        convoId = "seed", workdir = "~/code/pairlet",
-        branch = "feat/auth-refactor", upstream = "origin/feat/auth-refactor", ahead = 2, behind = 1,
-        staged = listOf(dev.ccpocket.protocol.GitFileEntry("src/relay/FrameParser.kt", "M", 12, 3)),
-        unstaged = listOf(
-            dev.ccpocket.protocol.GitFileEntry("src/relay/RelaySession.kt", "M", 6, 2),
-            dev.ccpocket.protocol.GitFileEntry("src/relay/LegacyChunker.kt", "D", 0, 87),
-        ),
-        untracked = listOf(dev.ccpocket.protocol.GitFileEntry("docs/relay/frame-splitting.md", "?")),
-        branches = listOf(
-            dev.ccpocket.protocol.GitBranchInfo("feat/auth-refactor", current = true, lastCommitAt = 1_755_000_000),
-            dev.ccpocket.protocol.GitBranchInfo("main", lastCommitAt = 1_754_800_000),
-            dev.ccpocket.protocol.GitBranchInfo("fix/pair-timeout", lastCommitAt = 1_754_600_000, checkedOutAt = "~/code/pairlet-worktrees/pair-timeout"),
-        ),
-        worktreeCount = 2,
-    )
-    override val worktrees = dev.ccpocket.protocol.WorktreeList(
-        convoId = "seed", workdir = "~/code/pairlet", repoRoot = "~/code/pairlet",
-        worktrees = listOf(
-            dev.ccpocket.protocol.WorktreeEntry("~/code/pairlet", branch = "feat/auth-refactor", isMain = true, dirty = true, dirtyCount = 3),
-            dev.ccpocket.protocol.WorktreeEntry(
-                "~/code/pairlet-worktrees/pair-timeout", branch = "fix/pair-timeout",
-                dirty = false, activeSessionId = "s2", activeSessionTitle = "Fix stream parser test",
-            ),
-        ),
-    )
     override val appVersion = "0.1.0"
     override val relayUrl = "ws://100.64.0.1:8766"
     // demo/screenshot data: never show the developer-machine "Launch Dia" pill, whatever the host has installed
@@ -317,7 +284,6 @@ open class SeedDesktopModel : DesktopModel {
     override val chatTitle: String get() = selected.title
     override val chatAgent: AgentKind get() = selected.agent
     override val chatWorkdir = "~/code/pairlet"
-    override val chatBranch = "main"
     override val chatModel: String get() = when (selected.agent) {
         AgentKind.CODEX -> "gpt-5.1-codex"
         AgentKind.AGY -> "gemini-4-neon-high"

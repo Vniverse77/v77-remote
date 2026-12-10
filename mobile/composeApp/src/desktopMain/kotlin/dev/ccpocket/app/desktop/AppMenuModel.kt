@@ -50,8 +50,6 @@ enum class AppMenuAction {
     GO_FORWARD,
     TOGGLE_SIDEBAR,
     TOGGLE_TERMINAL,
-    SHOW_FILES,
-    SHOW_GIT,
     TOGGLE_FULLSCREEN,
 
     // ── 会话 ──
@@ -264,9 +262,6 @@ fun appMenuSections(s: AppMenuState): List<AppMenuSection> {
                 enabled = onSession && s.hasWorkdir,
                 shortcut = meta(Key.J),
             ),
-            AppMenuSeparator,
-            AppMenuItem(AppMenuAction.SHOW_FILES, Res.string.menu_files, enabled = onSession),
-            AppMenuItem(AppMenuAction.SHOW_GIT, Res.string.menu_git, enabled = onSession),
             AppMenuSeparator,
             AppMenuItem(
                 AppMenuAction.TOGGLE_FULLSCREEN,

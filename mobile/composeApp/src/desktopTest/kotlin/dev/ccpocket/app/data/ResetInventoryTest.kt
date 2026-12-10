@@ -343,7 +343,7 @@ class ResetInventoryTest {
             put("tmuxLastSentText", "ephemeral last-sent text scratch for dialog-refusal restore")
             listOf("daemonAgentLaunchVersion", "agentCatalog", "agentCatalogLoading", "agentCatalogLoaded", "projectHistory",
                 "projectHistoryLoading", "projectHistoryLoaded", "showAgentOnboardingFor", "agentCatalogTimeoutJob",
-                "projectHistoryTimeoutJob", "sessionStartSeq", "pendingSessionStarts", "gitFlowSeq", "pendingGitFlows", "pendingSessionSetModels",
+                "projectHistoryTimeoutJob", "sessionStartSeq", "supportsThreadHistory", "importedThreads", "importedThread", "threadReqSeq", "pendingSessionStarts", "pendingSessionSetModels",
                 "supportsTailscaleWizard", "tailscaleStatus", "tailscaleLoading", "tailscaleTimeoutJob", "routeSelectSupported", "activeRoute")
                 .forEach { put(it, "0.4 agent-launch state: per-daemon truth cleared by the same disconnect path (see the agentLaunchVersion block in PocketRepository.disconnect); covered by AgentLaunch tests") }
             put("openingTmuxSession", "ephemeral bridge while cross-machine open waits for fresh TmuxSessions")
@@ -581,20 +581,6 @@ class ResetInventoryTest {
             viewedFileProgress           R R R R K K K K  # FIX-面板
             viewedFileDiff               R R R R K K K K  # FIX-面板
             exportWaiting                R R R R K K K K  # FIX-面板
-            gitStatus                    R R R R K K K K  # FIX-面板
-            gitStatusLoading             R R R R K K K K  # FIX-面板
-            gitStatusUnavailable         R R R R K K K K  # FIX-面板
-            gitDiff                      R R R R K K K K  # FIX-面板
-            gitDiffPath                  R R R R K K K K  # FIX-面板
-            gitDiffStaged                R R R R K K K K  # FIX-面板
-            gitBusyOp                    R R R R K K K K  # FIX-面板
-            gitError                     R R R R K K K K  # FIX-面板
-            gitFetchNote                 R R R R K K K K  # FIX-面板
-            gitPendingConfirm            R R R R K K K K  # FIX-面板
-            worktrees                    R R R R K K K K  # FIX-面板
-            worktreeCreated              R R R R K K K K  # FIX-面板
-            worktreesLoading             R R R R K K K K  # FIX-面板
-            worktreesUnavailable         R R R R K K K K  # FIX-面板
             pathListing                  R R R K K K K K  # FIX-面板
             browseListing                K K K K K K K K
             fileTree                     R R R R K K K K  # FIX-面板
@@ -802,13 +788,6 @@ class ResetInventoryTest {
             viewedFileDeadline           R R R R K K K K  # FIX-面板
             fileViewObservation          R R R R K K K K  # FIX-面板
             exportDeadline               R R R R K K K K  # FIX-面板
-            gitStatusDeadline            R R R R K K K K  # FIX-面板
-            gitDiffDeadline              R R R R K K K K  # FIX-面板
-            gitActionDeadline            R R R R K K K K  # FIX-面板
-            worktreesDeadline            R R R R K K K K  # FIX-面板
-            gitPendingAction             R R R R K K K K  # FIX-面板
-            gitPendingRemove             R R R R K K K K  # FIX-面板
-            pendingWorktreeAddBranch     R R R R K K K K  # FIX-面板
             filesShowHidden              K K K K K K K K
             memoFeatureOn                K K K K K K K K
             memoOpen                     K K K K K K K K

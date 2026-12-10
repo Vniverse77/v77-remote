@@ -49,7 +49,7 @@ class PermissionTimeoutTest {
         setContent {
             PocketTheme {
                 InlinePermCard(
-                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket", null,
+                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket",
                     onAllow = { allowed = true }, onDeny = { denied = true },
                     timedOut = true, onDismiss = { dismissed = true },
                 )
@@ -77,7 +77,7 @@ class PermissionTimeoutTest {
         setContent {
             PocketTheme {
                 InlinePermCard(
-                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket", null,
+                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket",
                     onAllow = {}, onDeny = {},
                     timedOut = false, onDismiss = {},
                 )
@@ -94,7 +94,7 @@ class PermissionTimeoutTest {
         setContent {
             PocketTheme(mode = ThemeMode.LIGHT) {
                 InlinePermCard(
-                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket", null,
+                    cmdAsk, AgentKind.CLAUDE, "~/code/cc-pocket",
                     onAllow = {}, onDeny = {},
                     timedOut = true, onDismiss = {},
                 )
@@ -110,7 +110,7 @@ class PermissionTimeoutTest {
         setContent {
             PocketTheme {
                 InlinePermCard(
-                    cmdAsk.copy(timeoutSec = 86_400, noAutoDeny = true), AgentKind.CLAUDE, "~/code/cc-pocket", null,
+                    cmdAsk.copy(timeoutSec = 86_400, noAutoDeny = true), AgentKind.CLAUDE, "~/code/cc-pocket",
                     onAllow = {}, onDeny = {},
                     timedOut = false, onDismiss = {},
                 )

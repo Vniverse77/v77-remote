@@ -14,8 +14,8 @@ import kotlin.test.assertEquals
 /** Real inbound frame handling, without a transport or the demo's generated session replies. */
 class RepoDesktopModelSessionIdentityTest {
     private val dir = "/project/a"
-    private fun row(id: String, title: String = "Continue", branch: String? = null) =
-        SessionSummary(id, title, title, 1, dir, 1L, gitBranch = branch)
+    private fun row(id: String, title: String = "Continue") =
+        SessionSummary(id, title, title, 1, dir, 1L)
 
     private fun withModel(block: (PocketRepository, RepoDesktopModel) -> Unit) {
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -71,28 +71,25 @@ class RepoDesktopModelSessionIdentityTest {
 
     @Test
     fun listedSessionUsesItsIdEvenWhenAnotherRowHasTheSameTitle() = withModel { repo, model ->
-        repo.receiveForTest(Sessions(dir, listOf(row("old", branch = "old-branch"), row("new", branch = "new-branch"))))
+        repo.receiveForTest(Sessions(dir, listOf(row("old"), row("new"))))
         repo.receiveForTest(SessionLive("convo-new", dir, sessionId = "new", title = "Continue"))
         assertEquals("new", model.selectedSessionId)
-        assertEquals("new-branch", model.chatBranch)
         assertEquals(listOf("old", "new"), model.sessions.map { it.sessionId })
     }
 
     @Test
     fun renamedLiveTitleStillResolvesTheListedSessionById() = withModel { repo, model ->
-        repo.receiveForTest(Sessions(dir, listOf(row("new", title = "Old title", branch = "feature"))))
+        repo.receiveForTest(Sessions(dir, listOf(row("new", title = "Old title"))))
         repo.receiveForTest(SessionLive("convo-new", dir, sessionId = "new", title = "New title"))
         assertEquals("new", model.selectedSessionId)
-        assertEquals("feature", model.chatBranch)
         assertEquals(listOf("new"), model.sessions.map { it.sessionId })
     }
 
     @Test
     fun olderPeerWithoutSessionIdRetainsTitleFallback() = withModel { repo, model ->
-        repo.receiveForTest(Sessions(dir, listOf(row("old", branch = "feature"))))
+        repo.receiveForTest(Sessions(dir, listOf(row("old"))))
         repo.receiveForTest(SessionLive("convo-old", dir, title = "Continue"))
         assertEquals("old", model.selectedSessionId)
-        assertEquals("feature", model.chatBranch)
     }
 
     @Test
@@ -100,12 +97,5 @@ class RepoDesktopModelSessionIdentityTest {
         repo.receiveForTest(Sessions(dir, listOf(row("old"))))
         repo.receiveForTest(SessionLive("convo-new", "/project/b", sessionId = "new", title = "Continue"))
         assertEquals(listOf("old"), model.sessionGroups.single().sessions.map { it.sessionId })
-    }
-
-    @Test
-    fun matchingIdInAnotherProjectDoesNotSupplyTheOpenChatsMetadata() = withModel { repo, model ->
-        repo.receiveForTest(Sessions(dir, listOf(row("same-id", branch = "other-project-branch"))))
-        repo.receiveForTest(SessionLive("convo-new", "/project/b", sessionId = "same-id", title = "Continue"))
-        assertEquals(null, model.chatBranch)
     }
 }

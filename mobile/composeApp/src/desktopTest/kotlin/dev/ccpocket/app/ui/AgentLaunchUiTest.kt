@@ -218,7 +218,7 @@ class AgentLaunchUiTest {
                         computerName = "v77-workstation",
                         agents = sampleAgents(),
                         projects = sampleProjects(),
-                        onStart = { agent, dir, model, _ -> submitted = Triple(agent, dir, model) },
+                        onStart = { agent, dir, model -> submitted = Triple(agent, dir, model) },
                     )
                 }
             }

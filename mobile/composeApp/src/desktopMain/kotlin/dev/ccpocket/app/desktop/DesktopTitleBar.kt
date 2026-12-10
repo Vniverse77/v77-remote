@@ -52,7 +52,6 @@ import androidx.compose.ui.window.FrameWindowScope
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.shell_toggle_bottom_panel
 import dev.ccpocket.app.resources.shell_toggle_main_panel
-import dev.ccpocket.app.resources.shell_toggle_right_panel
 import dev.ccpocket.app.resources.shell_window_close
 import dev.ccpocket.app.resources.shell_window_maximize
 import dev.ccpocket.app.resources.shell_window_minimize
@@ -73,7 +72,6 @@ data class DesktopTitleBarState(
     val canGoForward: Boolean = false,
     val mainPanelOpen: Boolean = true,
     val bottomPanelOpen: Boolean = false,
-    val rightPanelOpen: Boolean = false,
     val maximized: Boolean = false,
     val breadcrumbProject: String? = null,
     val breadcrumbTitle: String? = null,
@@ -95,7 +93,6 @@ fun FrameWindowScope.DesktopTitleBar(
     onForward: () -> Unit,
     onToggleMainPanel: () -> Unit,
     onToggleBottomPanel: () -> Unit,
-    onToggleRightPanel: () -> Unit,
     onMinimize: () -> Unit,
     onToggleMax: () -> Unit,
     onClose: () -> Unit,
@@ -107,7 +104,6 @@ fun FrameWindowScope.DesktopTitleBar(
         onForward = onForward,
         onToggleMainPanel = onToggleMainPanel,
         onToggleBottomPanel = onToggleBottomPanel,
-        onToggleRightPanel = onToggleRightPanel,
         onMinimize = onMinimize,
         onToggleMax = onToggleMax,
         onClose = onClose,
@@ -138,7 +134,6 @@ fun DesktopTitleBarContent(
     onForward: () -> Unit = {},
     onToggleMainPanel: () -> Unit = {},
     onToggleBottomPanel: () -> Unit = {},
-    onToggleRightPanel: () -> Unit = {},
     onMinimize: () -> Unit = {},
     onToggleMax: () -> Unit = {},
     onClose: () -> Unit = {},
@@ -294,14 +289,6 @@ fun DesktopTitleBarContent(
                     onClick = onToggleBottomPanel,
                 ) { tint ->
                     BottomPanelGlyph(color = tint)
-                }
-                TitleBarIconButton(
-                    tooltip = stringResource(Res.string.shell_toggle_right_panel),
-                    active = state.rightPanelOpen,
-                    tag = "titlebar-toggle-right",
-                    onClick = onToggleRightPanel,
-                ) { tint ->
-                    RightPanelGlyph(color = tint)
                 }
             }
 
@@ -551,23 +538,6 @@ private fun BottomPanelGlyph(color: Color) {
         )
         val divY = size.height * 0.66f
         drawLine(color, Offset(s / 2, divY), Offset(size.width - s / 2, divY), strokeWidth = s)
-    }
-}
-
-/** Right side panel icon: rounded box with a vertical divider line on the right third. */
-@Composable
-private fun RightPanelGlyph(color: Color) {
-    Canvas(Modifier.size(14.dp)) {
-        val s = 1.3.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(s / 2, s / 2),
-            size = Size(size.width - s, size.height - s),
-            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-            style = Stroke(width = s),
-        )
-        val divX = size.width * 0.66f
-        drawLine(color, Offset(divX, s / 2), Offset(divX, size.height - s / 2), strokeWidth = s)
     }
 }
 

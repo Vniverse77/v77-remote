@@ -57,7 +57,6 @@ class SidePaneModel(
     // this column's OWN conversation identity (same sessionId → convoId → workdir chain as the live model),
     // so a per-conversation dock keyed on it never reads the FOCUSED chat's slot
     override val conversationKey: String? get() = pane.sessionId.takeIf { it.isNotEmpty() } ?: pane.convoId.value ?: pane.workdir
-    override val chatBranch: String? get() = null
     // the pane's OWN model (its SessionLive fills SidePane.model) — the chip used to answer "" here and
     // read as "默认" while the session demonstrably ran something; switching routes through the
     // pane-keyed verb, so a pick can never land on the focused conversation.
@@ -220,8 +219,6 @@ class SidePaneModel(
     override val chatPermissionMode: String? get() = null
     override val chatEffort: String? get() = null
     override val chatServiceTier: String? get() = null
-    override val changedFiles: List<dev.ccpocket.protocol.ChangedFile> get() = emptyList()
-    override val gitStatus: dev.ccpocket.protocol.GitStatus? get() = null
     override val slashCommands: List<dev.ccpocket.protocol.SlashCommand> get() = emptyList()
     override val pathListing: dev.ccpocket.protocol.PathEntries? get() = null
     override fun browsePath(sub: String) {}
@@ -243,12 +240,6 @@ class SidePaneModel(
     override fun openWorkspaceFile(path: String) {}
     override fun tightenAutoRun(item: ChatItem.AutoRun) {}
     override var showQuickActions: Boolean
-        get() = false
-        set(_) {}
-    override var showChanges: Boolean
-        get() = false
-        set(_) {}
-    override var showGit: Boolean
         get() = false
         set(_) {}
     // pane-local popover state (like [composerState]): delegated, opening the chip in a column raised

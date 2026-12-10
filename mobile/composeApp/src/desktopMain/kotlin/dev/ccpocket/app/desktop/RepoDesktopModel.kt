@@ -141,19 +141,10 @@ class RepoDesktopModel(
     // concept and is null whenever the open chat has no row in the currently LISTED directory (a session
     // opened from a pin/RECENT of another project, a cwd that differs from the listing's) — the first
     // cut keyed on it, and the pill silently did nothing for every project but the listed one.
-    private val changesOpenFor = mutableStateMapOf<String, Unit>()
     // shared with the file preview dock (DesktopFilePreviewState), which remembers the open document per
     // conversation on the same identity
     override val conversationKey: String?
         get() = repo.sessionKey.value ?: repo.convoId.value ?: repo.workdir.value
-    override var showChanges: Boolean
-        get() = conversationKey?.let { changesOpenFor.containsKey(it) } ?: false
-        set(v) {
-            val id = conversationKey ?: return
-            if (v) changesOpenFor[id] = Unit else changesOpenFor.remove(id)
-        }
-    override var showGit by mutableStateOf(false)
-    override var showWorktrees by mutableStateOf(false)
     override var showSkills by mutableStateOf(false)
     override val composerState = ComposerState()
 
@@ -208,75 +199,6 @@ class RepoDesktopModel(
             }
         }
     }
-
-    // ── changes (changed-files v2): straight repo pass-throughs — the repo already scopes them
-    // to the open session and re-arms its 8s stale-daemon deadlines on every request
-    override val changedFiles: List<dev.ccpocket.protocol.ChangedFile> get() = repo.changedFiles
-    override val changedFilesLoading: Boolean get() = repo.changedFilesLoading.value
-    override val changedFilesStale: Boolean get() = repo.changedFilesUnavailable.value
-    override fun fetchChangedFiles() = repo.fetchChangedFiles()
-    override val selectedChangedPath: String? get() = repo.viewedFilePath.value
-    override val selectedDiff: dev.ccpocket.protocol.FileDiff? get() = repo.viewedFileDiff.value
-    override val selectedContent: dev.ccpocket.protocol.FileContent? get() = repo.viewedFile.value
-    override val selectedContentProgress: Pair<Long, Long>? get() = repo.viewedFileProgress.value
-    // Per-conversation memory for the docked panel (same key as [showChanges]): the repo's viewer state is
-    // per session and is closed on every switch, so without this the panel on A came back BLANK after a
-    // detour through B, and A's expanded tree collapsed with it.
-    private val viewedPathFor = mutableStateMapOf<String, String>()
-    private val expandedDirsFor = HashMap<String, MutableMap<String, Unit>>()
-    override fun selectChangedFile(path: String) {
-        conversationKey?.let { viewedPathFor[it] = path }
-        repo.openChangedFile(path)
-    }
-    override fun restoreChangedFile(): Boolean {
-        val path = conversationKey?.let { viewedPathFor[it] } ?: return false
-        if (repo.viewedFilePath.value != path) repo.openChangedFile(path)
-        return true
-    }
-    override fun expandedDirs(): MutableMap<String, Unit> =
-        expandedDirsFor.getOrPut(conversationKey ?: "") { mutableStateMapOf() }
-
-    // 「全部」视角：逐层缓存 + 隐藏项开关也都住在 repo，这里同样只是投影
-    override val fileTree: Map<String, dev.ccpocket.protocol.PathEntries> get() = repo.fileTree
-    override fun browseFileTree(subPath: String) = repo.browseFileTree(subPath)
-    override fun clearFileTree() = repo.clearFileTree()
-    override val filesShowHidden: Boolean get() = repo.filesShowHidden.value
-    override fun toggleFilesShowHidden() = repo.toggleFilesShowHidden()
-    override fun loadFilesShowHidden() = repo.loadFilesShowHidden()
-
-    // ── Git panel (#280) / worktrees (#281): straight repo pass-throughs. The repo already scopes
-    // every reply to (convoId, workdir) and arms the 8s stale-daemon deadline on every request.
-    override val gitStatus: dev.ccpocket.protocol.GitStatus? get() = repo.gitStatus.value
-    override val gitStatusLoading: Boolean get() = repo.gitStatusLoading.value
-    override val gitStatusStale: Boolean get() = repo.gitStatusUnavailable.value
-    override val gitDiff: dev.ccpocket.protocol.GitDiff? get() = repo.gitDiff.value
-    override val gitDiffPath: String? get() = repo.gitDiffPath.value
-    override val gitDiffStaged: Boolean get() = repo.gitDiffStaged.value
-    override val gitBusyOp: String? get() = repo.gitBusyOp.value
-    override val gitError: dev.ccpocket.protocol.GitActionResult? get() = repo.gitError.value
-    override val gitPendingConfirm: dev.ccpocket.protocol.GitActionPreview? get() = repo.gitPendingConfirm.value
-    override fun fetchGitStatus(withBranches: Boolean) = repo.fetchGitStatus(withBranches)
-    override fun openGitDiff(path: String, staged: Boolean) = repo.openGitDiff(path, staged)
-    override fun gitAct(op: String, paths: List<String>, message: String?, branch: String?) =
-        repo.gitAct(op, paths, message, branch)
-    override fun confirmPendingGit() = repo.confirmPendingGit()
-    override fun dismissGitConfirm() = repo.dismissGitConfirm()
-    override fun dismissGitError() = repo.dismissGitError()
-    override val worktrees: dev.ccpocket.protocol.WorktreeList? get() = repo.worktrees.value
-    override val worktreesLoading: Boolean get() = repo.worktreesLoading.value
-    override val worktreesStale: Boolean get() = repo.worktreesUnavailable.value
-    override fun fetchWorktrees() = repo.fetchWorktrees()
-    override fun addWorktree(branch: String, createBranch: Boolean) = repo.addWorktree(branch, createBranch)
-    override val worktreeCreated get() = repo.worktreeCreated.value
-    override fun dismissWorktreeCreated() = repo.dismissWorktreeCreated()
-    override fun openWorktreeSession(path: String) {
-        showWorktrees = false; showGit = false
-        // same bookkeeping as startSession: the checkout enters RECENT like any clicked project, and
-        // the open itself is the ordinary OpenSession the mobile card overflow sends (#281 §2)
-        openProject(DkProject(path = path, name = folderName(path)))
-        repo.openSession(wd = path)
-    }
-    override fun removeWorktree(path: String) = repo.removeWorktree(path)
 
     // ── Token usage + allowance: the whole repository, not field-by-field (see [DesktopModel.usageRepo]).
     // `repo` already follows the fleet's primary, so switching machines re-points the dashboard for free.
@@ -1458,7 +1380,6 @@ class RepoDesktopModel(
     override val chatTitle: String get() = repo.chatTitle.value ?: "Chat"
     override val chatAgent: AgentKind get() = repo.sessionAgent.value ?: AgentKind.CLAUDE
     override val chatWorkdir: String get() = repo.workdir.value?.let { tilde(it) } ?: ""
-    override val chatBranch: String? get() = openSummary()?.gitBranch
     override val chatModel: String get() = modelLabelForAgent(repo.sessionAgent.value, repo.model.value)
     override val chatModelId: String get() = repo.model.value ?: ""
     override val chatMode: PermissionMode get() = repo.mode.value

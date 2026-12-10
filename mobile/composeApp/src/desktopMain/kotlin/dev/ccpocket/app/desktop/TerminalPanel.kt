@@ -114,8 +114,6 @@ class TerminalPanelController(
         private set
     var cwd by mutableStateOf<String?>(null)
         private set
-    var branch by mutableStateOf<String?>(null)
-        private set
     var heightFraction by mutableStateOf((loadHeight() ?: DEFAULT_FRACTION).coerceIn(MIN_FRACTION, MAX_FRACTION))
         private set
     var engine by mutableStateOf<EmbeddedTerminal?>(null)
@@ -131,7 +129,7 @@ class TerminalPanelController(
      *  the denominator that turns a drag Δpx into a Δfraction 1:1. 0 until the panel lays out. */
     val availableHeightPx: Float get() = if (panelHeightPx > 0f) panelHeightPx / heightFraction else 0f
 
-    fun openEmbedded(cwd: String?, branch: String?) {
+    fun openEmbedded(cwd: String?) {
         if (cwd.isNullOrBlank()) return
         // a local shell is always the user's own machine; a re-focus of the already-open dock is not a new use
         if (mode != TermPanelMode.OPEN || this.cwd != cwd) dev.ccpocket.app.telemetry.ProductFeatures.used(
@@ -141,7 +139,6 @@ class TerminalPanelController(
             engine = null
         }
         this.cwd = cwd
-        this.branch = branch
         if (engine == null) engine = engineFactory?.invoke(cwd)
         mode = TermPanelMode.OPEN
         engine?.focus()
@@ -162,7 +159,6 @@ class TerminalPanelController(
         engine?.dispose()
         engine = null
         cwd = null
-        branch = null
         mode = TermPanelMode.CLOSED
     }
 
@@ -193,7 +189,7 @@ fun DesktopModel.openTerminalPreferred(external: (TerminalApp, String) -> Unit =
     val dir = chatWorkdir
     if (dir.isBlank()) return
     val panel = terminalPanel
-    if (terminalDefaultEmbedded && panel != null) panel.openEmbedded(dir, chatBranch)
+    if (terminalDefaultEmbedded && panel != null) panel.openEmbedded(dir)
     else external(terminalApp, dir)
 }
 
@@ -206,7 +202,7 @@ fun DesktopModel.toggleEmbeddedTerminal() {
     if (panel.mode != TermPanelMode.CLOSED && (chatWorkdir.isBlank() || panel.dockedAt(dir))) {
         if (panel.mode == TermPanelMode.OPEN) panel.collapse() else panel.restore()
     } else if (TerminalLauncher.canOpen(dir)) {
-        panel.openEmbedded(dir, chatBranch)
+        panel.openEmbedded(dir)
     }
 }
 
@@ -291,7 +287,7 @@ private fun TerminalDivider(tp: TerminalPanelController) {
     }
 }
 
-/** The open panel: 32dp raised header (glyph · cwd · branch chip | external · collapse · close) over
+/** The open panel: 32dp raised header (glyph · cwd | external · collapse · close) over
  *  the near-black terminal body. While the shell owns the keyboard the panel carries a 1px terracotta
  *  inner ring (the body is inset 1dp so the ring survives the heavyweight Swing child). */
 @Composable
@@ -324,7 +320,6 @@ private fun TerminalPanelView(
                     middleTruncatedPath(tilde(tp.cwd ?: "")), color = Tok.tx2, fontFamily = Dk.mono, fontSize = 11.5.sp, style = tightCenter(11.5.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
-                tp.branch?.let { TermBranchChip(it) }
             }
             TermHeaderIconButton(onClick = { tp.cwd?.let { TerminalLauncher.open(model.terminalApp, it) } }) {
                 Icon(Icons.Rounded.OpenInNew, stringResource(Res.string.term_open_external), tint = Tok.tx2, modifier = Modifier.size(14.dp))
@@ -362,7 +357,7 @@ private fun TerminalPanelView(
     }
 }
 
-/** Collapsed: a 30dp status strip at the pane bottom — glyph (menu) · cwd · branch · running dot ·
+/** Collapsed: a 30dp status strip at the pane bottom — glyph (menu) · cwd · running dot ·
  *  chevron; clicking anywhere else restores the panel. */
 @Composable
 private fun TerminalCollapsedStrip(
@@ -384,7 +379,6 @@ private fun TerminalCollapsedStrip(
                     middleTruncatedPath(tilde(tp.cwd ?: "")), color = Tok.tx2, fontFamily = Dk.mono, fontSize = 11.5.sp, style = tightCenter(11.5.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
-                tp.branch?.let { TermBranchChip(it) }
             }
             if (tp.engine?.running == true) {
                 PulseDot(Tok.ok, 6.dp)
@@ -418,21 +412,6 @@ private fun TermHeaderIconButton(onClick: () -> Unit, icon: @Composable () -> Un
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { icon() }
-}
-
-/** The git-branch pill: base fill, hairline ring, ⑂ + branch in 10.5 mono. */
-@Composable
-private fun TermBranchChip(branch: String) {
-    Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Tok.base)
-            .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
-            .padding(start = 6.dp, end = 8.dp, top = 1.dp, bottom = 1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text("⑂", color = Tok.muted, fontFamily = Dk.mono, fontSize = 10.5.sp, style = tightCenter(10.5.sp))
-        Text(branch, color = Tok.tx2, fontFamily = Dk.mono, fontSize = 10.5.sp, style = tightCenter(10.5.sp), maxLines = 1)
-    }
 }
 
 // ═══════════════════════════ open-mode menu ═══════════════════════════
@@ -470,7 +449,7 @@ fun TerminalMenuOverlay(
             TerminalOpenModeMenu(
                 model,
                 onEmbedded = {
-                    model.terminalPanel?.openEmbedded(model.chatWorkdir, model.chatBranch)
+                    model.terminalPanel?.openEmbedded(model.chatWorkdir)
                     onDismiss()
                 },
                 onExternal = {

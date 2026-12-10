@@ -261,7 +261,6 @@ class DesktopShellSidebarUiTest {
         var forwardClicks = 0
         var mainToggles = 0
         var bottomToggles = 0
-        var rightToggles = 0
         var minimized = 0
         var maximized = 0
         var closed = 0
@@ -275,7 +274,6 @@ class DesktopShellSidebarUiTest {
                         canGoForward = true,
                         mainPanelOpen = true,
                         bottomPanelOpen = false,
-                        rightPanelOpen = false,
                         breadcrumbProject = "cloud-api",
                         breadcrumbTitle = "Stream parser refactor",
                         breadcrumbAgentId = "claude",
@@ -285,7 +283,6 @@ class DesktopShellSidebarUiTest {
                     onForward = { forwardClicks++ },
                     onToggleMainPanel = { mainToggles++ },
                     onToggleBottomPanel = { bottomToggles++ },
-                    onToggleRightPanel = { rightToggles++ },
                     onMinimize = { minimized++ },
                     onToggleMax = { maximized++ },
                     onClose = { closed++ },
@@ -304,7 +301,7 @@ class DesktopShellSidebarUiTest {
         onNodeWithTag("titlebar-forward").performClick()
         onNodeWithTag("titlebar-toggle-main").performClick()
         onNodeWithTag("titlebar-toggle-bottom").performClick()
-        onNodeWithTag("titlebar-toggle-right").performClick()
+        onNodeWithTag("titlebar-toggle-right").assertDoesNotExist()
         onNodeWithTag("titlebar-minimize").performClick()
         onNodeWithTag("titlebar-maximize").performClick()
         onNodeWithTag("desktop-titlebar-drag").performMouseInput { doubleClick(center) }
@@ -316,7 +313,6 @@ class DesktopShellSidebarUiTest {
         assertEquals(1, forwardClicks)
         assertEquals(1, mainToggles)
         assertEquals(1, bottomToggles)
-        assertEquals(1, rightToggles)
         assertEquals(1, minimized)
         assertEquals(2, maximized) // click + double-click on draggable area
         assertEquals(1, closed)
@@ -539,7 +535,6 @@ private fun DesktopShellPreviewScene(
                 canGoForward = false,
                 mainPanelOpen = true,
                 bottomPanelOpen = false,
-                rightPanelOpen = false,
                 maximized = false,
                 breadcrumbProject = "cloud-api",
                 breadcrumbTitle = "Stream parser refactor",

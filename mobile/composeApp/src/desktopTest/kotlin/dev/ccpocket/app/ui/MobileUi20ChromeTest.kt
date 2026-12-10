@@ -124,7 +124,7 @@ class MobileUi20ChromeTest {
         prompt: String = "", count: Int = 0,
     ) = SessionSummary(
         sessionId = id, title = title, firstPrompt = prompt, messageCount = count, cwd = dir,
-        lastModified = 0L, gitBranch = branch, live = live, agent = AgentKind.CLAUDE,
+        lastModified = 0L, live = live, agent = AgentKind.CLAUDE,
     )
 
     private fun approvalAsk(title: String = "Run command") = PermissionAsk(
@@ -342,8 +342,8 @@ class MobileUi20ChromeTest {
     ) {
         assertFalse(present("💬", substring = true), "the message count is a written count, not an emoji label")
         assertFalse(present("⑂", substring = true), "the branch is named, not glyphed")
-        // the WHOLE metadata line, exactly: state, agent, count. lastModified is 0 and gitBranch is null,
-        // so both are simply absent — no `-`, no empty separator, nothing standing in for what isn't known
+        // the WHOLE metadata line, exactly: state, agent, count. lastModified is 0,
+        // so it is simply absent — no `-`, no empty separator, nothing standing in for what isn't known
         assertTrue(
             present("${str(Res.string.st_complete)} · Claude · ${str(Res.string.ses_messages, 8)}"),
             "a row omits the facts it lacks instead of padding them",

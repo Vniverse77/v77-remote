@@ -37,7 +37,7 @@ class SessionStateUiTest {
         lastModified: Long = 0L, branch: String? = null, count: Int = 0,
     ) = SessionSummary(
         sessionId = id, title = id, firstPrompt = "", messageCount = count, cwd = cwd,
-        lastModified = lastModified, gitBranch = branch, live = live, busy = busy, agent = AgentKind.CLAUDE,
+        lastModified = lastModified, live = live, busy = busy, agent = AgentKind.CLAUDE,
     )
 
     private fun ask(id: String, cwd: String = "/p", question: Boolean = false) =

@@ -107,19 +107,18 @@ internal object ShowcaseSeeds {
                 sessionId = SESSION_ID, title = "Refactor auth module",
                 firstPrompt = "Review the concurrency around the refresh mutex before I open the PR.",
                 messageCount = 24, cwd = WORKDIR, lastModified = ago(3 * MINUTE),
-                gitBranch = "feat/auth-refactor", live = true,
+                live = true,
             ),
             SessionSummary(
                 sessionId = "core-s2", title = "Fix flaky socket test",
                 firstPrompt = "The reconnect test still fails intermittently on CI.",
                 messageCount = 9, cwd = WORKDIR, lastModified = ago(120 * MINUTE),
-                gitBranch = "fix/socket-test", agent = AgentKind.CODEX,
+                agent = AgentKind.CODEX,
             ),
             SessionSummary(
                 sessionId = "core-s3", title = "Release notes 1.6",
                 firstPrompt = "Summarize the user-visible changes from the last 12 commits.",
                 messageCount = 15, cwd = WORKDIR, lastModified = ago(1680 * MINUTE),
-                gitBranch = "main",
             ),
         ),
     )
@@ -134,7 +133,6 @@ internal object ShowcaseSeeds {
                 path = WORKDIR, name = "pairlet", isDir = true, hasSessions = true, recent = true,
                 lastModified = ago(3 * MINUTE), open = true, executing = true,
                 activeSessionId = "entry-s1", activeSessionTitle = "Add demo mode for App Review",
-                gitBranch = "main",
             ),
             DirectoryEntry(
                 path = "/Users/alex/code/pairlet-site", name = "pairlet-site", isDir = true,

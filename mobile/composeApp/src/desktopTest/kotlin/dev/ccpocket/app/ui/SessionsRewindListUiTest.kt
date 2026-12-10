@@ -58,7 +58,7 @@ class SessionsRewindListUiTest {
         forkedFrom: String? = null,
     ) = SessionSummary(
         sessionId = id, title = title, firstPrompt = "", messageCount = 4, cwd = dir,
-        lastModified = 0L, gitBranch = "main", agent = AgentKind.CLAUDE,
+        lastModified = 0L, agent = AgentKind.CLAUDE,
         rewindOf = rewindOf, forkedFrom = forkedFrom,
     )
 

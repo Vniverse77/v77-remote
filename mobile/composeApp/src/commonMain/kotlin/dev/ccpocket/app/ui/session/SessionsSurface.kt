@@ -365,7 +365,6 @@ private fun sessionMetaLine(row: SessionRowUi): String {
         }
         if (observation != null) add(stringResource(if (observation.binding != null) Res.string.obs_dot_short else Res.string.observe_readonly_short))
         add(agentName(s.agent ?: AgentKind.CLAUDE))
-        s.gitBranch?.takeIf { it.isNotBlank() }?.let { add(it) }
         if (s.lastModified > 0L) add(relativeTime(s.lastModified))
         if (s.messageCount > 0) add(stringResource(Res.string.ses_messages, s.messageCount))
     }

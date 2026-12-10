@@ -65,9 +65,9 @@ class FeatureUsageTelemetryTest {
     /** Opening the embedded shell counts once; re-focusing the dock that is already open in that folder does not. */
     @Test fun embeddedTerminalCountsOpensNotRefocusesAndNeverTheFolder() {
         val panel = TerminalPanelController()
-        panel.openEmbedded("/tmp/project-a", "main")
-        panel.openEmbedded("/tmp/project-a", "main")
-        panel.collapse(); panel.openEmbedded("/tmp/project-a", "main")
+        panel.openEmbedded("/tmp/project-a")
+        panel.openEmbedded("/tmp/project-a")
+        panel.collapse(); panel.openEmbedded("/tmp/project-a")
         val events = used()
         assertEquals(2, events.size)
         assertTrue(events.all { it[TelKey.Feature] == "embedded_terminal" && it.keys == setOf(TelKey.Feature, TelKey.UsageMode) })

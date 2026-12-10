@@ -29,10 +29,9 @@ class TerminalPanelTest {
         val tp = TerminalPanelController()
         assertEquals(TermPanelMode.CLOSED, tp.mode)
 
-        tp.openEmbedded("~/code/app", "main")
+        tp.openEmbedded("~/code/app")
         assertEquals(TermPanelMode.OPEN, tp.mode)
         assertEquals("~/code/app", tp.cwd)
-        assertEquals("main", tp.branch)
 
         tp.collapse()
         assertEquals(TermPanelMode.COLLAPSED, tp.mode)
@@ -44,7 +43,6 @@ class TerminalPanelTest {
         tp.close()
         assertEquals(TermPanelMode.CLOSED, tp.mode)
         assertNull(tp.cwd)
-        assertNull(tp.branch)
     }
 
     @Test
@@ -60,7 +58,7 @@ class TerminalPanelTest {
     fun closeDisposesTheEngine() {
         val engine = FakeEngine()
         val tp = TerminalPanelController().apply { engineFactory = { engine } }
-        tp.openEmbedded("~/a", null)
+        tp.openEmbedded("~/a")
         assertSame(engine, tp.engine)
         assertTrue(engine.focusRequests > 0, "opening hands the shell keyboard focus")
 
@@ -74,14 +72,14 @@ class TerminalPanelTest {
         val spawned = mutableListOf<FakeEngine>()
         val tp = TerminalPanelController().apply { engineFactory = { FakeEngine().also(spawned::add) } }
 
-        tp.openEmbedded("~/a", "main")
+        tp.openEmbedded("~/a")
         tp.collapse()
-        tp.openEmbedded("~/a", "main") // same session → the running shell is kept, panel just reopens
+        tp.openEmbedded("~/a") // same session → the running shell is kept, panel just reopens
         assertEquals(1, spawned.size)
         assertFalse(spawned[0].disposed)
         assertEquals(TermPanelMode.OPEN, tp.mode)
 
-        tp.openEmbedded("~/b", null) // another session's folder → ONE shell rule: old dies, new spawns
+        tp.openEmbedded("~/b") // another session's folder → ONE shell rule: old dies, new spawns
         assertEquals(2, spawned.size)
         assertTrue(spawned[0].disposed)
         assertFalse(spawned[1].disposed)
@@ -91,8 +89,8 @@ class TerminalPanelTest {
     @Test
     fun blankCwdNeverOpens() {
         val tp = TerminalPanelController().apply { engineFactory = { FakeEngine() } }
-        tp.openEmbedded(null, null)
-        tp.openEmbedded("", null)
+        tp.openEmbedded(null)
+        tp.openEmbedded("")
         assertEquals(TermPanelMode.CLOSED, tp.mode)
         assertNull(tp.engine)
     }
@@ -101,7 +99,7 @@ class TerminalPanelTest {
     fun enginelessPanelStaysFullyDrivable() {
         // seed/preview/tests and headless spawns: no factory → the chrome still opens/collapses/closes
         val tp = TerminalPanelController()
-        tp.openEmbedded("~/a", null)
+        tp.openEmbedded("~/a")
         assertEquals(TermPanelMode.OPEN, tp.mode)
         assertNull(tp.engine)
         tp.collapse(); tp.restore(); tp.close()
@@ -112,7 +110,7 @@ class TerminalPanelTest {
     fun dockRendersOnlyInTheOwningSession() {
         val tp = TerminalPanelController()
         assertFalse(tp.dockedAt("~/a"), "closed dock docks nowhere")
-        tp.openEmbedded("~/a", null)
+        tp.openEmbedded("~/a")
         assertTrue(tp.dockedAt("~/a"))
         assertFalse(tp.dockedAt("~/b"), "another session's chat must not show this shell")
         tp.collapse()
@@ -141,7 +139,6 @@ class TerminalPanelTest {
         val dir = Files.createTempDirectory("ccpkt-term").toString()
         val model = object : DesktopModel by SeedDesktopModel() {
             override val chatWorkdir = dir
-            override val chatBranch = "main"
             override val terminalPanel = TerminalPanelController()
         }
         val tp = model.terminalPanel
@@ -149,7 +146,6 @@ class TerminalPanelTest {
         model.toggleEmbeddedTerminal() // closed → open embedded here
         assertEquals(TermPanelMode.OPEN, tp.mode)
         assertEquals(dir, tp.cwd)
-        assertEquals("main", tp.branch)
 
         model.toggleEmbeddedTerminal() // open → out of the way
         assertEquals(TermPanelMode.COLLAPSED, tp.mode)

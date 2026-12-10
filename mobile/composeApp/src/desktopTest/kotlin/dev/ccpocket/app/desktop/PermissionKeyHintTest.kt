@@ -28,7 +28,7 @@ class PermissionKeyHintTest {
 
     @Test
     fun theLegacyInlineCardShowsNoUnwiredShortcut() = runComposeUiTest {
-        setContent { PocketTheme { InlinePermCard(ask, AgentKind.CLAUDE, "~/w", null, onAllow = {}, onDeny = {}) } }
+        setContent { PocketTheme { InlinePermCard(ask, AgentKind.CLAUDE, "~/w", onAllow = {}, onDeny = {}) } }
         assertPresent(str(Res.string.allow))
         assertFalse(present("⌘⏎"), "⌘⏎ is not bound to Allow")
     }
@@ -38,7 +38,7 @@ class PermissionKeyHintTest {
         setContent {
             PocketTheme {
                 InlinePermCard(
-                    ask.copy(grantOptions = listOf("once", "task", "session")), AgentKind.CLAUDE, "~/w", null,
+                    ask.copy(grantOptions = listOf("once", "task", "session")), AgentKind.CLAUDE, "~/w",
                     onAllow = {}, onDeny = {}, onAllowTask = {}, onRetrySafer = {},
                 )
             }

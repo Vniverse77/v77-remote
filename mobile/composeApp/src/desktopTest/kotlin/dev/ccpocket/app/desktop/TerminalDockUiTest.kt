@@ -37,7 +37,7 @@ class TerminalDockUiTest {
     @Test
     fun dockOpensCollapsesRestoresAndCloses() = runComposeUiTest {
         val model = SeedDesktopModel()
-        model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
+        model.terminalPanel.openEmbedded(model.chatWorkdir)
         setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
 
@@ -66,7 +66,7 @@ class TerminalDockUiTest {
     @Test
     fun glyphOpensTheOpenModeMenuAndEmbeddedRowRestores() = runComposeUiTest {
         val model = SeedDesktopModel()
-        model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
+        model.terminalPanel.openEmbedded(model.chatWorkdir)
         model.terminalPanel.collapse()
         setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
@@ -91,7 +91,7 @@ class TerminalDockUiTest {
     fun defaultExternalMovesTheCheckToTheExternalRow() = runComposeUiTest {
         val model = SeedDesktopModel()
         model.terminalDefaultEmbedded = false
-        model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
+        model.terminalPanel.openEmbedded(model.chatWorkdir)
         setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
 

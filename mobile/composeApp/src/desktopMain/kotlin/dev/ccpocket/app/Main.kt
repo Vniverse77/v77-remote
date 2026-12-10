@@ -450,8 +450,6 @@ private fun ApplicationScope.PocketShell() {
                     AppMenuAction.GO_FORWARD -> model.goForward()
                     AppMenuAction.TOGGLE_SIDEBAR -> model.setSidebarCollapsed(!model.sidebarCollapsed)
                     AppMenuAction.TOGGLE_TERMINAL -> model.toggleEmbeddedTerminal()
-                    AppMenuAction.SHOW_FILES -> model.openChanges()
-                    AppMenuAction.SHOW_GIT -> model.openGit()
                     AppMenuAction.TOGGLE_FULLSCREEN -> toggleFullscreen()
 
                     AppMenuAction.SESSION_CONTEXT -> {} // an inert header naming the target; never clickable
@@ -685,7 +683,6 @@ private fun ApplicationScope.PocketShell() {
                             canGoForward = connected && model.canGoForward,
                             mainPanelOpen = mainPanelOpen,
                             bottomPanelOpen = connected && (model.terminalPanel?.mode == dev.ccpocket.app.desktop.TermPanelMode.OPEN),
-                            rightPanelOpen = connected && model.showChanges,
                             maximized = zoomRestore != null,
                             breadcrumbProject = if (connected && model.hasChat) activeProject else null,
                             breadcrumbTitle = if (connected && model.hasChat) model.chatTitle.takeIf { it.isNotBlank() } else null,
@@ -697,7 +694,6 @@ private fun ApplicationScope.PocketShell() {
                         onForward = { if (connected) model.goForward() },
                         onToggleMainPanel = { mainPanelOpen = !mainPanelOpen },
                         onToggleBottomPanel = { if (connected) model.toggleEmbeddedTerminal() },
-                        onToggleRightPanel = { if (connected) model.showChanges = !model.showChanges },
                         onMinimize = { windowState.isMinimized = true },
                         onToggleMax = toggleZoom,
                         onClose = closeMainWindow,

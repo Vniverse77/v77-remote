@@ -130,7 +130,7 @@ class BackNavigationSessionGuardTest {
 
         fun summary(id: String, cwd: String) = SessionSummary(
             sessionId = id, title = id, firstPrompt = "", messageCount = 1, cwd = cwd,
-            lastModified = 0L, gitBranch = null, agent = AgentKind.CLAUDE,
+            lastModified = 0L, agent = AgentKind.CLAUDE,
         )
 
         fun sessionsOf(dir: String, vararg ids: String) = Sessions(dir, ids.map { summary(it, dir) })

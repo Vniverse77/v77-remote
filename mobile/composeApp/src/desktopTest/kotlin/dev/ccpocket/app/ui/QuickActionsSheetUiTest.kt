@@ -126,7 +126,7 @@ class QuickActionsSheetUiTest {
                     Box(Modifier.fillMaxSize()) {
                         QuickActionsSheet(
                             repo,
-                            onTerminal = {}, onMode = {}, onFiles = {}, onGit = {}, onHelp = {},
+                            onTerminal = {}, onMode = {}, onFiles = {}, onHelp = {},
                             onDismiss = onDismiss,
                         )
                     }

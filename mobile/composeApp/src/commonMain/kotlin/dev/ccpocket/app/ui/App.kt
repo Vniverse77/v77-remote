@@ -1339,11 +1339,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
     var showBgJobs by remember { mutableStateOf(false) }
     var showTerminal by remember { mutableStateOf(false) }
     var showChangedFiles by remember { mutableStateOf(false) }
-    // the Git tab and the worktree surface (issues #280/#281) — per conversation, like the panel's own
-    // state in the repo: leaving a chat must not reopen on another repository's status
-    var showGit by remember(repo.convoId.value) { mutableStateOf(false) }
-    var showWorktrees by remember(repo.convoId.value) { mutableStateOf(false) }
-    var lastGitDiffPath by remember(repo.convoId.value) { mutableStateOf<String?>(null) }
     var showScheduleSheet by remember { mutableStateOf(false) } // send long-press → schedule send (issue #137)
     // ── new session from this chat: the header "+" (new-session-from-chat-v1) ──
     // The Fast Start sheet's project/agent picks are the Projects FAB's sticky choice (repo.newTaskDir/newTaskAgent).
@@ -1402,47 +1397,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
         return
     }
     if (showTerminal) { NavBarPadded { TerminalScreen(repo) { showTerminal = false } }; return } // full-screen, replaces chat (issue #3)
-    // ── Git tab (#280) / worktrees (#281): full-screen, same early-return shape as the terminal.
-    // Order matters — the worktree surface is raised FROM the panel, and the diff screen from the
-    // list, so the innermost destination is tested first and Back unwinds one level at a time.
-    if (showWorktrees) {
-        NavBarPadded {
-            dev.ccpocket.app.ui.git.WorktreesScreen(
-                repo,
-                // "Open session here" is the ordinary OpenSession at that cwd — leave the git surfaces
-                // first so the new session lands in the chat rather than behind two overlays
-                onOpenSessionHere = { path -> showWorktrees = false; showGit = false; repo.openSession(path) },
-                onBack = { showWorktrees = false },
-            )
-        }
-        return
-    }
-    if (repo.gitDiffPath.value != null) {
-        // the last path opened from the panel, so its Diff tab has somewhere to return to (the diff
-        // screen replaces the panel, taking the panel's own remembered state with it)
-        lastGitDiffPath = repo.gitDiffPath.value
-        NavBarPadded {
-            dev.ccpocket.app.ui.git.GitDiffScreen(
-                repo,
-                onBack = { repo.closeGitDiff() },
-                onOpenFiles = { repo.closeGitDiff(); showGit = false; repo.fetchChangedFiles(); showChangedFiles = true },
-                onOpenTerminal = { repo.closeGitDiff(); showGit = false; showTerminal = true },
-            )
-        }
-        return
-    }
-    if (showGit) {
-        NavBarPadded {
-            dev.ccpocket.app.ui.git.GitPanelScreen(
-                repo,
-                onBack = { showGit = false },
-                onOpenFiles = { showGit = false; repo.fetchChangedFiles(); showChangedFiles = true },
-                onOpenWorktrees = { showWorktrees = true },
-                lastDiffPath = lastGitDiffPath,
-            )
-        }
-        return
-    }
     // a tapped document still on its way to the native preview keeps the current screen (DocumentOpener)
     if (repo.viewedFilePath.value != null && !repo.viewerDeferred.value) { // changed-file viewer (issue #36); back → the still-open files list, ✕ → chat (issue #53)
         NavBarPadded { FileViewerScreen(repo, onExit = if (showChangedFiles) ({ repo.closeFileViewer(); showChangedFiles = false }) else null) { repo.closeFileViewer() } }
@@ -1683,12 +1637,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                     ) { Text("⋯", color = Tok.tx2, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
             }
-            // phase 3A: the session folder's git branch; tap = commit / push / PR sheet (hidden on an older daemon)
-            dev.ccpocket.app.ui.git.GitFlowHeaderChip(
-                repo,
-                dir = repo.workdir.value ?: tmuxSession?.workdir ?: tmuxSession?.cwd,
-                agentId = tmuxSession?.agent ?: (repo.sessionAgent.value ?: AgentKind.CLAUDE).name.lowercase(),
-            )
             // Branch lineage (issue #282, design frame C): sits where the context line does, because it
             // answers the same question — "which conversation am I in" — and right after a rewind that is
             // the only question. Shown only while THIS app's own branch is on screen; a session opened
@@ -2415,9 +2363,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                 onTerminal = { showTerminal = true },
                 onMode = { showModeSheet = true },
                 onFiles = { repo.fetchChangedFiles(); showChangedFiles = true },
-                // the Git tab's entrance (issue #280). Owner-only on the wire; here it is simply the
-                // peer of Terminal and Changed files it is drawn as.
-                onGit = { showGit = true },
                 onHelp = { showHelp = true },
             ) { showQuickActions = false }
         }

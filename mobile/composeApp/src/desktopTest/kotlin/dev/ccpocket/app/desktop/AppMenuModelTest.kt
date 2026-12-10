@@ -117,7 +117,7 @@ class AppMenuModelTest {
             AppMenuAction.SWITCH_COMPUTER, AppMenuAction.REFRESH,
             AppMenuAction.NEW_SESSION, AppMenuAction.OPEN_FOLDER, AppMenuAction.ALL_PROJECTS,
             AppMenuAction.ARCHIVED_SESSIONS, AppMenuAction.QUICK_OPEN,
-            AppMenuAction.SHOW_FILES, AppMenuAction.SHOW_GIT, AppMenuAction.TOGGLE_TERMINAL,
+            AppMenuAction.TOGGLE_TERMINAL,
         ).forEach { assertFalse(sections(disconnected).item(it)!!.enabled, "$it must be disabled offline") }
         // a pin ladder with nothing to jump to is present but inert
         assertFalse(m.items().first { it.action == AppMenuAction.JUMP_PIN }.enabled)
@@ -141,8 +141,6 @@ class AppMenuModelTest {
         assertTrue(m.item(AppMenuAction.SESSION_TOGGLE_PIN)!!.enabled)
         assertTrue(m.item(AppMenuAction.SESSION_COPY_WORKDIR)!!.enabled)
         assertTrue(m.item(AppMenuAction.SESSION_ARCHIVE)!!.enabled)
-        assertTrue(m.item(AppMenuAction.SHOW_FILES)!!.enabled)
-        assertTrue(m.item(AppMenuAction.SHOW_GIT)!!.enabled)
         assertTrue(m.item(AppMenuAction.TOGGLE_TERMINAL)!!.enabled)
         assertTrue(m.item(AppMenuAction.SWITCH_COMPUTER)!!.enabled)
         assertTrue(m.item(AppMenuAction.REFRESH)!!.enabled)
@@ -154,8 +152,6 @@ class AppMenuModelTest {
         val m = sections(live.copy(hasSession = false))
         assertFalse(m.item(AppMenuAction.SESSION_ARCHIVE)!!.enabled)
         assertFalse(m.item(AppMenuAction.SESSION_TOGGLE_PIN)!!.enabled)
-        assertFalse(m.item(AppMenuAction.SHOW_FILES)!!.enabled)
-        assertFalse(m.item(AppMenuAction.SHOW_GIT)!!.enabled)
         assertFalse(m.item(AppMenuAction.TOGGLE_TERMINAL)!!.enabled)
         // still able to move around
         assertTrue(m.item(AppMenuAction.SWITCH_COMPUTER)!!.enabled)
@@ -178,7 +174,6 @@ class AppMenuModelTest {
         assertFalse(m.item(AppMenuAction.SESSION_ARCHIVE)!!.enabled)
         // reads are still fine
         assertTrue(m.item(AppMenuAction.SESSION_COPY_WORKDIR)!!.enabled)
-        assertTrue(m.item(AppMenuAction.SHOW_FILES)!!.enabled)
     }
 
     @Test

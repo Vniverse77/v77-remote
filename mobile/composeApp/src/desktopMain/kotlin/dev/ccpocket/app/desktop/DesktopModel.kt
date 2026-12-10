@@ -265,9 +265,6 @@ interface DesktopModel {
     var showAttention: Boolean // bell popover: cross-machine approvals without leaving the session
     var showQuickActions: Boolean // chat-header ⋯ popover: effort/mode + compact/clear (mirrors mobile's sheet)
     var showModelPopover: Boolean // the composer chip's anchored model popover (issue #157) — the ⋯ Model row shortcuts here too
-    var showChanges: Boolean // the Changes two-pane diff browser (chat-header ± pill / palette verb) — DOCKED beside the chat, not an overlay: absent from anyOverlayOpen on purpose; per session in the live model (open on A ≠ open on B)
-    var showGit: Boolean // the Git panel overlay (issue #280; chat-header branch pill)
-    var showWorktrees: Boolean // every checkout of the open repository (issue #281; raised from the Git overlay)
     var showSkills: Boolean // the installed skills/plugins browser (issue #132; sidebar row / palette verb)
     var showFolderPicker: Boolean // remote "Open Folder" browser (issues #218/#214): the daemon-machine dir picker
     var showQuotaPopover: Boolean // the sidebar footer allowance strip's anchored detail popover
@@ -285,11 +282,11 @@ interface DesktopModel {
 
     /** Any dismissible overlay showing — drives "Esc closes whatever is open" without a per-flag list. */
     val anyOverlayOpen: Boolean
-        get() = palette != null || showSettings || showAddComputer || showNewSession || showTray || showAttention || switcherOpen || showQuickActions || showModelPopover || showGit || showWorktrees || showSkills || showFolderPicker || showQuotaPopover
+        get() = palette != null || showSettings || showAddComputer || showNewSession || showTray || showAttention || switcherOpen || showQuickActions || showModelPopover || showSkills || showFolderPicker || showQuotaPopover
     /** Close every dismissible overlay (the permission modal is excluded — it needs an explicit decision). */
     fun dismissOverlays() {
         palette = null; showSettings = false; showAddComputer = false
-        showNewSession = false; showTray = false; showAttention = false; switcherOpen = false; showQuickActions = false; showModelPopover = false; showGit = false; showWorktrees = false; showSkills = false; showFolderPicker = false; showQuotaPopover = false
+        showNewSession = false; showTray = false; showAttention = false; switcherOpen = false; showQuickActions = false; showModelPopover = false; showSkills = false; showFolderPicker = false; showQuotaPopover = false
     }
 
     // pinned sessions — the sidebar's top zone: ⌘1–9 jump straight to them, persisted across restarts
@@ -778,7 +775,6 @@ interface DesktopModel {
      * it from sessionKey → convoId → workdir; seed/preview models fall back to the cwd.
      */
     val conversationKey: String? get() = chatWorkdir.takeIf { it.isNotEmpty() }
-    val chatBranch: String?
     val chatModel: String
     /** Raw model id (unaliased) — the quick-actions picker compares options against this. */
     val chatModelId: String get() = chatModel
@@ -904,89 +900,6 @@ interface DesktopModel {
      *  the typed query and composes inserted paths with it (the repo's one separator discipline, #19/#22). */
     val pathSep: Char get() = '/'
     fun browsePath(sub: String) {}
-
-    // changes (changed-files v2): the chat header's ± pill count + the two-pane Changes browser.
-    // Defaults are inert so seed/preview models compile untouched; the live model rides the repo.
-    val changedFiles: List<dev.ccpocket.protocol.ChangedFile> get() = emptyList()
-    val changedFilesLoading: Boolean get() = false
-    /** No reply — the daemon predates the messages; the overlay shows its "update the daemon" state. */
-    val changedFilesStale: Boolean get() = false
-    /** Re-pull the changed list for the open session (overlay open / turn end / ⌘R while open). */
-    fun fetchChangedFiles() {}
-    /** The overlay's selected file (drives the right pane); null until the first row is picked. */
-    val selectedChangedPath: String? get() = null
-    val selectedDiff: dev.ccpocket.protocol.FileDiff? get() = null
-    val selectedContent: dev.ccpocket.protocol.FileContent? get() = null
-    /** Received/total bytes of an in-flight chunked read (issue #134) — the loading card's determinate bar. */
-    val selectedContentProgress: Pair<Long, Long>? get() = null
-    fun selectChangedFile(path: String) {}
-    /**
-     * Re-open the file this CONVERSATION last had in the viewer. The repo closes the viewer on every
-     * session switch (its viewer state is per session), so the docked panel came back blank on A after
-     * a detour through B — the live model remembers the path per [conversationKey] and re-requests it.
-     * Returns true when a remembered file was re-opened (the panel then skips its "first changed file"
-     * fallback).
-     */
-    fun restoreChangedFile(): Boolean = false
-    /** The tree's expanded directories for the open conversation — per conversation in the live model so
-     *  the same detour does not collapse the tree either. Default: a fresh (remembered-by-the-panel) map. */
-    fun expandedDirs(): MutableMap<String, Unit> = androidx.compose.runtime.mutableStateMapOf()
-    /** Open the browser: flip the flag and refresh both the list and the remembered selection. */
-    fun openChanges() { showChanges = true; fetchChangedFiles(); loadFilesShowHidden() }
-    /** The ± pill's verb: a docked panel's entry point is a toggle (the menu's SHOW_FILES stays [openChanges]). */
-    fun toggleChanges() { if (showChanges) showChanges = false else openChanges() }
-
-    // ── 文件浏览「全部」视角（files-browser-dual-view）───────────────────────────────────────────
-    // 同一个 Changes overlay 的第二个视角，不是第二个实体：逐层缓存住在 repo（['fileTree']），
-    // 这里只是把它投过来。inert 默认值保持 seed/preview 模型零改动——它们的树永远是空的。
-    /** '/'-keyed subPath → 那一层的清单（"" = workdir 本身）。 */
-    val fileTree: Map<String, dev.ccpocket.protocol.PathEntries> get() = emptyMap()
-    /** 请求某一层；已缓存 / 在途则 no-op。 */
-    fun browseFileTree(subPath: String) {}
-    /** 丢弃逐层缓存（overlay 关闭）——下次打开重新读到最新磁盘状态。 */
-    fun clearFileTree() {}
-    /** 显示 `.` 开头的隐藏项；按 workdir 持久化。 */
-    val filesShowHidden: Boolean get() = false
-    fun toggleFilesShowHidden() {}
-    fun loadFilesShowHidden() {}
-
-    // ── Git panel (issue #280) + worktrees (issue #281) ──────────────────────────────────────────
-    // Same shape as `changes` above: inert defaults so seed/preview models compile untouched, live
-    // values ride the repository. Every one of these is a NEW frame family, so a daemon that predates
-    // them simply never answers and the repo's deadline lands the overlay in its "update" state.
-    val gitStatus: dev.ccpocket.protocol.GitStatus? get() = null
-    val gitStatusLoading: Boolean get() = false
-    /** No reply — the daemon predates pocket/git.*; the overlay shows its "update the computer" state. */
-    val gitStatusStale: Boolean get() = false
-    val gitDiff: dev.ccpocket.protocol.GitDiff? get() = null
-    val gitDiffPath: String? get() = null
-    val gitDiffStaged: Boolean get() = false
-    /** The verb currently running — drives the spinner in the button that started it, nothing else. */
-    val gitBusyOp: String? get() = null
-    val gitError: dev.ccpocket.protocol.GitActionResult? get() = null
-    /** A two-step verb's preview: non-null raises the confirm dialog and nothing else. */
-    val gitPendingConfirm: dev.ccpocket.protocol.GitActionPreview? get() = null
-    fun fetchGitStatus(withBranches: Boolean = false) {}
-    fun openGitDiff(path: String, staged: Boolean) {}
-    fun gitAct(op: String, paths: List<String> = emptyList(), message: String? = null, branch: String? = null) {}
-    fun confirmPendingGit() {}
-    fun dismissGitConfirm() {}
-    fun dismissGitError() {}
-    /** Open the panel: flip the flag and re-read, in the [openChanges] idiom. Branches ride along so
-     *  the branch popover has its data before it is asked for. */
-    fun openGit() { showGit = true; fetchGitStatus(withBranches = true) }
-
-    val worktrees: dev.ccpocket.protocol.WorktreeList? get() = null
-    val worktreesLoading: Boolean get() = false
-    val worktreesStale: Boolean get() = false
-    fun fetchWorktrees() {}
-    fun addWorktree(branch: String, createBranch: Boolean) {}
-    // the post-create receipt (#281 功能范围, restored by #294 真机反馈) and its one verb
-    val worktreeCreated: dev.ccpocket.app.data.WorktreeCreated? get() = null
-    fun dismissWorktreeCreated() {}
-    fun openWorktreeSession(path: String) {}
-    fun removeWorktree(path: String) {}
-    fun openWorktrees() { showWorktrees = true; fetchWorktrees() }
 
     // installed skills/plugins browser (issue #132): the machine's ~/.claude catalog, plus the open
     // project's `.claude/skills` when a chat is live. Defaults keep seed/preview models inert.

@@ -126,7 +126,7 @@ private fun rememberHits(wide: Boolean): List<SettingsHit> {
 /** Pages that are whole screens of their own; inline on desktop/web, a full-screen route on the phone. */
 private val SettingsPage.embedded: Boolean
     get() = this == SettingsPage.USAGE || this == SettingsPage.SCHEDULED ||
-        this == SettingsPage.SESSIONS || this == SettingsPage.WORKTREES
+        this == SettingsPage.SESSIONS
 
 @Composable
 internal fun SettingsShell(
@@ -504,9 +504,9 @@ private fun SettingsPageBody(
             onAdd = { onLeave(); repo.beginAddDevice() },
         )
         SettingsPage.SUPPORT -> SupportPage(repo, onHelp = onHelp, onExit = { onLeave(); repo.disconnect() })
-        SettingsPage.SIDEBAR, SettingsPage.DIFFS, SettingsPage.KEYBINDINGS, SettingsPage.DEVICES,
-        SettingsPage.SOURCE_CONTROL, SettingsPage.SHARING -> ComingSoon()
-        SettingsPage.USAGE, SettingsPage.SCHEDULED, SettingsPage.SESSIONS, SettingsPage.WORKTREES -> Unit // embedded
+        SettingsPage.SIDEBAR, SettingsPage.KEYBINDINGS, SettingsPage.DEVICES,
+        SettingsPage.SHARING -> ComingSoon()
+        SettingsPage.USAGE, SettingsPage.SCHEDULED, SettingsPage.SESSIONS -> Unit // embedded
     }
 }
 
@@ -523,9 +523,6 @@ private fun EmbeddedPage(
         SettingsPage.USAGE -> UsageScreen(repo, onBack = onBack, embedded = inline)
         SettingsPage.SCHEDULED -> ScheduleScreen(repo, onBack = onBack, embedded = inline)
         SettingsPage.SESSIONS -> ArchivedSessionsScreen(repo, onBack = onBack, embedded = inline)
-        SettingsPage.WORKTREES -> dev.ccpocket.app.ui.git.WorktreesScreen(
-            repo, onOpenSessionHere = { path -> onLeave(); repo.openSession(path) }, onBack = onBack, embedded = inline,
-        )
         else -> Unit
     }
 }
@@ -626,7 +623,6 @@ private fun settingsPageIcon(p: SettingsPage): androidx.compose.ui.graphics.vect
     SettingsPage.LANGUAGE -> Icons.Outlined.Language
     SettingsPage.APPEARANCE -> Icons.Outlined.Palette
     SettingsPage.CHAT -> Icons.Outlined.ChatBubbleOutline
-    SettingsPage.DIFFS -> Icons.Outlined.Difference
     SettingsPage.KEYBINDINGS -> Icons.Outlined.Keyboard
     SettingsPage.VOICE -> Icons.Outlined.Mic
     SettingsPage.PROVIDERS -> Icons.Outlined.SmartToy
@@ -634,8 +630,6 @@ private fun settingsPageIcon(p: SettingsPage): androidx.compose.ui.graphics.vect
     SettingsPage.DEVICES -> Icons.Outlined.Devices
     SettingsPage.SCHEDULED -> Icons.Outlined.Schedule
     SettingsPage.PROJECTS -> Icons.Outlined.Folder
-    SettingsPage.SOURCE_CONTROL -> Icons.Outlined.AccountTree
-    SettingsPage.WORKTREES -> Icons.Outlined.CallSplit
     SettingsPage.COMPUTERS -> Icons.Outlined.Computer
     SettingsPage.SHARING -> Icons.Outlined.Share
     SettingsPage.USAGE -> Icons.Outlined.BarChart

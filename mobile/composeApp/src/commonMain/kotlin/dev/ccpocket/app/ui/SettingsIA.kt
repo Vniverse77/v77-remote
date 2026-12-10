@@ -135,7 +135,6 @@ enum class SettingsPage(
     LANGUAGE(SettingsGroup.GENERAL, Res.string.set2_p_language, Res.string.set2_d_language),
     APPEARANCE(SettingsGroup.GENERAL, Res.string.set2_p_appearance, Res.string.set2_d_appearance),
     CHAT(SettingsGroup.GENERAL, Res.string.set2_p_chat, Res.string.set2_d_chat),
-    DIFFS(SettingsGroup.GENERAL, Res.string.set2_p_diffs, Res.string.set2_d_diffs),
     KEYBINDINGS(SettingsGroup.GENERAL, Res.string.set2_p_keybindings, Res.string.set2_d_keybindings, desktopOnly = true),
     VOICE(SettingsGroup.GENERAL, Res.string.set2_p_voice, Res.string.set2_d_voice),
 
@@ -145,8 +144,6 @@ enum class SettingsPage(
     SCHEDULED(SettingsGroup.AGENTS, Res.string.set2_p_scheduled, Res.string.set2_d_scheduled),
 
     PROJECTS(SettingsGroup.CODE, Res.string.set2_p_projects, Res.string.set2_d_projects),
-    SOURCE_CONTROL(SettingsGroup.CODE, Res.string.set2_p_source, Res.string.set2_d_source),
-    WORKTREES(SettingsGroup.CODE, Res.string.set2_p_worktrees, Res.string.set2_d_worktrees),
 
     COMPUTERS(SettingsGroup.CONNECTIONS, Res.string.set2_p_computers, Res.string.set2_d_computers),
     SHARING(SettingsGroup.CONNECTIONS, Res.string.set2_p_sharing, Res.string.set2_d_sharing),

@@ -362,7 +362,7 @@ class DesktopUiTest {
         var allowedRemember: Boolean? = null
         setContent {
             PocketTheme {
-                InlinePermCard(ask, AgentKind.CLAUDE, "~/code", null, onAllow = { allowedRemember = it }, onDeny = {})
+                InlinePermCard(ask, AgentKind.CLAUDE, "~/code", onAllow = { allowedRemember = it }, onDeny = {})
             }
         }
         assertPresent(str(Res.string.perm_remember_session))
@@ -379,7 +379,7 @@ class DesktopUiTest {
         val ask = PermissionAsk(convoId = "c", askId = "a", tool = "ExitPlanMode", inputPreview = "plan", title = "Approve plan", rule = "Plan(x)")
         setContent {
             PocketTheme {
-                InlinePermCard(ask, AgentKind.CLAUDE, "~/code", null, onAllow = {}, onDeny = {})
+                InlinePermCard(ask, AgentKind.CLAUDE, "~/code", onAllow = {}, onDeny = {})
             }
         }
         assertTrue(!present(str(Res.string.perm_remember_session)), "plan approvals must not offer remember")

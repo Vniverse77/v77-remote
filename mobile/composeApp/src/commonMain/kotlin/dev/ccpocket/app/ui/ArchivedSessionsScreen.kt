@@ -150,7 +150,7 @@ private fun ArchivedRow(repo: PocketRepository, s: SessionSummary) {
                 )
             }
             Text(
-                "💬 ${s.messageCount} · ⑂ ${s.gitBranch ?: "-"} · ${relativeTime(s.lastModified)}",
+                "💬 ${s.messageCount} · ${relativeTime(s.lastModified)}",
                 color = Tok.muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
                 modifier = Modifier.padding(top = 3.dp),
             )

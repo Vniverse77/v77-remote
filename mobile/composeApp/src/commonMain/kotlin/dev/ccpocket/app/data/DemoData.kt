@@ -36,23 +36,22 @@ object DemoData {
             hasSessions = true, recent = true, lastModified = ago(2 * MIN),
             open = true, executing = true,
             activeSessionId = LIVE_SESSION_ID, activeSessionTitle = "Add demo mode for App Review",
-            gitBranch = "main",
         ),
         DirectoryEntry(
             path = "/Users/alex/code/pairlet-site", name = "pairlet-site", isDir = true,
-            hasSessions = true, recent = true, lastModified = ago(3 * HOUR), gitBranch = "main",
+            hasSessions = true, recent = true, lastModified = ago(3 * HOUR),
         ),
         DirectoryEntry(
             path = "/Users/alex/code/relay-server", name = "relay-server", isDir = true,
-            hasSessions = true, recent = true, lastModified = ago(28 * HOUR), gitBranch = "deploy",
+            hasSessions = true, recent = true, lastModified = ago(28 * HOUR),
         ),
         DirectoryEntry(
             path = "/Users/alex/code/notes-cli", name = "notes-cli", isDir = true,
-            hasSessions = true, lastModified = ago(3 * DAY), gitBranch = "main",
+            hasSessions = true, lastModified = ago(3 * DAY),
         ),
         DirectoryEntry(
             path = "/Users/alex/dotfiles", name = "dotfiles", isDir = true,
-            hasSessions = true, lastModified = ago(9 * DAY), gitBranch = "main",
+            hasSessions = true, lastModified = ago(9 * DAY),
         ),
     )
 
@@ -61,23 +60,22 @@ object DemoData {
         SessionSummary(
             sessionId = LIVE_SESSION_ID, title = "Add demo mode for App Review",
             firstPrompt = "Add a no-pairing demo mode so reviewers can see the app",
-            messageCount = 12, cwd = workdir, lastModified = ago(2 * MIN),
-            gitBranch = "main", live = workdir == LIVE_DIR,
+            messageCount = 12, cwd = workdir, lastModified = ago(2 * MIN), live = workdir == LIVE_DIR,
         ),
         SessionSummary(
             sessionId = "demo-s2", title = "Fix reconnect banner flicker",
             firstPrompt = "The reconnecting banner flickers when opening a session",
-            messageCount = 8, cwd = workdir, lastModified = ago(5 * HOUR), gitBranch = "main",
+            messageCount = 8, cwd = workdir, lastModified = ago(5 * HOUR),
         ),
         SessionSummary(
             sessionId = "demo-s3", title = "Add push-to-talk voice input",
             firstPrompt = "Can we add dictation to the composer?",
-            messageCount = 21, cwd = workdir, lastModified = ago(2 * DAY), gitBranch = "feature/voice",
+            messageCount = 21, cwd = workdir, lastModified = ago(2 * DAY),
         ),
         SessionSummary(
             sessionId = "demo-s4", title = "Localize all strings to Chinese",
             firstPrompt = "Add zh localization across every screen",
-            messageCount = 15, cwd = workdir, lastModified = ago(6 * DAY), gitBranch = "main",
+            messageCount = 15, cwd = workdir, lastModified = ago(6 * DAY),
         ),
     )
 
@@ -132,26 +130,6 @@ object DemoData {
         "Here's what I'd do:\n\n1. Make the change in the relevant module\n2. Add a small test\n3. Run the build to confirm\n\n",
         "Should I go ahead?",
     )
-
-    /** Sample git-flow state (phase 3A): a worktree branch with three changes, one commit ahead. */
-    fun gitFlowFiles(): List<dev.ccpocket.protocol.GitFlowFile> = listOf(
-        dev.ccpocket.protocol.GitFlowFile("src/main/App.kt", "M"),
-        dev.ccpocket.protocol.GitFlowFile("src/main/Router.kt", "M", staged = true),
-        dev.ccpocket.protocol.GitFlowFile("docs/notes.md", "?"),
-    )
-
-    /** Demo-mode reply to a git-flow request: reads show the sample, actions "succeed" and clear the changes. */
-    fun gitFlowReply(r: dev.ccpocket.protocol.GitFlowRequest): dev.ccpocket.protocol.GitFlowResult {
-        val committed = r.op == dev.ccpocket.protocol.GIT_FLOW_COMMIT
-        val removed = r.op == dev.ccpocket.protocol.GIT_FLOW_REMOVE_WORKTREE
-        return dev.ccpocket.protocol.GitFlowResult(
-            r.requestId, r.op, ok = true, isRepo = !removed, branch = "v77/claude-demo-a1b2",
-            upstream = if (r.op == dev.ccpocket.protocol.GIT_FLOW_PUSH || r.op == dev.ccpocket.protocol.GIT_FLOW_PR) "origin/v77/claude-demo-a1b2" else null,
-            ahead = if (committed) 1 else 0, worktree = true,
-            files = if (committed) emptyList() else gitFlowFiles(),
-            prUrl = if (r.op == dev.ccpocket.protocol.GIT_FLOW_PR) "https://example.com/alex/demo/pull/12" else null,
-        )
-    }
 
     /** Sample Tailscale probe: a generic tailnet, no account name. */
     fun tailscaleStatus(): dev.ccpocket.protocol.TailscaleStatus = dev.ccpocket.protocol.TailscaleStatus(

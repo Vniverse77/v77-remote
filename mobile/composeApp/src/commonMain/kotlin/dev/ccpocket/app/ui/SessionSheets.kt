@@ -579,7 +579,6 @@ fun QuickActionsSheet(
     onTerminal: () -> Unit,
     onMode: () -> Unit,
     onFiles: () -> Unit,
-    onGit: () -> Unit,
     onHelp: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -663,7 +662,6 @@ fun QuickActionsSheet(
                                     value = repo.changedFiles.size.takeIf { it > 0 }
                                         ?.let { stringResource(Res.string.files_changes_note, it) },
                                 ) { onFiles(); onDismiss() }
-                                ActionRow(stringResource(Res.string.git_tab)) { onGit(); onDismiss() }
                                 ActionRow(stringResource(Res.string.support_title)) { onHelp(); onDismiss() }
                             }
                             QaGroup(stringResource(Res.string.qa_group_context)) {

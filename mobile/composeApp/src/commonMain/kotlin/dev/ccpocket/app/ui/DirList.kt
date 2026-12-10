@@ -176,7 +176,7 @@ fun expandLiveSessions(e: DirectoryEntry): List<DirectoryEntry> =
     if (e.activeSessions.size <= 1) listOf(e)
     else e.activeSessions.map { s ->
         e.copy(
-            activeSessionId = s.sessionId, activeSessionTitle = s.title, gitBranch = s.gitBranch,
+            activeSessionId = s.sessionId, activeSessionTitle = s.title,
             executing = s.executing, busy = s.busy, activeSessions = listOf(s),
         )
     }
@@ -225,7 +225,6 @@ internal fun filterDirectoriesByAgent(dirs: List<DirectoryEntry>, filter: Set<Ag
             busy = visibleLive.any { it.busy },
             activeSessionId = first?.sessionId,
             activeSessionTitle = first?.title,
-            gitBranch = first?.gitBranch,
         )
     }
 }

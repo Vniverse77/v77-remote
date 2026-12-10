@@ -34,9 +34,6 @@ import dev.ccpocket.app.str
 import dev.ccpocket.app.theme.PocketTheme
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.ui.chat.ChatHeader
-import dev.ccpocket.app.ui.git.GitDiffScreen
-import dev.ccpocket.app.ui.git.GitPanelScreen
-import dev.ccpocket.app.ui.git.WorktreesScreen
 import dev.ccpocket.app.ui.memo.MemoFx
 import dev.ccpocket.app.ui.memo.VoiceMemoScreen
 import dev.ccpocket.protocol.WorkflowRun
@@ -100,11 +97,6 @@ class BackTargetUiTest {
         Scene("file-viewer", seed = { workdir.value = DIR; viewedFilePath.value = "docs/README.md" }, content = {
             FileViewerScreen(it, onExit = {}, onBack = {})
         }),
-        Scene("git-panel", content = { GitPanelScreen(it, onBack = {}, onOpenFiles = {}, onOpenWorktrees = {}) }),
-        Scene("git-diff", seed = { gitDiffPath.value = "src/main/kotlin/App.kt" }, content = {
-            GitDiffScreen(it, onBack = {}, onOpenFiles = {}, onOpenTerminal = {})
-        }),
-        Scene("worktrees", content = { WorktreesScreen(it, onOpenSessionHere = {}, onBack = {}) }),
         Scene("workflow-run", seed = {
             workflowRuns[RUN] = WorkflowRun(RUN, "release-pipeline", WorkflowRunStatus.RUNNING)
             viewedWorkflowRunId.value = RUN

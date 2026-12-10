@@ -23,27 +23,21 @@ class DesktopPanelsUiTest {
     }
 
     @Test
-    fun sourceControlButtonOpensTheGitOverlay() = runDesktopComposeUiTest(1440, 900) {
+    fun sidebarHasNoSourceControlButton() = runDesktopComposeUiTest(1440, 900) {
         val model = SeedDesktopModel()
         setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
-        assertFalse(model.showGit)
-        onNodeWithTag("sidebar-btn-source-control").performClick()
-        waitForIdle()
-        assertTrue(model.showGit, "Source Control opens the git overlay on desktop")
-        assertEquals(0, onAllNodes(hasTestTag("sidebar-stub-notice")).fetchSemanticsNodes().size, "no stub notice on desktop")
+        assertEquals(0, onAllNodes(hasTestTag("sidebar-btn-source-control")).fetchSemanticsNodes().size)
     }
 
     @Test
-    fun terminalAndChangesPanelsDockAroundTheShell() = runDesktopComposeUiTest(1440, 900) {
+    fun terminalPanelDocksAroundTheShell() = runDesktopComposeUiTest(1440, 900) {
         val model = SeedDesktopModel()
         setContent { PocketTheme { DesktopShellHost(model) } }
         waitForIdle()
-        model.terminalPanel.openEmbedded(model.chatWorkdir, model.chatBranch)
-        model.toggleChanges()
+        model.terminalPanel.openEmbedded(model.chatWorkdir)
         waitForIdle()
         assertEquals(TermPanelMode.OPEN, model.terminalPanel.mode)
-        onNodeWithTag("changes-panel").assertExists()
         onNodeWithTag("empty-chat-pane").assertExists()
     }
 }

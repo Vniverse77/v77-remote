@@ -272,14 +272,8 @@ private fun SaferChip(label: String, on: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun DirBranchLine(workdir: String, branch: String?, fontSize: Float = 10.5f) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(workdir, color = Tok.muted, fontFamily = Dk.mono, fontSize = fontSize.sp)
-        if (branch != null) {
-            Text("·", color = Tok.muted, fontFamily = Dk.mono, fontSize = fontSize.sp)
-            Text("⑂ $branch", color = Tok.muted, fontFamily = Dk.mono, fontSize = fontSize.sp)
-        }
-    }
+private fun DirLine(workdir: String, fontSize: Float = 10.5f) {
+    Text(workdir, color = Tok.muted, fontFamily = Dk.mono, fontSize = fontSize.sp)
 }
 
 @Composable
@@ -323,7 +317,6 @@ fun InlinePermCard(
     ask: PermissionAsk,
     agent: AgentKind,
     workdir: String,
-    branch: String?,
     onAllow: (remember: Boolean) -> Unit,
     onDeny: () -> Unit,
     timedOut: Boolean = false,
@@ -377,7 +370,7 @@ fun InlinePermCard(
                         )
                         CommandBox(ask.inputPreview)
                         Spacer(Modifier.size(10.dp))
-                        DirBranchLine(workdir, branch)
+                        DirLine(workdir)
                     }
                 }
                 Spacer(Modifier.size(12.dp))

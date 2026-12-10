@@ -90,14 +90,13 @@ class DisconnectPerComputerStateTest {
         r.rewindError.value = "stale_anchor"
         r.runShell("ls")
         r.fetchChangedFiles()
-        r.fetchGitStatus()
         // preconditions
         assertEquals(false, r.pushPrefs.value)
         assertEquals(true, r.approvalPrefs.value)
         assertEquals(1, r.slashCommands.size)
         assertNotNull(r.pathListing.value)
         assertNotNull(r.archiveToast.value)
-        assertTrue(r.terminalBusy.value && r.changedFilesLoading.value && r.gitStatusLoading.value)
+        assertTrue(r.terminalBusy.value && r.changedFilesLoading.value)
 
         r.disconnect()
 
@@ -113,7 +112,6 @@ class DisconnectPerComputerStateTest {
         assertFalse(r.terminalBusy.value)
         assertFalse(r.changedFilesLoading.value)
         assertFalse(r.changedFilesUnavailable.value)
-        assertFalse(r.gitStatusLoading.value)
     }
 
     private fun liveTurnOnA(): PocketRepository = PocketRepository(CoroutineScope(Dispatchers.Unconfined)).apply {

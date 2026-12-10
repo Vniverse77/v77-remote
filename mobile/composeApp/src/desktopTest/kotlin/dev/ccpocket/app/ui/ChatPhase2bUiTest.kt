@@ -846,12 +846,7 @@ class ChatPhase2bUiTest {
             }
             shot("2f-desktop-terminal-1440.png", 1440, 900, 1f, big) {
                 val m = dev.ccpocket.app.desktop.SeedDesktopModel()
-                m.terminalPanel.openEmbedded(m.chatWorkdir, m.chatBranch)
-                dev.ccpocket.app.desktop.DesktopShellHost(m, repo = repo)
-            }
-            shot("2f-desktop-diff-1440.png", 1440, 900, 1f, big) {
-                val m = dev.ccpocket.app.desktop.SeedDesktopModel()
-                m.showChanges = true
+                m.terminalPanel.openEmbedded(m.chatWorkdir)
                 dev.ccpocket.app.desktop.DesktopShellHost(m, repo = repo)
             }
             shot("2f-phone-composer-390.png", 390, 844, 2f, LayoutDeviceClass.PHONE) { ChatScreen(repoWith(true)) }

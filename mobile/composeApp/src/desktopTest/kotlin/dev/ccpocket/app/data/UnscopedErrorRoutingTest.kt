@@ -138,12 +138,12 @@ class UnscopedErrorRoutingTest {
         val r = repo(scope, mutableListOf())
         try {
             r.receiveForTest(SessionLive("c1", "/w", "sid-1", executing = false))
-            r.fetchGitStatus()
-            assertTrue(r.gitStatusLoading.value)
-            r.receiveForTest(PocketError("internal", "git exited 128"))
+            r.fetchChangedFiles()
+            assertTrue(r.changedFilesLoading.value)
+            r.receiveForTest(PocketError("internal", "changed files read failed"))
             assertTrue(sysRows(r).isEmpty(), "${sysRows(r)}")
-            assertFalse(r.gitStatusLoading.value)
-            assertTrue(r.gitStatusUnavailable.value, "the panel settles into its own failure state")
+            assertFalse(r.changedFilesLoading.value)
+            assertTrue(r.changedFilesUnavailable.value, "the panel settles into its own failure state")
         } finally {
             scope.cancel()
         }
@@ -186,10 +186,10 @@ class UnscopedErrorRoutingTest {
         val r = repo(scope, mutableListOf())
         try {
             r.receiveForTest(SessionLive("c1", "/w", "sid-1", executing = false))
-            r.fetchGitStatus()
+            r.fetchChangedFiles()
             r.fetchUsage()
             r.receiveForTest(PocketError("internal", "request failed"))
-            assertTrue(r.gitStatusLoading.value && r.usageLoading.value, "neither request is failed on a guess")
+            assertTrue(r.changedFilesLoading.value && r.usageLoading.value, "neither request is failed on a guess")
             assertTrue(sysRows(r).isNotEmpty(), "unattributable: the old behaviour (a row in the chat)")
         } finally {
             scope.cancel()
