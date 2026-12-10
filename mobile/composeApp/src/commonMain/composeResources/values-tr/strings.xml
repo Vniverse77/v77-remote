@@ -2371,4 +2371,17 @@
     <string name="header_usage_details">Oturum ayrıntıları</string>
     <string name="tmux_mode_accept_edits_short">Düzenle</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="usage_sheet_title">Kullanım</string>
+    <string name="usage_close">Kapat</string>
+    <string name="usage_refresh">Yenile</string>
+    <string name="usage_section_context">Bağlam</string>
+    <string name="usage_card_context">Bağlam penceresi</string>
+    <string name="usage_tokens_of">%1$s / %2$s token</string>
+    <string name="usage_section_plan">Plan kullanımı</string>
+    <string name="usage_card_session">Geçerli oturum</string>
+    <string name="usage_section_weekly">Haftalık limitler</string>
+    <string name="usage_card_all_models">Tüm modeller</string>
+    <string name="usage_resets_at">Sıfırlanma: %1$s</string>
+    <string name="usage_resets_on">Sıfırlanma: %1$s</string>
+    <string name="usage_pace">Dikkat. Bu hızla %1$s civarında biter, sıfırlanmadan (%2$s) önce.</string>
 </resources>

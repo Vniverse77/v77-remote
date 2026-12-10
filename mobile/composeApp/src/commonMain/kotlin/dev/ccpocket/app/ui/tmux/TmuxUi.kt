@@ -88,6 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.data.PocketRepository
+import dev.ccpocket.app.ui.UsageSheet
+import dev.ccpocket.app.ui.rememberQuotaClock
+import dev.ccpocket.app.ui.usageSheetData
 import dev.ccpocket.app.data.VoiceBarMode
 import dev.ccpocket.app.data.VoiceState
 import dev.ccpocket.app.media.imagePasteReceiver
@@ -169,7 +172,7 @@ fun rememberTmuxLiveState(repo: PocketRepository, session: TmuxSession): State<T
 @Composable
 fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, onDetails: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    HeaderUsageRing(live?.busy == true, live?.contextTokens, live?.contextWindow, live?.contextPercent, live?.model, onDetails)
+    HeaderUsageRing(live?.busy == true, live?.contextTokens, live?.contextWindow, live?.contextPercent, live?.model, onDetails, repo, repo.tmuxBoundSession?.agent?.let { w -> AgentKind.entries.firstOrNull { it.name.equals(w, true) } } ?: AgentKind.CLAUDE)
     Box {
         HeaderPill(onClick = { open = true }, description = stringResource(Res.string.tmux_more)) {
             Icon(Icons.Rounded.MoreVert, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
@@ -195,7 +198,11 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, 
  * share, spinner while busy with no usage reported yet, popover with what is known and a Details row.
  */
 @Composable
-fun HeaderUsageRing(busy: Boolean, tokens: Long?, window: Long?, percentIn: Int?, model: String?, onDetails: () -> Unit) {
+fun HeaderUsageRing(
+    busy: Boolean, tokens: Long?, window: Long?, percentIn: Int?, model: String?, onDetails: () -> Unit,
+    /** Source of the plan windows; null = context only (previews, tests). */
+    repo: PocketRepository? = null, agent: AgentKind? = null,
+) {
     var usageOpen by remember { mutableStateOf(false) }
     val percent = percentIn
         ?: if (tokens != null && window != null && window > 0L) ((tokens * 100) / window).toInt() else null
@@ -219,28 +226,14 @@ fun HeaderUsageRing(busy: Boolean, tokens: Long?, window: Long?, percentIn: Int?
                 }
             }
         }
-        DropdownMenu(expanded = usageOpen, onDismissRequest = { usageOpen = false }) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(min = 180.dp)) {
-                Text(stringResource(Res.string.header_usage_title), color = Tok.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (percent != null) stringResource(Res.string.header_usage_percent, percent) else stringResource(Res.string.header_usage_none),
-                    color = Tok.tx, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp),
-                )
-                if (tokens != null) {
-                    val used = dev.ccpocket.app.ui.contextUsedTokens(tokens)
-                    Text(
-                        if (window != null && window > 0) stringResource(Res.string.header_usage_tokens_of, used, dev.ccpocket.app.ui.formatTokens(window))
-                        else used,
-                        color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                model?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
-                }
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.header_usage_details)) },
-                onClick = { usageOpen = false; onDetails() },
+        if (usageOpen) {
+            val now by rememberQuotaClock()
+            val quota = if (repo != null && agent != null) repo.quotaByAgent[agent] else null
+            LaunchedEffect(repo, agent) { if (repo != null && agent != null) repo.fetchQuota(agent) }
+            UsageSheet(
+                data = usageSheetData(quota, tokens, window, now),
+                onRefresh = { if (repo != null && agent != null) repo.fetchQuota(agent, forceRefresh = true) },
+                onDismiss = { usageOpen = false },
             )
         }
     }
