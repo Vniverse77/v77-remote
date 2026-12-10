@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="V77 Remote 0.4.2">
+<meta property="og:title" content="V77 Remote 0.4.4">
 <meta property="og:description" content="No telemetry. No cloud. No account. Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser over Tailscale.">
 <meta property="og:url" content="https://v77remote.vniverse77.com/">
 <meta property="og:image" content="https://v77remote.vniverse77.com/og.png">
@@ -29,7 +29,7 @@
     <a class="brand" href="./"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28">V77<span>/</span>Remote</a>
     <nav class="nav" aria-label="Primary">
       <a class="link" href="#install">Install</a>
-      <a class="link" href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.2">v0.4.2</a>
+      <a class="link" href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">v0.4.4</a>
       <a class="link" href="https://github.com/Vniverse77/v77-remote">GitHub</a>
     </nav>
   </header>
@@ -44,15 +44,15 @@
         <p class="sub">Drive Claude&nbsp;Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser.</p>
         <p class="lede">End-to-end encrypted over your own Tailscale network, with nothing hosted in between.</p>
         <div class="actions">
-          <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-0.4.2-android.apk">Download APK v0.4.2</a>
-          <a class="btn btn-secondary" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-desktop-0.4.2-linux-x86_64.AppImage">Desktop AppImage</a>
+          <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-0.4.4-android.apk">Download APK v0.4.4</a>
+          <a class="btn btn-secondary" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-desktop-0.4.4-linux-x86_64.AppImage">Desktop AppImage</a>
         </div>
         <div class="dl-row" aria-label="Linux packages and release files">
-          <span>Linux v0.4.2:</span>
-          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-desktop-0.4.2-linux-x86_64.deb">.deb</a>
-          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-daemon-v0.4.2-linux-x86_64.tar.gz">daemon .tar.gz</a>
+          <span>Linux v0.4.4:</span>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-desktop-0.4.4-linux-x86_64.deb">.deb</a>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-daemon-v0.4.4-linux-x86_64.tar.gz">daemon .tar.gz</a>
           <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR</a>
-          <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.2">All downloads</a>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">All downloads</a>
         </div>
       </div>
       <figure class="diagram" style="margin:0">
@@ -77,7 +77,7 @@
   </div>
 
   <div class="status">
-    <div class="wrap"><p><strong>v0.4.2</strong> &mdash; Image paste on desktop &amp; web, messenger-style chat, one consistent header with a usage ring. No telemetry. No cloud. No account.</p></div>
+    <div class="wrap"><p><strong>v0.4.4</strong> &mdash; First stable release: agent setup screen, usage sheet, start chats from the app. No telemetry. No cloud. No account. Tailscale only.</p></div>
   </div>
 
   <div class="wrap">
@@ -104,7 +104,16 @@
 
     <section class="block" aria-labelledby="notes">
       <h2 id="notes">Release notes</h2>
-      <h3 style="margin-top:24px">v0.4.2 &middot; 2026-12-10</h3>
+      <h3 style="margin-top:24px">v0.4.4 &middot; 2026-12-11 &middot; first stable</h3>
+      <ul class="feat">
+        <li>Agent setup screen<small>Claude Code, Codex, Antigravity &amp; Grok with state, copyable install and sign-in commands</small></li>
+        <li>Usage sheet<small>Context window, 5-hour session and weekly limits with reset times</small></li>
+        <li>Start chats from the app<small>Write the first message right away; the chat opens by itself</small></li>
+        <li>Enter sends<small>On web and desktop; Shift+Enter for a new line</small></li>
+        <li>Full tool blocks<small>The whole command and its output, not just the first line</small></li>
+        <li>Tailscale only<small>LAN direct mode removed; safer agent paths and session handling</small></li>
+      </ul>
+      <h3 style="margin-top:32px">v0.4.2 &middot; 2026-12-10</h3>
       <ul class="feat">
         <li>Image paste on desktop &amp; web<small>Ctrl+V a screenshot or attach a file in the Linux app and the browser Web UI, same as Android</small></li>
         <li>Messenger-style chat<small>Your messages on the right, agent replies, tools and approvals on the left</small></li>
@@ -141,7 +150,7 @@
     </section>
 
     <section class="block" aria-labelledby="install">
-      <h2 id="install">Install v0.4.2 in three steps</h2>
+      <h2 id="install">Install v0.4.4 in three steps</h2>
       <ol class="steps">
         <li><div>
           <h3>Join the same Tailscale network</h3>
@@ -149,15 +158,15 @@
         </div></li>
         <li><div>
           <h3>Install the daemon on Linux</h3>
-          <p>Install via <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR (<code>v77-remote-bin</code>)</a> or the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-daemon-v0.4.2-linux-x86_64.tar.gz">Linux x86_64 tarball v0.4.2</a> (bundled Java runtime), then run the guided setup:</p>
-          <pre tabindex="0"><code>tar -xzf v77-remote-daemon-v0.4.2-linux-x86_64.tar.gz
-cd v77-remote-daemon-v0.4.2-linux-x86_64
+          <p>Install via <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR (<code>v77-remote-bin</code>)</a> or the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-daemon-v0.4.4-linux-x86_64.tar.gz">Linux x86_64 tarball v0.4.4</a> (bundled Java runtime), then run the guided setup:</p>
+          <pre tabindex="0"><code>tar -xzf v77-remote-daemon-v0.4.4-linux-x86_64.tar.gz
+cd v77-remote-daemon-v0.4.4-linux-x86_64
 bin/v77-remote setup
 bin/v77-remote pair</code></pre>
         </div></li>
         <li><div>
           <h3>Connect from Android, Desktop, or Browser</h3>
-          <p>Install the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-0.4.2-android.apk">release-signed Android APK v0.4.2</a>, install the Linux desktop app (<a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-desktop-0.4.2-linux-x86_64.deb">.deb</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.2/v77-remote-desktop-0.4.2-linux-x86_64.AppImage">AppImage</a>, or AUR <code>v77-remote-desktop-bin</code>), or open <code>http://&lt;tailscale-ip&gt;:18767</code> in any browser and pair with the 6-digit code.</p>
+          <p>Install the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-0.4.4-android.apk">release-signed Android APK v0.4.4</a>, install the Linux desktop app (<a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-desktop-0.4.4-linux-x86_64.deb">.deb</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-desktop-0.4.4-linux-x86_64.AppImage">AppImage</a>, or AUR <code>v77-remote-desktop-bin</code>), or open <code>http://&lt;tailscale-ip&gt;:18767</code> in any browser and pair with the 6-digit code.</p>
           <p class="pkgnote">Verify APK signature SHA-256: <code>41:37:ED:76:1E:E9:95:64:8A:68:85:41:92:DD:E2:E3:13:84:AF:8E:15:11:F4:63:98:82:1F:5E:B0:97:98:46</code></p>
         </div></li>
       </ol>
@@ -168,7 +177,7 @@ bin/v77-remote pair</code></pre>
 <div class="wrap">
   <footer>
     <p>MIT licence. No telemetry. No cloud. No account. Based on <a href="https://github.com/heypandax/pairlet">Pairlet</a> by its authors; thank you.</p>
-    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a> &middot; <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.2">v0.4.2 Release</a></p>
+    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a> &middot; <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">v0.4.4 Release</a></p>
   </footer>
 </div>
 </body>

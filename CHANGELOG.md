@@ -7,6 +7,28 @@ All notable user-facing changes to V77 Remote are documented here.
 ### Removed
 - **LAN direct connect is gone** (daemon `--lan-direct`, the LAN route and the "LAN only" route override). The network is Tailscale only; the desktop app on the same computer still connects over loopback.
 
+## [0.4.4] - 2026-12-11
+
+First stable release (no longer a preview). No telemetry. No cloud. No account. Tailscale only.
+
+### Added
+- **Agent setup screen:** every supported agent (Claude Code, Codex, Antigravity, Grok) with its state (Ready, Sign in needed, Not installed), copyable install and sign-in commands, a link to the official page, and Refresh. Settings > Providers can also set a custom program path.
+- **Usage sheet:** tap the ring in the chat header to see the context window, the current 5-hour session, weekly limits with reset times and a pace warning.
+
+### Changed
+- **Start a chat from the app:** a new session has a message box right away; your first message goes to the agent and the chat opens by itself.
+- **Enter sends** on web and desktop (Shift+Enter for a new line).
+- **Tool blocks** show the full command and its output.
+- **Network:** Tailscale only. The local-network (LAN) direct mode is removed.
+- Uploaded files now go to `.v77-remote/inbox`.
+
+### Fixed
+- Sessions you started from the app no longer open as read-only "Imported".
+- "Continue here" keeps the conversation history.
+- Android Back returns to the session list instead of closing the app.
+- Safer handling of custom agent paths, no second agent on the same conversation, and no hang when an agent's usage command does not answer.
+- The web app explains what is missing instead of showing a blank page.
+
 ## [0.4.2] - 2026-12-10
 
 ### Added
