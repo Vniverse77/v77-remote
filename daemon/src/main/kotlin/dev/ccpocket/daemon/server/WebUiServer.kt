@@ -190,11 +190,25 @@ class WebUiServer(
 
         /**
          * Content-Security-Policy for every response. `connect-src` stays wide (ws/wss/http/https) because the
-         * browser app dials the daemon's broker on another port and any tailnet host the user pairs with.
+         * browser app dials the daemon's broker on another port and any tailnet host the user pairs with (audit M4:
+         * narrowing it to the daemon's own origins would break pairing a second machine from the same web UI, and CSP
+         * cannot express "any tailnet address"; the real fix for exfiltration is that no script can be injected —
+         * see `script-src 'self'` — plus HTTPS in front of the page).
          */
         const val CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " +
             "connect-src 'self' ws: wss: http: https:; img-src 'self' data: blob:; " +
             "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+        /**
+         * Loud startup warning for a web UI bound outside the tailnet/loopback (only possible with `--force-web-bind`),
+         * else null. That page is plain HTTP and the browser keeps the device key in localStorage, so anyone on the
+         * network path can alter the page and read the key (audit M4).
+         */
+        fun insecureBindWarning(bind: String): String? =
+            if (isSafeWebBind(bind)) null
+            else "WARNING: the web UI on $bind is plain HTTP outside your tailnet. Anyone on that network can tamper with " +
+                "the page and read the browser's device key. Prefer binding the Tailscale address, or put HTTPS in front " +
+                "(tailscale serve --bg --https=443 http://127.0.0.1:<web-port>). See docs/WEB-UI-SECURITY.md."
 
         /**
          * Is [bind] acceptable for the browser UI? Tailnet (100.64/10) or loopback only. 0.0.0.0, ::, LAN and

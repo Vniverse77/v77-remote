@@ -410,6 +410,7 @@ internal class RunCmd(
                 !forceWebBind && !WebUiServer.isSafeWebBind(webBind) ->
                     echo("web UI: refusing to bind $webBind (not a Tailscale or loopback address) — disabled. Pass --force-web-bind to override.")
                 else -> {
+                    WebUiServer.insecureBindWarning(webBind)?.let { echo(it) }
                     val startWeb = { WebUiServer(webBind, webPort, webDir).start() }
                     runCatching { if (tookOver) SingleInstance.retryBind(bind = startWeb) else startWeb() }
                         .onSuccess { echo("web UI on http://$webHost:$webPort (bind=$webBind)") }

@@ -24,6 +24,17 @@ conditional swap in the ladder plus scalar blinding, bitsliced or table-free AES
 platform providers (JDK / OpenSSL), not this code. Key byte arrays are wiped after use on a best-effort basis only
 (the JS/Wasm heap and the GC can keep copies).
 
+## Plain HTTP outside the tailnet (MEDIUM): warning, not a ban
+Over Tailscale the tunnel is encrypted, so plain HTTP there is fine and unchanged. Binding the UI to a LAN, `0.0.0.0` or
+public address (`--force-web-bind`, also what Docker bridge mode needs) removes that protection: an active attacker on
+the path can rewrite `index.html` or the JS bundle and read the key in `localStorage`. Therefore:
+- the daemon prints a `WARNING` at startup for such a bind (`WebUiServer.insecureBindWarning`);
+- the page itself shows a red banner (`insecure-warning.js`, English/Turkish/Turkmen) when it is loaded over `http:` from a
+  host that is not loopback, a Tailscale address or a `*.ts.net` name;
+- Docker: publish the port on the Tailscale address only (`-p <tailscale-ip>:18767:18767`) instead of all interfaces;
+- best: `tailscale serve` HTTPS (below). `connect-src` stays wide on purpose: narrowing it to the daemon's own origins
+  would stop the web UI pairing with a second machine, and CSP has no "any tailnet address" form.
+
 ## Use HTTPS: `tailscale serve`
 The UI is served over plain HTTP. WireGuard already encrypts the tailnet, but a browser treats `http://` pages as
 an insecure context (no service workers, weaker storage guarantees) and the identity key lives in `localStorage`.
