@@ -14,21 +14,27 @@ private val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
 
 private fun File.isImageFile() = extension.lowercase() in IMAGE_EXTS
 
+/** Where the composer's Ctrl+V reads the clipboard from. Tests swap it so no real (or headless-missing) system clipboard is needed. */
+internal var clipboardContentsSource: () -> java.awt.datatransfer.Transferable? =
+    { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }
+
 /**
  * Images currently on the system clipboard, as encoded bytes ready for the composer's attach pipeline:
  * a raw bitmap (screenshot tools put imageFlavor) or copied image FILES (Finder puts a file list).
  * Empty when the clipboard holds neither — the caller then lets the normal text paste proceed.
  */
-fun clipboardImages(): List<ByteArray> = runCatching {
-    val t = Toolkit.getDefaultToolkit().systemClipboard.getContents(null) ?: return emptyList()
+fun clipboardImages(
+    contents: () -> java.awt.datatransfer.Transferable? = { clipboardContentsSource() },
+): List<ByteArray> = runCatching {
+    val t = contents() ?: return emptyList()
     when {
-        t.isDataFlavorSupported(DataFlavor.imageFlavor) ->
-            listOfNotNull((t.getTransferData(DataFlavor.imageFlavor) as java.awt.Image).toPngBytes())
         t.isDataFlavorSupported(DataFlavor.javaFileListFlavor) -> {
             @Suppress("UNCHECKED_CAST")
             (t.getTransferData(DataFlavor.javaFileListFlavor) as List<File>)
-                .filter { it.isImageFile() }.map { it.readBytes() }
+                .filter { it.isFile && it.isImageFile() }.map { it.readBytes() }
         }
+        t.isDataFlavorSupported(DataFlavor.imageFlavor) ->
+            listOfNotNull((t.getTransferData(DataFlavor.imageFlavor) as java.awt.Image).toPngBytes())
         else -> emptyList()
     }
 }.getOrDefault(emptyList())
