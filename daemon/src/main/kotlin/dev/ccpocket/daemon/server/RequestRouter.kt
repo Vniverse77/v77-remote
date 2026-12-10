@@ -186,7 +186,12 @@ class RequestRouter(
     /** First-run Tailscale step: read-only `tailscale status --json`. Defaulted so router tests need no wiring. */
     private val tailscaleStatus: dev.ccpocket.daemon.tailscale.TailscaleStatusService =
         dev.ccpocket.daemon.tailscale.TailscaleStatusService(),
-    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux, gitFlow = gitFlow),
+    /** Phase 3B resume guard: running claude/codex processes, pinned RC agents and this daemon's own live conversations. */
+    private val threadHolders: dev.ccpocket.daemon.launch.ThreadHolders = dev.ccpocket.daemon.launch.ThreadHolders(
+        ownLive = { id -> kotlinx.coroutines.runBlocking { registry.isLiveSession(id) } },
+    ),
+    private val threadHistory: dev.ccpocket.daemon.launch.ThreadHistoryService = dev.ccpocket.daemon.launch.ThreadHistoryService(threadHolders),
+    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux, gitFlow = gitFlow, holders = threadHolders),
 ) {
     /** Pushes tmux agent dialog open/close events to subscribed owner phones (read-only polling). */
     private val tmuxWatcher = dev.ccpocket.daemon.tmux.TmuxDialogWatcher(scope, { tmux.list() })
@@ -622,6 +627,9 @@ class RequestRouter(
             is dev.ccpocket.protocol.ProjectHistoryGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
                 sink.emit(dev.ccpocket.protocol.ProjectHistory(projectHistory.get(frame.limit)))
             }
+            // phase 3B imported history: owner only, read-only (bounded file reads; never a live conversation)
+            is dev.ccpocket.protocol.ThreadListGet -> if (isOwner(origin)) scope.launch { sink.emit(threadHistory.list(frame)) }
+            is dev.ccpocket.protocol.ThreadTranscriptGet -> if (isOwner(origin)) scope.launch { sink.emit(threadHistory.transcript(frame)) }
             is dev.ccpocket.protocol.SessionStart -> if (isOwner(origin)) scope.launch {
                 val r = sessionLauncher.start(frame)
                 // a started agent whose result never reached the phone is rolled back, not left running

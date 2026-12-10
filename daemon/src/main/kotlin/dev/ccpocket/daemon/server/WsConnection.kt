@@ -208,6 +208,7 @@ class WsConnection(
                                 supportsProjectPins = true, // #362: this build owns the per-computer project-pin list
                                 agentLaunchVersion = dev.ccpocket.protocol.AGENT_LAUNCH_VERSION, // 0.4: catalog / history / session start
                                 supportsTailscaleWizard = true, // 0.4: read-only Tailscale probe for the first-run wizard
+                                supportsThreadHistory = true, // 0.4 phase 3B: imported history threads + resume guard
                                 // #360: managed session list, for the agents the router can actually serve
                                 supportsManagedSessions = router.managedSessionAgentWires().isNotEmpty(),
                                 managedAgents = router.managedSessionAgentWires(),

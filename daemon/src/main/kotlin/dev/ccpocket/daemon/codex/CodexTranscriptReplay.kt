@@ -177,6 +177,20 @@ object CodexTranscriptReplay {
         var firstError: Throwable? = null
 
         var discardedThrough = 0L
+
+        /** Phase 3B: a TOOL row's duration = gap to the next non-user row, from the record timestamps. */
+        private var pendingToolLine = 0L
+        private var pendingToolTs: Long? = null
+        private fun appended(role: ChatRole, ts: Long?) {
+            val t0 = pendingToolTs
+            if (pendingToolLine != 0L && role != ChatRole.USER && ts != null && t0 != null && ts - t0 in 0..(2L * 60 * 60 * 1000)) {
+                val idx = out.indexOfLast { it.line == pendingToolLine }
+                if (idx >= 0) out[idx] = out[idx].copy(msg = out[idx].msg.copy(durationSec = ((ts - t0) / 1000).toInt()))
+            }
+            pendingToolLine = 0L; pendingToolTs = null
+            if (role == ChatRole.TOOL) { pendingToolLine = lineNo; pendingToolTs = ts }
+        }
+
         fun trim() {
             if (out.size > 1024) {
                 val removed = out.size - 512
@@ -201,7 +215,9 @@ object CodexTranscriptReplay {
             runtime = CodexTranscriptScanner.mergeRuntimeState(runtime, obj)
             turns = CodexTranscriptScanner.mergeTurnEvidence(turns, obj)
             val p = obj.obj("payload") ?: return
+            val ts = obj.str("timestamp")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
             if (obj.str("type") == "compacted") {
+                appended(ChatRole.USER, ts)
                 out += ReplaySlicer.Row(
                     HistoryMessage(ChatRole.USER, CODEX_COMPACTION_NOTICE, compactSummary = true), lineNo,
                 )
@@ -222,9 +238,10 @@ object CodexTranscriptReplay {
                     when (p.str("role")) {
                         "user" -> if (!isSyntheticUserText(text)) {
                             if (title == null) title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(60)
+                            appended(ChatRole.USER, ts)
                             out += ReplaySlicer.Row(HistoryMessage(ChatRole.USER, text), lineNo)
                         }
-                        "assistant" -> out += ReplaySlicer.Row(HistoryMessage(ChatRole.ASSISTANT, text), lineNo)
+                        "assistant" -> { appended(ChatRole.ASSISTANT, ts); out += ReplaySlicer.Row(HistoryMessage(ChatRole.ASSISTANT, text), lineNo) }
                         else -> {}
                     }
                 }
@@ -233,14 +250,18 @@ object CodexTranscriptReplay {
                     if (id != null) toolIndices[id] = out.size
                     val completion = completions[id]
                     val input = if (p.str("type") == "function_call") p.str("arguments") else p.str("input")
+                    appended(ChatRole.TOOL, ts)
                     out += ReplaySlicer.Row(
                         HistoryMessage(ChatRole.TOOL, input.orEmpty().take(1000), tool = p.str("name") ?: "tool", ok = completion?.first),
                         lineNo, completion?.second ?: 0L,
                     )
                 }
-                "web_search_call" -> out += ReplaySlicer.Row(
-                    HistoryMessage(ChatRole.TOOL, "", tool = "WebSearch", ok = codexToolStatus(p.str("status"))), lineNo,
-                )
+                "web_search_call" -> {
+                    appended(ChatRole.TOOL, ts)
+                    out += ReplaySlicer.Row(
+                        HistoryMessage(ChatRole.TOOL, "", tool = "WebSearch", ok = codexToolStatus(p.str("status"))), lineNo,
+                    )
+                }
                 "function_call_output", "custom_tool_call_output" -> {
                     val id = p.str("call_id") ?: return
                     if (id in completions) return // typed completion is authoritative

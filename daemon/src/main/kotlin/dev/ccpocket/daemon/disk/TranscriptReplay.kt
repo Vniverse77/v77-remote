@@ -83,7 +83,9 @@ object TranscriptReplay {
             RandomAccessFile(file.toFile(), "r").use { raf ->
                 val len = raf.length()
                 val startOffset = byteOffsetOfLine(raf, len, startLine)
-                val endOffset = byteOffsetOfLine(raf, len, beforeSeq)
+                // read DURATION_LOOKAHEAD_LINES past the edge: the last row's duration needs the row after it
+                val readUntil = beforeSeq + DURATION_LOOKAHEAD_LINES
+                val endOffset = byteOffsetOfLine(raf, len, readUntil)
                 state.lineNo = startLine - 1L
                 raf.seek(startOffset)
                 val buf = ByteArray(64 * 1024)
@@ -102,12 +104,12 @@ object TranscriptReplay {
                     }
                     lineBuf.write(buf, s, count - s)
                 }
-                if (lineBuf.size() > 0 && state.lineNo + 1L < beforeSeq) {
+                if (lineBuf.size() > 0 && state.lineNo + 1L < readUntil) {
                     state.consume(lineBuf.toString(Charsets.UTF_8.name()))
                 }
             }
         }.onFailure { readFailed = true }
-        val rows = state.out.map { ReplaySlicer.Row(it.msg, it.line, it.patchLine) }
+        val rows = slicerRows(state.out).filter { it.line < beforeSeq }
         val sliced = ReplaySlicer.page(rows, beforeSeq, limit, maxFrameTextBytes)
         return sliced.copy(
             hasMore = sliced.hasMore || startLine > 1L,
@@ -233,7 +235,7 @@ object TranscriptReplay {
             path = file; key = attrs.fileKey(); size = attrs.size()
             val cursor = sinceSeq?.takeUnless { (reset && initialized) || it < state.discardedThrough }
             initialized = true
-            val rows = state.out.map { ReplaySlicer.Row(it.msg, it.line, it.patchLine) }
+            val rows = slicerRows(state.out)
             val result = ReplaySlicer.slice(rows, state.lineNo, cursor, initialMaxMessages, ReplayBudget.MAX_FRAME_TEXT_BYTES)
             return result.copy(
                 hasMore = result.hasMore || (!result.delta && state.discardedThrough > 0L),
@@ -371,7 +373,7 @@ object TranscriptReplay {
                                     compactSummary = compactSummary,
                                 ),
                                 lineNo, obj.str("parentUuid"),
-                            )
+                            ).also { it.ts = tsOf(obj) }
                         }
                 }
                 "assistant" -> {
@@ -395,7 +397,7 @@ object TranscriptReplay {
                                 else -> toolIdx[it] = out.size
                             }
                         }
-                        out += MutableRow(msg.copy(seq = lineNo), lineNo, obj.str("parentUuid"))
+                        out += MutableRow(msg.copy(seq = lineNo), lineNo, obj.str("parentUuid")).also { it.ts = tsOf(obj) }
                     }
                 }
             }
@@ -422,13 +424,40 @@ object TranscriptReplay {
     /** A parsed row still open to patching, finalized into [ReplaySlicer.Row] once the file is read. */
     private class MutableRow(var msg: HistoryMessage, val line: Long, val parentUuid: String? = null) {
         var patchLine: Long = 0L
+        /** Epoch ms of the source record's `timestamp`, null when absent/unparsable (phase 3B tool durations). */
+        var ts: Long? = null
+    }
+
+    /** Record timestamp (ISO-8601 `timestamp` field) in epoch ms, or null. */
+    private fun tsOf(obj: JsonObject): Long? = obj.str("timestamp")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+
+    /** Longest gap still counted as work: a tool call waiting overnight on an approval is idle time, not "Worked for 14h". */
+    private const val MAX_STEP_MS = 2L * 60 * 60 * 1000
+    private const val DURATION_LOOKAHEAD_LINES = 32L
+
+    /**
+     * Rows as the slicer takes them, with each TOOL row's [HistoryMessage.durationSec] = the gap to the next
+     * record (tool run + the model's follow-up), so a turn's tool rows sum to "Worked for 3m 16s" in the
+     * Phase 2B fold. A tool followed by a user turn, a missing timestamp or an idle-sized gap stays null.
+     */
+    private fun slicerRows(rows: List<MutableRow>): List<ReplaySlicer.Row> = rows.mapIndexed { i, r ->
+        var msg = r.msg
+        if (msg.role == ChatRole.TOOL && msg.tool != ASK_TOOL && msg.durationSec == null) {
+            val t0 = r.ts
+            val next = rows.getOrNull(i + 1)
+            val t1 = next?.takeIf { it.msg.role != ChatRole.USER }?.ts
+            // the next row must sit within DURATION_LOOKAHEAD_LINES, so a page window that reads that far past its edge
+            // computes the SAME value a whole-file parse does (paging must not change a row)
+            if (t0 != null && t1 != null && next.line - r.line <= DURATION_LOOKAHEAD_LINES && t1 - t0 in 0..MAX_STEP_MS) msg = msg.copy(durationSec = ((t1 - t0) / 1000).toInt())
+        }
+        ReplaySlicer.Row(msg, r.line, r.patchLine)
     }
 
     /** Parse the whole transcript into rows tagged with their source line (the #147 seq) + the total
      *  line count (the cursor). Every raw line — noise included — advances the cursor, so it equals
      *  the file's line count and stays stable under append-only growth. */
     private fun parse(file: Path): ReplayRead<ReplaySlicer.Row> =
-        parseRows(file).let { parsed -> ReplayRead(parsed.first.map { ReplaySlicer.Row(it.msg, it.line, it.patchLine) },
+        parseRows(file).let { parsed -> ReplayRead(slicerRows(parsed.first),
             parsed.second, parsed.quality, parsed.failedRows) }
 
     /** The shared pass behind [parse] and [chain] — the latter needs the chain identity the former drops. */
@@ -479,7 +508,7 @@ object TranscriptReplay {
                                             compactSummary = compactSummary,
                                         ),
                                         lineNo, obj.str("parentUuid"),
-                                    )
+                                    ).also { it.ts = tsOf(obj) }
                                 }
                         }
                         // the id keys the AskUserQuestion row (issue #110) or the sub-agent card (issue #77);
@@ -500,7 +529,7 @@ object TranscriptReplay {
                             }
                             // seq only: a rewind anchor is always a user message, so a non-USER row's uuid
                             // would be an attractive nuisance on the wire (issue #282)
-                            out += MutableRow(msg.copy(seq = lineNo), lineNo, obj.str("parentUuid"))
+                            out += MutableRow(msg.copy(seq = lineNo), lineNo, obj.str("parentUuid")).also { it.ts = tsOf(obj) }
                         }
                     }
                 }

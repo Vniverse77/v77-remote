@@ -101,6 +101,24 @@ class SessionLauncherTest {
     }
 
     @Test
+    fun resume_is_refused_while_a_pinned_rc_agent_or_live_process_holds_the_conversation() {
+        fake("claude", """case "${'$'}1" in --version) echo 2.1.0;; auth) echo '{"loggedIn":true}';; *) sleep 300;; esac""")
+        val id = "0b6b8a52-0000-4000-8000-000000000001"
+        val running = ThreadHolders.Proc(4242, "/usr/bin/node", listOf("/x/bin/claude", "--resume", "cafe1234-0000-4000-8000-000000000009"))
+        val holders = ThreadHolders(agentsDir = { env.agentsDir }, processes = { listOf(running) })
+        fun l(suffix: String) = SessionLauncher(catalog, tmux, { env }, home.path, { false }, { false }, { suffix }, 16, holders = holders)
+        // a free conversation resumes; the new agent then PINS it
+        assertTrue(l("t001").startBlocking(SessionStart("r1", "claude", proj.path, name = "first", resume = id, keepAlive = false)).ok)
+        val second = l("t002").startBlocking(SessionStart("r2", "claude", proj.path, name = "second", resume = id, keepAlive = false))
+        assertFalse(second.ok); assertEquals("held by first", second.error)
+        // a live `claude --resume <id>` process holds its conversation too
+        val third = l("t003").startBlocking(SessionStart("r3", "claude", proj.path, name = "third", resume = "cafe1234-0000-4000-8000-000000000009", keepAlive = false))
+        assertEquals("held by claude process 4242", third.error)
+        // nothing was created for the refused starts
+        assertNull(RcAgentManager(env) { }.load("second")); assertNull(RcAgentManager(env) { }.load("third"))
+    }
+
+    @Test
     fun set_model_errors_and_agent_switch() {
         fake("claude", "sleep 300")
         val l = launcher()
