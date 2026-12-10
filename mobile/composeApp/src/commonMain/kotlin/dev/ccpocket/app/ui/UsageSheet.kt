@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -275,16 +283,28 @@ private fun UsageBar(fraction: Float, fill: Color) {
 @Composable
 fun UsageSheet(data: UsageSheetData, onRefresh: () -> Unit, onDismiss: () -> Unit, onDetails: (() -> Unit)? = null) {
     if (LocalWideLayout.current) {
-        dev.ccpocket.app.SystemBackHandler(enabled = true) { onDismiss() }
-        Box(
-            Modifier.fillMaxSize().background(Color(0x94000000)).pointerInput(Unit) { detectTapGestures { onDismiss() } }.padding(24.dp),
-            contentAlignment = Alignment.CenterEnd,
+        // A window-level Dialog, not inline content: the quota strip lives in the 380dp list column, and an inline
+        // overlay would be clipped to it. The Dialog covers the whole window; Escape and a scrim tap close it.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onDismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true),
         ) {
-            val cardShape = RoundedCornerShape(20.dp)
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Box(
-                Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(cardShape).background(Tok.raised).border(1.dp, Tok.hair, cardShape)
-                    .pointerInput(Unit) { detectTapGestures { } }.padding(top = 8.dp),
-            ) { UsageSheetContent(data, onDismiss, onRefresh, onDetails = onDetails) }
+                Modifier.fillMaxSize().background(Color(0x94000000)).pointerInput(Unit) { detectTapGestures { onDismiss() } }.padding(24.dp)
+                    .focusRequester(focus).focusTarget()
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Escape) { onDismiss(); true } else false
+                    },
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                val cardShape = RoundedCornerShape(20.dp)
+                Box(
+                    Modifier.testTag("usage-card").widthIn(max = 460.dp).fillMaxWidth().clip(cardShape).background(Tok.raised).border(1.dp, Tok.hair, cardShape)
+                        .pointerInput(Unit) { detectTapGestures { } }.padding(top = 8.dp),
+                ) { UsageSheetContent(data, onDismiss, onRefresh, onDetails = onDetails) }
+            }
         }
     } else {
         PocketSheet(onDismiss) { UsageSheetContent(data, onDismiss, onRefresh, onDetails = onDetails) }

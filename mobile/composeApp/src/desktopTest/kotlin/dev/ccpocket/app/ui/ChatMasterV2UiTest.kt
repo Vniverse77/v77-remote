@@ -258,7 +258,7 @@ class ChatMasterV2UiTest {
         assertTrue((body.top - container.top).value in 10f..14f, "the body starts about 12dp under the top edge: $container / $body")
     }
 
-    /** The compact transcript keeps one ellipsized line, then the existing band tap reveals the literal command. */
+    /** A lone tool: the fold header is the one-line call; opening it shows the full literal command. */
     @Test
     fun aLongToolCommandCollapsesAndExpandsWithoutHorizontalOverflow() = baseline(
         seed = {
@@ -279,14 +279,9 @@ class ChatMasterV2UiTest {
             }.first()
         }
 
-        val collapsed = layout()
-        assertTrue(collapsed.hasVisualOverflow, "a long tool starts as the compact preview")
-        assertEquals(1, collapsed.lineCount, "the preview stays on one ellipsized line")
-
-        onAllNodes(hasText(LONG_COMMAND) and hasClickAction()).onLast().performClick()
-        advanceFrameAndWait()
+        // the fold's header already names the call (one line); the opened member shows the complete command at once
         val expanded = layout()
-        assertFalse(expanded.hasVisualOverflow, "expanding reveals the literal payload with no horizontal clip")
+        assertFalse(expanded.hasVisualOverflow, "the opened member shows the literal payload with no horizontal clip")
         assertTrue(expanded.lineCount > 2, "the complete command wraps onto ${expanded.lineCount} lines")
     }
 

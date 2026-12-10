@@ -19,10 +19,59 @@
       width: 100%;
       height: 100%;
     }
+    #v77-fallback {
+      display: none;
+      box-sizing: border-box;
+      max-width: 34rem;
+      margin: 0 auto;
+      padding: 18vh 1.5rem 2rem;
+      color: #e6e9ef;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    #v77-fallback h1 { margin: 0 0 .75rem; font-size: 1.35rem; }
+    #v77-fallback p { margin: 0 0 .6rem; color: #aab2c0; }
   </style>
 </head>
 <body>
   <div id="ComposeTarget"></div>
+  <div id="v77-fallback" role="alert">
+    <h1 id="v77-fb-title"></h1>
+    <p id="v77-fb-body"></p>
+  </div>
+  <noscript><p style="color:#e6e9ef;font:16px system-ui,sans-serif;padding:2rem">V77 Remote needs JavaScript. Turn it on for this site and reload.</p></noscript>
+  <script>
+    // If the app cannot draw (no WebGL, or a plain-HTTP address the browser will not trust with its key store),
+    // say so in plain words instead of leaving a blank page.
+    (function () {
+      var T = {
+        en: ['This browser cannot open V77 Remote',
+             'The app needs WebGL (hardware acceleration) and a secure address. Turn on hardware acceleration in your browser settings, and open the page over HTTPS or through Tailscale (a .ts.net address or localhost). Then reload.'],
+        tr: ['Bu tarayici V77 Remote\'u acamiyor',
+             'Uygulama WebGL (donanim hizlandirma) ve guvenli bir adres ister. Tarayici ayarlarindan donanim hizlandirmayi ac, sayfayi HTTPS ya da Tailscale (.ts.net adresi veya localhost) uzerinden ac, sonra yenile.'],
+        tk: ['Bu brauzer V77 Remote-y açyp bilmeýär',
+             'Programma WebGL (enjam çaltlandyryşy) we howpsuz salgy talap edýär. Brauzeriň sazlamalaryndan enjam çaltlandyryşyny aç, sahypany HTTPS ýa-da Tailscale (.ts.net salgy ýa-da localhost) arkaly aç, soňra täzele.']
+      };
+      var lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+      var t = T[lang] || T.en;
+      function show() {
+        document.getElementById('v77-fb-title').textContent = t[0];
+        document.getElementById('v77-fb-body').textContent = t[1];
+        document.getElementById('v77-fallback').style.display = 'block';
+      }
+      var gl = false;
+      try {
+        var c = document.createElement('canvas');
+        gl = !!(c.getContext('webgl2') || c.getContext('webgl'));
+      } catch (e) { gl = false; }
+      if (!gl) { show(); return; }
+      if (window.isSecureContext === false) {
+        // not fatal by itself: only explain if the app has not drawn anything a few seconds later
+        setTimeout(function () {
+          if (!document.querySelector('#ComposeTarget canvas')) show();
+        }, 6000);
+      }
+    })();
+  </script>
   <script src="/insecure-warning.js"></script>
   <script src="/v77-remote-web.js"></script>
 </body>

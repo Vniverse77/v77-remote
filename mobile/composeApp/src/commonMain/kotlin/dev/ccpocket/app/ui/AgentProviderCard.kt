@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +54,12 @@ import dev.ccpocket.app.resources.agent_card_binary_save
 import dev.ccpocket.app.resources.agent_card_binary_title
 import dev.ccpocket.app.resources.agent_card_install_title
 import dev.ccpocket.app.resources.agent_card_run_there
+import dev.ccpocket.app.resources.agent_card_open_page
+import dev.ccpocket.app.resources.agent_card_open_page_caption
+import dev.ccpocket.app.resources.agent_install_arch
+import dev.ccpocket.app.resources.agent_install_npm
+import dev.ccpocket.app.resources.agent_install_official_page
+import dev.ccpocket.app.resources.agent_install_official_script
 import dev.ccpocket.app.resources.agent_card_signin_title
 import dev.ccpocket.app.resources.agent_ob_copied
 import dev.ccpocket.app.resources.agent_ob_copy_cmd
@@ -169,13 +176,49 @@ private fun StateChip(state: ProviderState, modifier: Modifier = Modifier) {
 private fun CommandBlock(title: String, options: List<AgentInstallOption>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = Tok.tx, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(Res.string.agent_card_run_there), color = Tok.muted, fontSize = 12.sp, lineHeight = 17.sp)
+        val linkOnly = options.isNotEmpty() && options.all { isUrlOption(it) }
+        Text(
+            stringResource(if (linkOnly) Res.string.agent_card_open_page_caption else Res.string.agent_card_run_there),
+            color = Tok.muted, fontSize = 12.sp, lineHeight = 17.sp,
+        )
         options.forEach { o ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (o.label.isNotBlank()) Text(o.label.uppercase(), color = Tok.tx2, style = TypeRole.label)
-                CommandCopyRow(o.command)
+                if (isUrlOption(o)) {
+                    LinkCopyRow(o.command)
+                } else {
+                    if (o.label.isNotBlank()) Text(installLabel(o.label).uppercase(), color = Tok.tx2, style = TypeRole.label)
+                    CommandCopyRow(o.command)
+                }
             }
         }
+    }
+}
+
+private fun isUrlOption(o: AgentInstallOption): Boolean =
+    (o.command.startsWith("https://") || o.command.startsWith("http://")) && o.command.none { it.isWhitespace() }
+
+/** The daemon sends English install-option labels; show them in the app's language (unknown ones stay as sent). */
+@Composable
+private fun installLabel(label: String): String = when (label) {
+    "Official script" -> stringResource(Res.string.agent_install_official_script)
+    "npm" -> stringResource(Res.string.agent_install_npm)
+    "Arch (AUR)" -> stringResource(Res.string.agent_install_arch)
+    "Official page" -> stringResource(Res.string.agent_install_official_page)
+    else -> label
+}
+
+/** A URL option: a tappable "Open the official page" row that shows the address, with the same copy button. */
+@Composable
+private fun LinkCopyRow(url: String) {
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    Text(stringResource(Res.string.agent_install_official_page).uppercase(), color = Tok.tx2, style = TypeRole.label)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(Res.string.agent_card_open_page), color = Tok.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.heightIn(min = 36.dp).clickable(role = Role.Button) { runCatching { uriHandler.openUri(url) } }
+                .wrapContentHeight(Alignment.CenterVertically).testTag("open-install-page"),
+        )
+        CommandCopyRow(url)
     }
 }
 

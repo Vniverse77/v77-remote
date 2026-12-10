@@ -37,6 +37,22 @@ object TranscriptReplay {
     /** Cap for an ordinary tool row's input JSON. High enough that a multi-line Bash command or a normal Edit
      *  stays valid JSON (the app parses it to show the full command); only a pathological input is cut. */
     const val MAX_TOOL_INPUT = 6000
+
+    /** A tool input's JSON text capped at [MAX_TOOL_INPUT] WITHOUT breaking it: an oversized string field
+     *  (a long heredoc command) is shortened with an ellipsis so the app still parses the object and shows
+     *  the command, rather than receiving half a JSON document. */
+    fun capToolInput(input: kotlinx.serialization.json.JsonElement?): String? {
+        val text = input?.toString() ?: return null
+        if (text.length <= MAX_TOOL_INPUT) return text
+        if (input !is JsonObject) return text.take(MAX_TOOL_INPUT)
+        val strings = input.values.count { it is JsonPrimitive && it.isString }
+        if (strings == 0) return text.take(MAX_TOOL_INPUT)
+        val per = ((MAX_TOOL_INPUT - 400) / strings).coerceAtLeast(200)
+        val shrunk = JsonObject(input.mapValues { (_, v) ->
+            if (v is JsonPrimitive && v.isString && v.content.length > per) JsonPrimitive(v.content.take(per) + "\n…") else v
+        })
+        return shrunk.toString().takeIf { it.length <= MAX_TOOL_INPUT * 2 } ?: text.take(MAX_TOOL_INPUT)
+    }
     private val EMPTY_USER = UserContent("", emptyList())
 
     /** Count-capped, then byte-budgeted (issue #81) so one ConvoHistory frame stays under the relay's 4 MiB cap. */
@@ -605,7 +621,7 @@ object TranscriptReplay {
                         // returned a SCREENSHOT can find this row and hang its thumbnails on it.
                         else -> items += HistoryMessage(
                             ChatRole.TOOL,
-                            text = input?.toString()?.take(MAX_TOOL_INPUT) ?: "", // the app parses + shows it in full on tap-to-expand
+                            text = capToolInput(input) ?: "", // the app parses + shows it in full on tap-to-expand
                             tool = name,
                         ) to block.str("id")
                     }

@@ -51,7 +51,7 @@ class TmuxService(
         return sockets.sortedBy { order(it.fileName.toString()) }.flatMap { sock ->
             val name = sock.fileName.toString()
             val out = run(listOf(tmux, "-S", sock.toString(), "list-sessions", "-F",
-                "#{session_name}\t#{session_attached}\t#{pane_current_path}\t#{pane_pid}")) ?: return@flatMap emptyList()
+                "#{session_name}\t#{session_attached}\t#{pane_current_path}\t#{pane_pid}\t#{session_activity}")) ?: return@flatMap emptyList()
             out.lines().filter { it.isNotBlank() }.map { line ->
                 val p = line.split('\t')
                 val session = p[0]
@@ -69,6 +69,7 @@ class TmuxService(
                     cwd = p.getOrNull(2)?.takeIf { it.isNotBlank() },
                     sessionId = hosted?.sessionId,
                     workdir = hosted?.workdir,
+                    activityEpochMs = p.getOrNull(4)?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1000 },
                     state = screen?.let { stateOf(agent, it, hosted?.workdir ?: p.getOrNull(2), hosted?.sessionId) }
                         ?.let { suppressAnswered("$name:$session", it) },
                 )

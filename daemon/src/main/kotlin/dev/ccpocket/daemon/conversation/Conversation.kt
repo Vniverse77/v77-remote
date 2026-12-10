@@ -2427,7 +2427,7 @@ class Conversation(
                             // content — this is what the phone turns into an openable "open file" chip and it also
                             // reads far better in the transcript (read-doc-inline handoff, Component 2).
                             ev.name in FILE_PATH_TOOLS -> ToolMetadata.of(ev.name, ev.input).preview
-                            else -> ev.input?.toString()?.take(dev.ccpocket.daemon.disk.TranscriptReplay.MAX_TOOL_INPUT)
+                            else -> dev.ccpocket.daemon.disk.TranscriptReplay.capToolInput(ev.input)
                         }
                         if (subagent && ev.id != null) rememberSubagent(ev.id, ev.name, ev.input.boolField("run_in_background"))
                         // remember the name for a possible image-bearing RESULT (issue #332) — cheap

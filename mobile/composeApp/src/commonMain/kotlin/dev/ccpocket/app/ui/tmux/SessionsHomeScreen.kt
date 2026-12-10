@@ -626,7 +626,10 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
             val matchedSummary = s.sessionId?.let { sid -> sessionsList.firstOrNull { it.sessionId == sid } }
             val matchedProject = workdir?.let { wd -> projectHistoryByPath.firstOrNull { sameDirPath(it.path, wd) } }
             val matchedDir = workdir?.let { wd -> dirs.firstOrNull { sameDirPath(it.path, wd) } }
-            val lastActivityMs = matchedSummary?.lastModified?.takeIf { it > 0L }
+            // the session's REAL last activity: tmux's own clock, or the transcript's mtime if that is newer. The
+            // project/folder times below are only a last resort for an older daemon (they are other sessions' times).
+            val lastActivityMs = listOfNotNull(s.activityEpochMs?.takeIf { it > 0L }, matchedSummary?.lastModified?.takeIf { it > 0L }).maxOrNull()
+                ?: s.activityEpochMs?.takeIf { it > 0L }
                 ?: matchedProject?.lastUsedEpochMs?.takeIf { it > 0L }
                 ?: matchedDir?.lastModified?.takeIf { it > 0L }
             val known = TmuxKnown.merge(
