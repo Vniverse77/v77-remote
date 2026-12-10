@@ -2530,4 +2530,19 @@
     <string name="route_pref_tailscale">Tailscale only</string>
     <string name="route_hint">Auto tries your home network first and falls back to Tailscale. Pick one to force it. If the chosen route is down, the app falls back to the relay.</string>
     <string name="route_old_daemon">This computer runs an older daemon. Update it to choose a route.</string>
+    <string name="thread_loading">Opening conversation…</string>
+    <string name="thread_empty">This conversation has no messages to show.</string>
+    <string name="thread_retry">Try again</string>
+    <string name="thread_badge_imported">Imported</string>
+    <string name="thread_err_not_found">This conversation is no longer on the computer.</string>
+    <string name="thread_err_too_large">This conversation is too large to open here.</string>
+    <string name="thread_err_timeout">The computer took too long to read this conversation.</string>
+    <string name="thread_err_unreadable">This conversation could not be read.</string>
+    <string name="thread_held_title">Read-only</string>
+    <string name="thread_held_by">Held by %1$s. Continue it there, or wait until it is free.</string>
+    <string name="thread_free_title">Imported conversation</string>
+    <string name="thread_free_hint">Nothing else is using it. Continue starts an agent that resumes it.</string>
+    <string name="thread_continuing">Starting…</string>
+    <string name="thread_continue_failed">Could not continue this conversation.</string>
+    <string name="thread_row_held">Read-only · held by %1$s</string>
 </resources>

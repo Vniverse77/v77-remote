@@ -78,3 +78,16 @@ and never `tailscale up` or an installer. `state` is `missing` (not on PATH), `l
 running tailnet) or `ready`. `os` is `linux` | `mac` | `windows` so the app can show the install command. `tailnet`
 and `ip` are set only when `ready`. Login URLs and account names are not on the frame. The app shows the command
 or a desktop QR to https://tailscale.com/download and never runs it.
+
+## Phase 3B: imported history as read-only threads + resume guard
+
+Capability: `DaemonInfo.supportsThreadHistory` (absent on an older daemon, so the app shows no thread rows). Owner credential only; a restricted credential gets no reply.
+
+Frames (`ThreadHistory.kt`):
+- `pocket/threads.listGet` `{requestId, path?, limit}` -> `pocket/threads.list` `{requestId, path?, threads[{agent, threadId, path, title, lastActiveEpochMs, heldBy?}], truncated}`. `path` null = newest threads across projects; otherwise that project's. `limit` is clamped to 100.
+- `pocket/threads.get` `{requestId, agent, threadId, beforeSeq?, limit}` -> `pocket/threads.transcript` `{requestId, ok, error?, messages[], firstSeq, hasMore, heldBy?, title?, path?}`. `beforeSeq` null = the newest page, else the page of rows older than that cursor (`firstSeq` of the page the client holds). `limit` clamped to 200. `error` is one of `invalid`, `not_found`, `too_large`, `timeout`, `unreadable`.
+- `HistoryMessage.durationSec` (trailing): wall seconds a TOOL row took (gap to the next record, from record timestamps; null for a gap above 2 h or a missing timestamp). The app sums a turn's tool rows into the "Worked for 3m 16s" fold.
+
+Daemon reading (`ThreadHistoryService`) is stateless and bounded like `ProjectHistoryService`: the first 400 project folders are listed before any stat (40 newest scanned), at most 2000 files per folder, regular files only (NOFOLLOW), the recorded cwd of every thread must resolve under the user's home, ids match `[A-Za-z0-9_-]{8,64}`, listing stops at a 4 s deadline, a page read at 8 s. A Claude transcript above 512 MiB and a Codex rollout above 64 MiB answer `too_large`; a Claude transcript above 2 MiB is served as a tail window and then older pages by cursor (raw newline seek, only the window is parsed). The daemon never opens a live conversation for a thread read.
+
+Resume guard (`ThreadHolders`): a conversation is HELD when (1) a running `claude` / `codex` process has `--resume <id>`, `--resume=<id>`, `-r <id>`, `--session-id <id>` (Claude) or `resume <id>` (Codex) in its argv, (2) a tmux RC agent config (`~/.config/v77-remote/agents/<name>.json`) pins that id (the agent resumes it after every restart), or (3) this daemon itself drives it. `heldBy` is the holder's display name (the RC agent name, `claude process <pid>`, `V77 session`). `SessionStart` with `resume` of a held conversation is refused with `error = "held by <name>"`, so the guard is enforced server-side, not only in the UI. "Continue here" = the existing `SessionStart` with `resume`.

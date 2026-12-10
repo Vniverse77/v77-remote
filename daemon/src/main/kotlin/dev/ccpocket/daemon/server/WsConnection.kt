@@ -209,6 +209,7 @@ class WsConnection(
                                 routes = dev.ccpocket.daemon.net.HostRoutes.current(), supportsRouteSelect = true,
                                 agentLaunchVersion = dev.ccpocket.protocol.AGENT_LAUNCH_VERSION, // 0.4: catalog / history / session start
                                 supportsTailscaleWizard = true, // 0.4: read-only Tailscale probe for the first-run wizard
+                                supportsThreadHistory = true, // 0.4 phase 3B: imported history threads + resume guard
                                 // #360: managed session list, for the agents the router can actually serve
                                 supportsManagedSessions = router.managedSessionAgentWires().isNotEmpty(),
                                 managedAgents = router.managedSessionAgentWires(),

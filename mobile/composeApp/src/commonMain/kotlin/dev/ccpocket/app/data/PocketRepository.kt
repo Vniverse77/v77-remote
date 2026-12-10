@@ -226,6 +226,11 @@ import dev.ccpocket.protocol.DAEMON_SUPPORTED_AGENT_WIRES
 import dev.ccpocket.protocol.ProjectEntry
 import dev.ccpocket.protocol.ProjectHistory
 import dev.ccpocket.protocol.ProjectHistoryGet
+import dev.ccpocket.protocol.ThreadEntry
+import dev.ccpocket.protocol.ThreadList
+import dev.ccpocket.protocol.ThreadListGet
+import dev.ccpocket.protocol.ThreadTranscript
+import dev.ccpocket.protocol.ThreadTranscriptGet
 import dev.ccpocket.protocol.SessionSetModel
 import dev.ccpocket.protocol.SessionSetModelResult
 import dev.ccpocket.protocol.SessionStart
@@ -1341,6 +1346,100 @@ class PocketRepository(
             projectHistoryLoading.value = false
         }
         scope.launch { runCatching { send(ProjectHistoryGet(limit = clamped)) } }
+        refreshThreads()
+    }
+
+    // ── Phase 3B: imported history as readable threads + resume guard ──────────────────────────────
+    /** This daemon answers [ThreadListGet] / [ThreadTranscriptGet] (DaemonInfo.supportsThreadHistory). */
+    val supportsThreadHistory = mutableStateOf(false)
+    /** Imported threads across projects on this computer, newest first (merged from every [ThreadList] reply). */
+    val importedThreads = mutableStateListOf<ThreadEntry>()
+    /** The imported thread open as a read-only chat, or null. */
+    val importedThread = mutableStateOf<ImportedThreadState?>(null)
+    private var threadReqSeq = 0L
+    private var threadsTimeoutJob: Job? = null
+
+    val canUseThreads: Boolean get() = supportsAgentLaunch && supportsThreadHistory.value
+
+    /** Ask for the newest threads (all projects) or one project's threads. Hidden/no-op on an older daemon. */
+    fun refreshThreads(path: String? = null, limit: Int = 40) {
+        if (!canUseThreads) return
+        scope.launch { runCatching { send(ThreadListGet("th-${++threadReqSeq}", path, limit.coerceIn(1, 100))) } }
+    }
+
+    /** Open [entry] as a read-only chat: fetches the newest page; the daemon reads the file, nothing is resumed. */
+    fun openImportedThread(entry: ThreadEntry) {
+        if (!canUseThreads) return
+        if (importedThread.value?.entry?.let { it.agent == entry.agent && it.threadId == entry.threadId } == true) return
+        // leaving a live chat: same rules as the back button (a running turn stays alive in the background)
+        if (convoId.value != null) backToBrowse()
+        val st = ImportedThreadState(entry)
+        importedThread.value = st
+        requestThreadPage(st, null)
+    }
+
+    fun closeImportedThread() { importedThread.value = null }
+
+    private fun requestThreadPage(st: ImportedThreadState, before: Long?) {
+        val id = "tt-${++threadReqSeq}"
+        if (before == null) { st.pendingRequest = id; st.loading.value = true; st.error.value = null } else { st.olderRequest = id; st.loadingOlder.value = true }
+        scope.launch {
+            val sent = runCatching { send(ThreadTranscriptGet(id, st.entry.agent, st.entry.threadId, before, 60)) }
+            if (sent.isFailure) { st.loading.value = false; st.loadingOlder.value = false; st.error.value = "unreadable" }
+            delay(12_000)
+            if (st.pendingRequest == id) { st.pendingRequest = null; st.loading.value = false; if (st.items.isEmpty()) st.error.value = "timeout" }
+            if (st.olderRequest == id) { st.olderRequest = null; st.loadingOlder.value = false }
+        }
+    }
+
+    fun loadOlderThread() {
+        val st = importedThread.value ?: return
+        val before = st.firstSeq ?: return
+        if (!st.hasMore.value || st.loadingOlder.value || st.loading.value) return
+        requestThreadPage(st, before)
+    }
+
+    fun retryThread() { importedThread.value?.let { requestThreadPage(it, null) } }
+
+    private fun onThreadTranscript(f: ThreadTranscript) {
+        val st = importedThread.value ?: return
+        val older = st.olderRequest == f.requestId
+        if (!older && st.pendingRequest != f.requestId) return // a reply for a thread we have left
+        if (older) { st.olderRequest = null; st.loadingOlder.value = false } else { st.pendingRequest = null; st.loading.value = false }
+        if (!f.ok) { if (!older) st.error.value = f.error ?: "unreadable"; return }
+        st.heldBy.value = f.heldBy
+        f.title?.let { st.title.value = it }
+        val rows = f.messages.map(::historyItem)
+        if (older) {
+            st.items.addAll(0, rows); st.lastPrependCount = rows.size; st.prependGen.value++
+        } else {
+            st.items.clear(); st.items.addAll(rows); st.error.value = null
+        }
+        st.firstSeq = f.firstSeq ?: st.firstSeq
+        st.hasMore.value = f.hasMore && f.firstSeq != null
+    }
+
+    /** "Continue here": starts the agent resuming this thread (SessionStart + resume). The daemon refuses a held thread. */
+    suspend fun continueImportedHere(): Boolean {
+        val st = importedThread.value ?: return false
+        if (st.heldBy.value != null || st.continuing.value) return false
+        st.continuing.value = true; st.continueError.value = null
+        try {
+            val r = startAgentSession(agent = st.entry.agent, dir = st.entry.path, resume = st.entry.threadId, keepAlive = true)
+            if (!r.ok) {
+                val err = r.error.orEmpty()
+                if (err.startsWith("held by ")) st.heldBy.value = err.removePrefix("held by ") else st.continueError.value = err.ifBlank { "failed" }
+                return false
+            }
+            val ref = r.sessionRef ?: return false
+            val tmuxSession = awaitStartedTmuxSession(ref)
+            if (tmuxSession == null) { st.continueError.value = "failed"; return false }
+            importedThread.value = null
+            openTmux(tmuxSession)
+            return true
+        } finally {
+            st.continuing.value = false
+        }
     }
 
     /** Ask the daemon whether Tailscale is installed and signed in. Never installs or logs in. */
@@ -3584,6 +3683,7 @@ class PocketRepository(
         routeSelectSupported.value = false; activeRoute.value = null // per-daemon route truth leaves with the link
         agentCatalog.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
         projectHistory.clear(); projectHistoryLoading.value = false; projectHistoryLoaded.value = false
+        supportsThreadHistory.value = false; importedThreads.clear(); importedThread.value = null
         showAgentOnboardingFor.value = null
         // per-daemon truth as well: the schedule list (cancel would send this machine's ids to the next one,
         // and a next daemon too old to answer would leave "loaded" pinned on these rows), the usage snapshot,
@@ -4117,6 +4217,7 @@ class PocketRepository(
         tailscaleStatus.value = DemoData.tailscaleStatus(); tailscaleLoading.value = false
         replace(agentCatalog, DemoData.agentCatalog()); agentCatalogLoaded.value = true; agentCatalogLoading.value = false
         replace(projectHistory, DemoData.projectHistory()); projectHistoryLoaded.value = true; projectHistoryLoading.value = false
+        supportsThreadHistory.value = true; replace(importedThreads, DemoData.threads())
         demoAsked = false
         sessionActive.value = true
         replace(slashCommands, DemoData.commands())
@@ -4221,6 +4322,8 @@ class PocketRepository(
             }
             is AgentCatalogGet -> handle(AgentCatalog(DemoData.agentCatalog()))
             is ProjectHistoryGet -> handle(ProjectHistory(DemoData.projectHistory().take(frame.limit.coerceIn(1, 200))))
+            is ThreadListGet -> handle(ThreadList(frame.requestId, frame.path, DemoData.threads().filter { frame.path == null || it.path == frame.path }))
+            is ThreadTranscriptGet -> handle(DemoData.threadTranscript(frame))
             is SessionStart -> {
                 val slug = frame.dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { "session" }
                 val ref = "${frame.agent}:$slug-${++demoNewOpens}"
@@ -4465,6 +4568,8 @@ class PocketRepository(
                 agentCatalogLoading.value = false
                 agentCatalogLoaded.value = true
             }
+            is ThreadList -> if (canUseThreads || demoMode.value) replace(importedThreads, mergeThreads(importedThreads, f.threads).let { merged -> if (f.path == null) merged else merged })
+            is ThreadTranscript -> onThreadTranscript(f)
             is ProjectHistory -> {
                 projectHistoryTimeoutJob?.cancel(); projectHistoryTimeoutJob = null
                 replace(projectHistory, f.projects)
@@ -4784,6 +4889,7 @@ class PocketRepository(
                 // V77 Remote 0.4: agent launch contract (docs/dev/protocol-04.md)
                 val prevLaunchVersion = daemonAgentLaunchVersion.value
                 daemonAgentLaunchVersion.value = f.agentLaunchVersion
+                supportsThreadHistory.value = f.supportsThreadHistory
                 val tailscaleWas = supportsTailscaleWizard.value
                 supportsTailscaleWizard.value = f.supportsTailscaleWizard
                 if (!f.supportsTailscaleWizard) {
@@ -7085,6 +7191,7 @@ class PocketRepository(
 
     private fun beginOpen(attempt: OpenAttempt): Boolean {
         if (daemonControlsBlocked) return false
+        importedThread.value = null // a live session replaces the read-only imported view
         val (wd, resumeId, _, _, agent) = attempt
         // Gate the EFFECTIVE agent (the same ladder openAgent resolves below: explicit row value, then the
         // remembered backend, then the default) rather than only the caller's seed. This is synchronous like

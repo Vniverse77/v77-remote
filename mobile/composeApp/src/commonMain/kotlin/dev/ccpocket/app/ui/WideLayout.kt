@@ -192,7 +192,8 @@ internal fun ContentRouter(
     // switchingSession keeps the chat mounted across a chat→chat switch:
     // openSession nulls convoId while it waits for the daemon, and without
     // this the switcher bounced you out to a session list for a beat (#165)
-    val chatOpen = repo.convoId.value != null || repo.switchingSession.value
+    val importedOpen = repo.importedThread.value != null
+    val chatOpen = repo.convoId.value != null || repo.switchingSession.value || importedOpen
     val showListPane = if (wide) !sidebarCollapsed else !chatOpen
     // desktop/web: settings opens over the WHOLE window (left nav + page), not inside the 380dp list column
     var settingsOpen by remember { mutableStateOf(false) }
@@ -240,7 +241,9 @@ internal fun ContentRouter(
         // of the tree again
         if (chatOpen) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                ChatScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox, listStateForTest = chatListStateForTest)
+                // phase 3B: an imported (old) conversation reads in place of the chat; a live session replaces it
+                if (importedOpen) dev.ccpocket.app.ui.session.ImportedThreadScreen(repo)
+                else ChatScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox, listStateForTest = chatListStateForTest)
             }
         } else if (wide) {
             Box(Modifier.weight(1f).fillMaxHeight()) {

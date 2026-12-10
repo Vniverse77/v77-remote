@@ -2533,4 +2533,19 @@
     <string name="route_pref_tailscale">Yalnızca Tailscale</string>
     <string name="route_hint">Otomatik önce ev ağını dener, olmazsa Tailscale\'e geçer. Zorlamak için birini seç. Seçilen yol kapalıysa uygulama aktarıcıya döner.</string>
     <string name="route_old_daemon">Bu bilgisayarda eski bir daemon çalışıyor. Yol seçmek için güncelle.</string>
+    <string name="thread_loading">Konuşma açılıyor…</string>
+    <string name="thread_empty">Bu konuşmada gösterilecek mesaj yok.</string>
+    <string name="thread_retry">Tekrar dene</string>
+    <string name="thread_badge_imported">İçe aktarıldı</string>
+    <string name="thread_err_not_found">Bu konuşma artık bilgisayarda yok.</string>
+    <string name="thread_err_too_large">Bu konuşma burada açılamayacak kadar büyük.</string>
+    <string name="thread_err_timeout">Bilgisayar bu konuşmayı okurken çok bekledi.</string>
+    <string name="thread_err_unreadable">Bu konuşma okunamadı.</string>
+    <string name="thread_held_title">Salt okunur</string>
+    <string name="thread_held_by">%1$s tarafından tutuluyor. Orada devam et ya da boşalmasını bekle.</string>
+    <string name="thread_free_title">İçe aktarılan konuşma</string>
+    <string name="thread_free_hint">Başka hiçbir şey kullanmıyor. Devam et, onu sürdüren bir ajan başlatır.</string>
+    <string name="thread_continuing">Başlatılıyor…</string>
+    <string name="thread_continue_failed">Bu konuşma sürdürülemedi.</string>
+    <string name="thread_row_held">Salt okunur · %1$s tutuyor</string>
 </resources>

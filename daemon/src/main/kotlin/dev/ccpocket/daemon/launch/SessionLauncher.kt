@@ -38,6 +38,8 @@ class SessionLauncher(
     private val maxAgents: Int = RcAgents.MAX_AGENTS,
     private val gitFlow: GitFlowService = GitFlowService(home),
     private val fallbackId: () -> String = { UUID.randomUUID().toString().take(8) },
+    /** Resume guard (phase 3B): a conversation another process or RC agent holds is never resumed a second time. */
+    private val holders: ThreadHolders = ThreadHolders(),
 ) {
     /** agent name -> the worktree its start created, so an undeliverable result can remove it again. */
     private val worktrees = java.util.concurrent.ConcurrentHashMap<String, GitFlowService.Created>()
@@ -109,6 +111,8 @@ class SessionLauncher(
         if (model != null && !MODEL_RE.matches(model)) return fail(req, "model not supported")
         val resume = req.resume?.takeIf { it.isNotBlank() }
         if (resume != null && !ID_RE.matches(resume)) return fail(req, "invalid resume id")
+        // two writers on one transcript corrupt it: refuse while a live process / pinned RC agent / this daemon holds it
+        if (resume != null) holders.heldBy(req.agent, resume)?.let { return fail(req, "held by $it") }
         // the login row is cached for 30 s; null (unknown) is allowed through, only a definite "no" blocks
         if (catalog.get().agents.firstOrNull { it.id == req.agent }?.loggedIn == false) return fail(req, "not logged in")
 

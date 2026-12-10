@@ -433,5 +433,7 @@ internal fun historyItem(h: HistoryMessage): ChatItem = when (h.role) {
             h.tool ?: "tool", h.text, ok = h.ok, output = h.output, workflowRunId = h.workflowRunId,
             images = decodeImages(h.images), imagesTruncated = h.imagesTruncated,
             imageRefs = decodeImageRefs(h.images), seq = h.seq,
+            // phase 3B: a replayed turn folds into "Worked for 3m 16s" from the daemon's per-tool durations
+            durationSeconds = h.durationSec,
         )
 }
