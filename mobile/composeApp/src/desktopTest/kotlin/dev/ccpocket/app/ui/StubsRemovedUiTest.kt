@@ -139,7 +139,9 @@ class StubsRemovedUiTest {
                     )
                     Snapshot.sendApplyNotifications(); scene.render(50_000_000L)
                     Snapshot.sendApplyNotifications(); scene.render(100_000_000L)
-                    val png = scene.render(150_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")
+                    // let the popup's fade/scale-in animation finish before the shot
+                    for (t in 2..12) { Snapshot.sendApplyNotifications(); scene.render(t * 100_000_000L) }
+                    val png = scene.render(1_500_000_000L).encodeToData(EncodedImageFormat.PNG) ?: error("png")
                     File(out, name).writeBytes(png.bytes)
                 } finally { scene.close() }
             }
