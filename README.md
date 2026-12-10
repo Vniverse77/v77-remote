@@ -14,7 +14,7 @@ V77 Remote lets you drive the coding agents running on your own Linux machine fr
 
 - **No telemetry. No cloud. No account.** No Firebase, GA4, Sentry, analytics, or cloud push (no FCM). Android credentials stay in Keystore-encrypted storage with Android Auto Backup disabled.
 - **Tailscale + optional direct LAN (no hosted relay).** The daemon runs its own embedded broker bound to your machine's Tailscale address (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`, `*.ts.net`). Enable `--lan-direct` for automatic LAN-first → Tailscale → relay routing on trusted home networks. End-to-end encryption protects every session. Design: [docs/v77/tailnet-direct.md](docs/v77/tailnet-direct.md).
-- **Android, Linux desktop, and built-in Web UI.** Connect from the release-signed Android APK, the native Linux desktop app (`.deb`, `.rpm`, AppImage, AUR `v77-remote-desktop-bin`), or the daemon's CSP-hardened browser Web UI on `:18767`.
+- **Android, Linux desktop, and built-in Web UI.** Connect from the release-signed Android APK, the native Linux desktop app (`.deb`, AppImage, AUR `v77-remote-desktop-bin`), or the daemon's CSP-hardened browser Web UI on `:18767`.
 - **Start sessions & import history.** Launch persistent Claude Code, Codex, Antigravity (`agy`), or Grok sessions directly from the app, browse past Claude Code & Codex threads read-only, and resume idle threads with live-process conflict protection.
 - **Reliable local Android notifications.** Opt-in foreground service delivers approval and agent-question alerts directly over your private E2E link (survives low-memory restarts without FCM).
 - **Focused bridge (Git UI removed on purpose).** Source-control panels and worktree flows were removed—V77 Remote is a bridge, and your coding agents handle git directly.
@@ -24,7 +24,7 @@ V77 Remote lets you drive the coding agents running on your own Linux machine fr
 
 ## What you need
 
-- A Linux machine (`x86_64` or `arm64` via Docker) with the coding agent CLI you use already installed and logged in (Claude Code, Codex, Antigravity, or Grok).
+- A Linux machine (`x86_64`) with the coding agent CLI you use already installed and logged in (Claude Code, Codex, Antigravity, or Grok).
 - An Android phone, a Linux desktop, or a modern web browser.
 - Tailscale signed in to the same tailnet (guided by the built-in first-run wizard). Pairing and end-to-end keys protect the daemon's ports (default `8765`, `8766`, and `18767` for the web UI), and Tailscale ACLs can further restrict access.
 
@@ -33,11 +33,10 @@ V77 Remote lets you drive the coding agents running on your own Linux machine fr
 1. **Install the daemon on Linux:**
    - **Tarball (bundled Java runtime):** download `v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz` from [Releases](https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0) (or run `curl -fsSL https://raw.githubusercontent.com/Vniverse77/v77-remote/main/scripts/install.sh | bash`). Verify downloads against `SHA256SUMS`.
    - **Arch Linux (AUR):** `yay -S v77-remote-bin` (daemon) and `yay -S v77-remote-desktop-bin` (desktop app).
-   - **Docker:** multi-arch images at `ghcr.io/vniverse77/v77-remote:0.4.0` and `:0.4.0-agents` — see [docs/docker.md](docs/docker.md).
 2. **Set up:** run `v77-remote setup` to check Tailscale, detect installed agents (Claude Code, Codex, Antigravity, Grok), configure persistent tmux/systemd RC agents, start the daemon, and display a pairing code. Details: [docs/rc-agents.md](docs/rc-agents.md).
 3. **Connect a client:**
    - **Android:** install `v77-remote-0.4.0-android.apk` and scan the QR code (or enter host + 6-digit code).
-   - **Linux desktop:** install `.deb`, `.rpm`, `AppImage`, or AUR `v77-remote-desktop-bin`.
+   - **Linux desktop:** install `.deb`, `AppImage`, or AUR `v77-remote-desktop-bin`.
    - **Browser Web UI:** open `http://<tailscale-ip>:18767` and enter the `host:port` and 6-digit code from `v77-remote pair`.
 4. **First message:** start a new session or open an existing agent and send a prompt.
 

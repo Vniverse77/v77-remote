@@ -50,10 +50,8 @@
         <div class="dl-row" aria-label="Linux packages and release files">
           <span>Linux v0.4.0:</span>
           <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.deb">.deb</a>
-          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.rpm">.rpm</a>
           <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz">daemon .tar.gz</a>
           <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR</a>
-          <a href="https://github.com/Vniverse77/v77-remote/pkgs/container/v77-remote">Docker</a>
           <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0">All downloads</a>
         </div>
       </div>
@@ -95,7 +93,7 @@
           <ul class="diff">
             <li><b>No telemetry. No cloud. No account.</b><span>Zero Firebase, Sentry, or analytics. No login servers. Android credentials stay in Keystore-encrypted storage with cloud backup off.</span></li>
             <li><b>Auto route: LAN &rarr; Tailscale</b><span>Optional direct LAN listener for instant home speed, falling back smoothly to your own Tailscale network—never a hosted relay.</span></li>
-            <li><b>Android, Linux desktop &amp; browser</b><span>Use the signed Android APK, native Linux desktop app (.deb, .rpm, AppImage, AUR), or the daemon&rsquo;s built-in Web UI at <code>:18767</code>.</span></li>
+            <li><b>Android, Linux desktop &amp; browser</b><span>Use the signed Android APK, native Linux desktop app (.deb, AppImage, AUR), or the daemon&rsquo;s built-in Web UI at <code>:18767</code>.</span></li>
             <li><b>Focused bridge (no Git UI)</b><span>No redundant source-control panels or worktree clutter—your coding agents already handle git directly.</span></li>
             <li><b>English, Turkish &amp; Turkmen</b><span>Full UI localization in EN, TR, and TK only.</span></li>
             <li><b>No silent auto-update</b><span>You decide when to upgrade.</span></li>
@@ -113,7 +111,7 @@
         <li>Reliable local Android notifications<small>Approval &amp; agent-question alerts survive process restarts without FCM</small></li>
         <li>Tailscale first-run wizard<small>Read-only status check and setup commands—never runs privileged commands</small></li>
         <li>Model, effort &amp; permission switching<small>Live streaming output, inline diffs, and one-tap tool approvals</small></li>
-        <li>Built-in Web UI &amp; Docker images<small>CSP-hardened browser client on <code>:18767</code> plus multi-arch GHCR images</small></li>
+        <li>Built-in Web UI<small>CSP-hardened browser client served by the daemon on <code>:18767</code></small></li>
       </ul>
     </section>
 
@@ -126,7 +124,7 @@
         </div></li>
         <li><div>
           <h3>Install the daemon on Linux</h3>
-          <p>Install via <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR (<code>v77-remote-bin</code>)</a>, <a href="https://github.com/Vniverse77/v77-remote/pkgs/container/v77-remote">Docker</a>, or the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz">Linux x86_64 tarball v0.4.0</a> (bundled Java runtime), then run the guided setup:</p>
+          <p>Install via <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR (<code>v77-remote-bin</code>)</a> or the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz">Linux x86_64 tarball v0.4.0</a> (bundled Java runtime), then run the guided setup:</p>
           <pre tabindex="0"><code>tar -xzf v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz
 cd v77-remote-daemon-v0.4.0-linux-x86_64
 bin/v77-remote setup
@@ -134,7 +132,7 @@ bin/v77-remote pair</code></pre>
         </div></li>
         <li><div>
           <h3>Connect from Android, Desktop, or Browser</h3>
-          <p>Install the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-0.4.0-android.apk">release-signed Android APK v0.4.0</a>, install the Linux desktop app (<a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.deb">.deb</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.rpm">.rpm</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.AppImage">AppImage</a>, or AUR <code>v77-remote-desktop-bin</code>), or open <code>http://&lt;tailscale-ip&gt;:18767</code> in any browser and pair with the 6-digit code.</p>
+          <p>Install the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-0.4.0-android.apk">release-signed Android APK v0.4.0</a>, install the Linux desktop app (<a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.deb">.deb</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.AppImage">AppImage</a>, or AUR <code>v77-remote-desktop-bin</code>), or open <code>http://&lt;tailscale-ip&gt;:18767</code> in any browser and pair with the 6-digit code.</p>
           <p class="pkgnote">Verify APK signature SHA-256: <code>41:37:ED:76:1E:E9:95:64:8A:68:85:41:92:DD:E2:E3:13:84:AF:8E:15:11:F4:63:98:82:1F:5E:B0:97:98:46</code></p>
         </div></li>
       </ol>

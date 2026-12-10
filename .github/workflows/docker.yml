@@ -1,8 +1,7 @@
 name: docker
 
 on:
-  push:
-    tags: ['v*']
+  # Docker images are not part of the releases (owner 2026-12-10); manual runs only.
   workflow_dispatch:
 
 permissions:
