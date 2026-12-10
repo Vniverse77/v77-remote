@@ -7615,7 +7615,9 @@ class PocketRepository(
         tmuxBoundSession?.let { tmuxSess ->
             if (includeAttachments && (uploadsBusy() || imagesCompressing())) return false
             // If the pane is already known to be showing a dialog, refuse locally so typed text stays in the field.
-            tmuxStateFor(tmuxSess.id)?.dialog?.let { dlg ->
+            // A dialog believed open warns once; sending again is never blocked (the guess can be stale scrollback).
+            val forceSend = tmuxDialogRefused[tmuxSess.id] != null
+            if (!forceSend) tmuxStateFor(tmuxSess.id)?.dialog?.let { dlg ->
                 val nextSeq = (tmuxDialogRefused[tmuxSess.id]?.seq ?: 0) + 1
                 tmuxDialogRefused[tmuxSess.id] = TmuxDialogRefusal(nextSeq, refusedText = null, dialog = dlg)
                 return false
@@ -7643,7 +7645,8 @@ class PocketRepository(
                 pendingFiles.clear()
             }
             if (trimmed.isNotEmpty()) tmuxLastSentText[tmuxSess.id] = trimmed
-            scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tmuxSess.id, outText, null, true)) } }
+            if (forceSend) tmuxDialogRefused.remove(tmuxSess.id)
+            scope.launch { runCatching { send(dev.ccpocket.protocol.SendTmux(tmuxSess.id, outText, null, true, force = forceSend)) } }
             return true
         }
         openSessionId()?.let(PushDismissal::dismiss) // issue #389: typing here = looking here; clear its tray alerts

@@ -44,6 +44,14 @@ class TmuxDialogGuardTest {
         assertNull(svc.send(SendTmux("agy:agy", key = "Down")))
     }
 
+    @Test fun aForcedSendGoesThroughEvenWhenADialogIsBelieved() = runBlocking {
+        if (!hasTmux) return@runBlocking
+        tmux("agy", "new-session", "-d", "-s", "agy", "-x", "200", "-y", "50", "sh", "-c", "cat ${res("agy_model_picker")}; sleep 60")
+        Thread.sleep(400)
+        assertEquals(TmuxService.DIALOG_OPEN, svc.send(SendTmux("agy:agy", text = "hello")))
+        assertNull(svc.send(SendTmux("agy:agy", text = "hello", force = true)))
+    }
+
     @Test fun anAgyPickerWeOpenedIsEscapedAutomaticallyBeforeText() = runBlocking {
         if (!hasTmux) return@runBlocking
         val script = dir.resolve("fake-agy.sh")

@@ -32,6 +32,10 @@ object PaneParser {
     /** agy's working footer: `esc to cancel` plus the right-aligned model status; not a modal's hint line. */
     private val AGY_BUSY_FOOTER = Regex("""^\s*esc to cancel\s{2,}\S""", RegexOption.IGNORE_CASE)
     private val NUMBERED_CURSOR_ROW = Regex("""^\s*❯\s*\d+\.\s+\S""")
+    /** Something the CLI prints only when it is idle or working again: an answered dialog above it is stale scrollback. */
+    private val STALE_BELOW = Regex(
+        """^\s*(?:[●⏺]\s|❯\s*$|>\s*$|❯\s+(?!\d+\.)\S|⏵⏵|⏸|.*\(shift\+tab to cycle\)|.*\?\s+for shortcuts)""",
+    )
     private val DIALOG_FOOTER = Regex(
         """(\besc\b[^\n]{0,20}(cancel|go back|clear search|exit|close)|enter to (confirm|select|save)|↑/↓\s+navigate|\bkeyboard:\s)""",
         RegexOption.IGNORE_CASE,
@@ -121,6 +125,7 @@ object PaneParser {
     fun findDialog(lines: List<String>): TmuxDialog? {
         val tail = lines.takeLast(30)
         var idx = tail.indexOfLast { DIALOG_FOOTER.containsMatchIn(it) && !it.contains("esc to dismiss", ignoreCase = true) && !BUSY.containsMatchIn(it) && !AGY_BUSY_FOOTER.containsMatchIn(it) }
+        val viaFooter = idx >= 0
         if (idx < 0) {
             // claude's plan approval / permission questions end in a numbered list with the cursor on a row and no
             // "enter to confirm" footer: the dialog runs from the last full-width rule to the last non-blank line.
@@ -128,6 +133,11 @@ object PaneParser {
             idx = tail.indexOfLast { it.isNotBlank() }
             if (idx < 0) return null
         }
+        // Only the LAST interactive block is live: once the agent printed output or its idle prompt/footer below the
+        // dialog text, the dialog was answered and what is left is scrollback.
+        val cursorIdx = tail.indexOfLast { NUMBERED_CURSOR_ROW.containsMatchIn(it) }
+        val from = if (viaFooter) idx else cursorIdx
+        if (tail.drop(from + 1).any { STALE_BELOW.containsMatchIn(it) }) return null
         val text = tail.joinToString("\n")
         val kind = when {
             "Switch Model" in text || "Select model" in text -> "model_picker"
@@ -147,6 +157,8 @@ object PaneParser {
         val block = raw.map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
         val title = block.firstOrNull { it == "Switch Model" || it == "Select model" || it == "Effort" } ?: block.firstOrNull()
         val parsed = parseOptions(raw, firstLineOnly = kind != "selection")
+        // a selection dialog always has its cursor on one row; without it this is plain text that looks like a list
+        if (kind == "selection" && parsed != null && parsed.options.isNotEmpty() && parsed.options.none { it.selected }) return null
         return TmuxDialog(
             kind = kind, title = title, lines = block.take(24),
             question = parsed?.question, detail = parsed?.detail, options = parsed?.options.orEmpty(),

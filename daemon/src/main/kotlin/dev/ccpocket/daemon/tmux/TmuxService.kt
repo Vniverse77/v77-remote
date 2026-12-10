@@ -66,7 +66,8 @@ class TmuxService(
                     cwd = p.getOrNull(2)?.takeIf { it.isNotBlank() },
                     sessionId = hosted?.sessionId,
                     workdir = hosted?.workdir,
-                    state = screen?.let { stateOf(agent, it, hosted?.workdir ?: p.getOrNull(2), hosted?.sessionId) },
+                    state = screen?.let { stateOf(agent, it, hosted?.workdir ?: p.getOrNull(2), hosted?.sessionId) }
+                        ?.let { suppressAnswered("$name:$session", it) },
                 )
             }
         }
@@ -199,7 +200,11 @@ class TmuxService(
         }
         val base = listOf(tmux, "-S", target.socket, "send-keys", "-t", target.pane)
         val hasText = !req.text.isNullOrEmpty()
-        if (hasText) guardDialog(req.id, target, base)?.let { return it }
+        if (hasText && !req.force) guardDialog(req.id, target, base)?.let { return it }
+        // answering a selection dialog (Enter / Escape): remember it so its leftover text never counts as open again
+        if (!hasText && (req.enter || req.key == "Enter" || req.key == "Escape")) {
+            PaneParser.parse(target.live.agent, capture(target))?.dialog?.let { markAnswered(req.id, it) }
+        }
         req.key?.let { key ->
             if (key !in TMUX_KEYS) return "key not allowed: $key"
             run(base + key) ?: return "send-keys failed"
@@ -225,6 +230,7 @@ class TmuxService(
     private fun guardDialog(id: String, target: Target, base: List<String>): String? {
         val screen = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-t", target.pane)) ?: return null
         val dialog = PaneParser.parse(target.live.agent, screen)?.dialog ?: return null
+        if (answered[id]?.let { it.first == dialogPrint(dialog) && System.currentTimeMillis() - it.second <= ANSWERED_TTL_MS } == true) return null
         if (dialog.kind == "model_picker" && target.live.agent == "agy" && id in ownPickers) {
             repeat(2) { run(base + "Escape"); Thread.sleep(150) }
             ownPickers.remove(id)
@@ -294,6 +300,30 @@ class TmuxService(
     private fun capture(target: Target): String = run(listOf(tmux, "-S", target.socket, "capture-pane", "-p", "-t", target.pane)) ?: ""
     private fun captureState(target: Target): TmuxAgentState? =
         stateOf(target.live.agent, capture(target), target.live.workdir ?: target.live.cwd, target.live.sessionId)
+            ?.let { suppressAnswered(target.live.id, it) }
+
+    /** Dialogs the user answered through the app: session id -> (fingerprint, answered at). */
+    private val answered = ConcurrentHashMap<String, Pair<String, Long>>()
+
+    internal fun dialogPrint(d: dev.ccpocket.protocol.TmuxDialog): String =
+        (d.question ?: d.title).orEmpty() + "\u0000" + d.options.joinToString("\u0001") { it.label }
+
+    /**
+     * A dialog the user already answered from the app can stay on screen as scrollback. While the SAME dialog text is
+     * still what the pane shows (and for at most [ANSWERED_TTL_MS]), it is not reported as open. A different dialog,
+     * or the pane showing no dialog at all, clears the memory.
+     */
+    internal fun suppressAnswered(id: String, state: TmuxAgentState): TmuxAgentState {
+        val d = state.dialog
+        if (d == null) { answered.remove(id); return state }
+        val a = answered[id] ?: return state
+        if (System.currentTimeMillis() - a.second > ANSWERED_TTL_MS || a.first != dialogPrint(d)) { answered.remove(id); return state }
+        return state.copy(dialog = null)
+    }
+
+    internal fun markAnswered(id: String, d: dev.ccpocket.protocol.TmuxDialog) {
+        if (d.kind == "selection" && d.options.isNotEmpty()) answered[id] = dialogPrint(d) to System.currentTimeMillis()
+    }
 
     private fun waitFor(target: Target, timeoutMs: Long = 4000, until: (String) -> Boolean): String? {
         val end = System.currentTimeMillis() + timeoutMs
@@ -483,6 +513,7 @@ class TmuxService(
         const val MAX_TEXT = 8_000
 
         /** The refusal [send] returns while the agent shows a dialog; the phone keys on this exact text. */
+        const val ANSWERED_TTL_MS = 120_000L
         const val DIALOG_OPEN = "agent is showing a dialog"
 
         fun agentOf(socket: String): String? = when (socket) {

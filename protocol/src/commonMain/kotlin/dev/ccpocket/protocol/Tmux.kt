@@ -141,6 +141,8 @@ data class SendTmux(
     val text: String? = null,
     val key: String? = null,
     val enter: Boolean = false,
+    /** Skip the dialog guard: the user sent again after being warned that a dialog may be open. */
+    val force: Boolean = false,
 ) : ToDaemon
 
 /** The named keys a phone may send (tmux key names). Anything else is refused by the daemon. */

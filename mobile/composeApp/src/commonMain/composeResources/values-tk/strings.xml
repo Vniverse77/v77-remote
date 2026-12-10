@@ -2124,7 +2124,7 @@
     <string name="tmux_commands">Sleş buýruklary</string>
     <string name="tmux_interrupt">Bes et</string>
     <string name="tmux_asking">Agent bir zat soraýar</string>
-    <string name="tmux_dialog_refused_hint">Ilki dialoga jogap beriň — habaryňyz henizem gutuda</string>
+    <string name="tmux_dialog_refused_hint">Ilki dialoga jogap beriň — habaryňyz henizem gutuda (mejbur etmek üçin ýene iberiň)</string>
     <string name="tmux_photo_or_file">Surat / faýl</string>
     <string name="tmux_attach_photo">Surat</string>
     <string name="tmux_attach_file">Faýl</string>

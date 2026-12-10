@@ -2124,7 +2124,7 @@
     <string name="tmux_commands">Slash komutları</string>
     <string name="tmux_interrupt">Durdur</string>
     <string name="tmux_asking">Ajan bir şey soruyor</string>
-    <string name="tmux_dialog_refused_hint">Önce diyaloğu yanıtla — mesajın hâlâ kutuda</string>
+    <string name="tmux_dialog_refused_hint">Önce diyaloğu yanıtla — mesajın hâlâ kutuda (zorlamak için tekrar gönder)</string>
     <string name="tmux_photo_or_file">Fotoğraf / dosya</string>
     <string name="tmux_attach_photo">Fotoğraf</string>
     <string name="tmux_attach_file">Dosya</string>

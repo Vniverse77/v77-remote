@@ -180,4 +180,35 @@ class PaneParserTest {
     @Test fun claudeBannerGivesTheModelWhenNoTranscriptExists() {
         assertEquals("Sonnet 5.5", PaneParser.claudeBannerModel(" \u2590\u259b\u2588\u2588\u2588\u259c\u258c   Claude Code v2.1.336\n\u259d\u259c\u2588\u2588\u2588\u2588\u2588\u2588\u259b\u2598  Sonnet 5.5 \u00b7 Claude Pro\n"))
     }
+
+    private val rule = "\u2500".repeat(80)
+    private val staleDialogRows = listOf(
+        "  Do you want to proceed?",
+        "  \u276f 1. Yes", "    2. Yes, and don't ask again", "    3. No, and tell Claude what to do differently",
+    )
+
+    @Test fun answeredApprovalLeftInScrollbackIsNotAnOpenDialog() {
+        val screen = (listOf("\u276f run ls", rule) + staleDialogRows + listOf(
+            "", "\u25cf Done, the folder has 3 files.", "", rule, "\u276f ", rule,
+            "  \u23f5\u23f5 accept edits on (shift+tab to cycle)",
+        )).joinToString("\n")
+        assertNull(PaneParser.parse("claude", screen)?.dialog)
+    }
+
+    @Test fun answeredApprovalFollowedByANewPromptTextIsNotOpen() {
+        val screen = (staleDialogRows + listOf("", "\u276f next question", "  ? for shortcuts")).joinToString("\n")
+        assertNull(PaneParser.parse("claude", screen)?.dialog)
+    }
+
+    @Test fun approvalThatIsReallyOpenIsStillADialog() {
+        val screen = (listOf("\u276f run ls", "\u25cf Bash(ls)", rule) + staleDialogRows).joinToString("\n")
+        val d = assertNotNull(PaneParser.parse("claude", screen)?.dialog)
+        assertEquals(3, d.options.size)
+        assertEquals(listOf(true, false, false), d.options.map { it.selected })
+    }
+
+    @Test fun numberedListWithoutACursorIsNotADialog() {
+        val screen = listOf("\u25cf Here are the steps:", "  1. Install", "  2. Build", "  Enter to confirm").joinToString("\n")
+        assertNull(PaneParser.parse("claude", screen)?.dialog)
+    }
 }

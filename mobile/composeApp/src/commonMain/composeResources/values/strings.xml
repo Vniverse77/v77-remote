@@ -2121,7 +2121,7 @@
     <string name="tmux_commands">Slash commands</string>
     <string name="tmux_interrupt">Interrupt</string>
     <string name="tmux_asking">The agent is asking something</string>
-    <string name="tmux_dialog_refused_hint">Answer the dialog first — your message is still in the box</string>
+    <string name="tmux_dialog_refused_hint">Answer the dialog first — your message is still in the box (send again to force it)</string>
     <string name="tmux_photo_or_file">Photo / file</string>
     <string name="tmux_attach_photo">Photo</string>
     <string name="tmux_attach_file">File</string>
