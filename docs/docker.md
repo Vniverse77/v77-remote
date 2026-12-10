@@ -46,6 +46,7 @@ itself. Without host networking (bridge), give the daemon the address to adverti
 | `V77_REMOTE_BIND` | Interface to bind inside the container, usually `0.0.0.0`. Requires the variable above. |
 | `V77_REMOTE_NAME` | Name shown in the app. |
 | `V77_REMOTE_WEB_PORT` | Port for the bundled browser web UI (default `18767`; set `0` to disable). |
+| `V77_REMOTE_FORCE_WEB_BIND` | Set to `1` to let the web UI bind `0.0.0.0` inside the container (see Web UI below). Off by default. |
 | `V77_REMOTE_IDENTITY` | Identity file, default `/data/identity.json`. |
 | `PUID` / `PGID` | User the daemon runs as (default 1000). |
 
@@ -60,6 +61,17 @@ Then publish the ports on the host's Tailscale IP only, e.g. `ports: ["100.64.0.
 | 8799 | Pairing CLI, loopback inside the container (do not publish) |
 
 ## Web UI
+
+**Bridge networking (container with `V77_REMOTE_BIND=0.0.0.0`).** The daemon refuses to serve the web UI on `0.0.0.0` by default (it is plain HTTP and holds the device key), so the UI stays disabled until you opt in with `V77_REMOTE_FORCE_WEB_BIND=1` (or `--force-web-bind`). Inside a container that bind is only the container namespace; what is exposed is decided by the publish. So publish the web port on the host's tailnet IP only, never on `0.0.0.0`:
+
+```yaml
+environment:
+  V77_REMOTE_FORCE_WEB_BIND: "1"
+ports:
+  - "100.64.0.5:18767:18767"   # your 100.x.y.z tailnet IP
+```
+
+With `network_mode: host` no flag is needed.
 
 Open `http://<tailscale-ip>:18767` from any device on your tailnet and pair with the host:port and 6-digit code from `docker exec -it v77-remote v77-remote pair`. End-to-end encryption runs in the browser over plain HTTP without requiring TLS. The browser stores its device identity and pairings in `localStorage` (per browser profile and origin).
 

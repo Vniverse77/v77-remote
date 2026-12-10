@@ -202,6 +202,7 @@ internal class RunCmd(
     ).int().default(DEFAULT_WEB_PORT)
     private val forceWebBind by option(
         "--force-web-bind",
+        envvar = "V77_REMOTE_FORCE_WEB_BIND",
         help = "serve the browser web UI on a non-Tailscale address (0.0.0.0, LAN, public). Refused by default: the UI is plain HTTP and holds the device key",
     ).flag()
     private val takeover by option("--takeover", help = "if another V77 Remote daemon is already running, stop it and run this one instead (default: exit and leave it running)").flag()
@@ -408,7 +409,7 @@ internal class RunCmd(
                 webDir == null -> echo("web UI: static files not found in lib/web — disabled")
                 webBind == null -> echo("web UI: no Tailscale address — disabled")
                 !forceWebBind && !WebUiServer.isSafeWebBind(webBind) ->
-                    echo("web UI: refusing to bind $webBind (not a Tailscale or loopback address) — disabled. Pass --force-web-bind to override.")
+                    echo("web UI: refusing to bind $webBind (not a Tailscale or loopback address) — disabled. Pass --force-web-bind (or V77_REMOTE_FORCE_WEB_BIND=1) to override.")
                 else -> {
                     val startWeb = { WebUiServer(webBind, webPort, webDir).start() }
                     runCatching { if (tookOver) SingleInstance.retryBind(bind = startWeb) else startWeb() }
