@@ -68,7 +68,7 @@ class UiAudit042 {
     fun render() {
         val out = System.getenv("V77_042_AUDIT") ?: return
         val only = System.getenv("V77_042_ONLY")?.split(",")
-        val sizes = listOf(Triple("p360", 360, 780), Triple("p390", 390, 844), Triple("d1280", 1280, 800))
+        val sizes = listOf(Triple("p320", 320, 700), Triple("p360", 360, 780), Triple("p390", 390, 844), Triple("p600", 600, 900), Triple("d1280", 1280, 800))
         val dir = File(out).apply { mkdirs() }
         for ((tag, w, h) in sizes) for (f in frames()) {
             if (only != null && only.none { f.id.startsWith(it) }) continue

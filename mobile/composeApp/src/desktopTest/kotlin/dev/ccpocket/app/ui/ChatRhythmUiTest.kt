@@ -519,18 +519,18 @@ class ChatRhythmUiTest {
                         assertTrue(it.left.value >= 0f && it.right.value <= W + 0.5f, "${str(res)} stays on screen: $it")
                     }
                 }
-                // Phase 2F: 48pt slots do not fit one row at 402pt, so the tool lane is two compact rows: the leading
-                // group (attach / model / switcher / gauge) on top, the trailing group (mic / stop) right below it
+                // 0.4.2: every control measured fits one row at 402pt, so lead and trailing groups share it; the lane
+                // only drops the trailing group below when the controls present truly do not fit (see compactStreaming...)
                 val lead = listOf(Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.switcher_open, Res.string.qa_context_gauge)
                 val leadRow = boxes.getValue(Res.string.attach_menu).let { (it.top + it.bottom).value / 2f }
                 lead.forEach { res ->
                     val b = boxes.getValue(res)
-                    assertEquals(leadRow, (b.top + b.bottom).value / 2f, 1f, "${str(res)} shares the leading tool row: $b")
+                    assertEquals(leadRow, (b.top + b.bottom).value / 2f, 1f, "${str(res)} shares the tool row: $b")
                 }
                 val stopRow = boxes.getValue(Res.string.stop).let { (it.top + it.bottom).value / 2f }
                 val mic = control(str(Res.string.dictate)).onFirst().getUnclippedBoundsInRoot()
-                assertEquals(stopRow, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the trailing row with Stop")
-                assertTrue(stopRow > leadRow, "the trailing group sits below the leading group")
+                assertEquals(stopRow, (mic.top + mic.bottom).value / 2f, 1f, "the mic rides the same row as Stop")
+                assertEquals(leadRow, stopRow, 1f, "one tool row at 402pt")
                 assertTrue(present("~338k"), "the context number is shown")
                 assertTrue(present("9+"), "the switcher counts 9+")
                 val model = textLayout(hasAnyAncestor(hasContentDescription(str(Res.string.chat_model_effort_picker_cd))) and hasText("gpt-6-astra"))

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import dev.ccpocket.app.ui.LocalWideLayout
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -337,12 +338,14 @@ internal fun SidebarSearchRow(
 
         if (showProjectPickerButton) {
             val folderCd = stringResource(Res.string.sb_new_project_cd)
-            val btnShape = RoundedCornerShape(7.dp)
+            // phone: the same round raised pill as the chat header buttons; wide layouts keep the dense square
+            val phone = !LocalWideLayout.current
+            val btnShape = if (phone) CircleShape else RoundedCornerShape(7.dp)
             Box(
                 Modifier
-                    .size(30.dp)
+                    .size(if (phone) 36.dp else 30.dp)
                     .clip(btnShape)
-                    .background(if (projectPickerOpen || hasActiveProjectFilter) Tok.raised else Color.Transparent)
+                    .background(if (projectPickerOpen || hasActiveProjectFilter || phone) Tok.raised else Color.Transparent)
                     .then(
                         if (projectPickerOpen || hasActiveProjectFilter) {
                             Modifier.border(1.dp, if (hasActiveProjectFilter) Tok.accent.copy(alpha = 0.55f) else Tok.hair, btnShape)
@@ -359,24 +362,26 @@ internal fun SidebarSearchRow(
                     Icons.Outlined.Folder,
                     contentDescription = null,
                     tint = if (hasActiveProjectFilter) Tok.accent else Tok.tx2,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(if (phone) 20.dp else 17.dp),
                 )
             }
         }
 
         if (showNewSessionButton) {
             val newSessionCd = stringResource(Res.string.sb_new_session_cd)
-            val btnShape = RoundedCornerShape(7.dp)
+            val phone = !LocalWideLayout.current
+            val btnShape = if (phone) CircleShape else RoundedCornerShape(7.dp)
             Box(
                 Modifier
-                    .size(30.dp)
+                    .size(if (phone) 36.dp else 30.dp)
                     .clip(btnShape)
+                    .then(if (phone) Modifier.background(Tok.raised) else Modifier)
                     .clickable(role = Role.Button, onClick = onNewSession)
                     .semantics { contentDescription = newSessionCd }
                     .testTag("sidebar-new-session-btn"),
                 contentAlignment = Alignment.Center,
             ) {
-                NewSessionSquareGlyph(color = Tok.tx2)
+                NewSessionSquareGlyph(color = Tok.tx2, glyph = if (phone) 20.dp else 16.dp)
             }
         }
     }
@@ -384,8 +389,8 @@ internal fun SidebarSearchRow(
 
 /** Thin square-with-pencil icon matching the sidebar's "New session" action. */
 @Composable
-private fun NewSessionSquareGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
+private fun NewSessionSquareGlyph(color: Color, glyph: androidx.compose.ui.unit.Dp = 16.dp) {
+    Canvas(Modifier.size(glyph)) {
         val s = 1.4.dp.toPx()
         val p = 1.4.dp.toPx()
         val w = size.width - p * 2
@@ -734,13 +739,14 @@ internal fun SidebarComputerHeader(
         }
         if (group.status == MachineStatus.ONLINE && group.supportsAgentLaunch) {
             val newSessionCd = stringResource(Res.string.home_new_session_cd, group.name)
-            val btnShape = RoundedCornerShape(7.dp)
+            val phone = !LocalWideLayout.current
+            val btnShape = if (phone) CircleShape else RoundedCornerShape(7.dp)
             Box(
                 Modifier
-                    .size(26.dp)
+                    .size(if (phone) 36.dp else 26.dp)
                     .clip(btnShape)
                     .background(Tok.raised)
-                    .border(1.dp, Tok.hair, btnShape)
+                    .then(if (phone) Modifier else Modifier.border(1.dp, Tok.hair, btnShape))
                     .clickable(role = Role.Button, onClick = onNewSession)
                     .semantics { contentDescription = newSessionCd }
                     .testTag("machine-new-session-${group.accountId}"),
@@ -750,7 +756,7 @@ internal fun SidebarComputerHeader(
                     Icons.Rounded.Add,
                     contentDescription = null,
                     tint = Tok.tx,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(if (phone) 20.dp else 15.dp),
                 )
             }
         }

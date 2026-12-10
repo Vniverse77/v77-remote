@@ -550,7 +550,7 @@ fun InlineModelEffortControl(
                 .clickable(enabled = enabled && !busy, role = Role.Button) { onExpandedChange(!expanded) }
                 .testTag(INLINE_MODEL_PICKER_BTN_TAG)
                 .semantics { contentDescription = pickerCd }
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {

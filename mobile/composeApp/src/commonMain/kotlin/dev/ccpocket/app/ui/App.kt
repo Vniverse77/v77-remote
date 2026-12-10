@@ -1161,6 +1161,8 @@ internal fun SessionsScreen(repo: PocketRepository, onOpenInbox: () -> Unit = {}
                         }
                     }
                 }
+                // the floating Pending pill must never sit on the last row: leave its height + margin as list tail
+                if (approvalCount > 0) item(key = "approval-fab-room") { Spacer(Modifier.height(72.dp)) }
             }
             }
             ApprovalQueueFab(
@@ -2184,7 +2186,13 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // 48 dp touch slots do not fit one row on a narrow phone: the Mic / Stop / Send group
                                 // drops to its own right-aligned row below the leading group, nothing shrinks or clips
                                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                val stacked = touchTargets && maxWidth < 400.dp
+                                // One row whenever the controls that are actually present fit (slots counted, plus a model chip's room); only
+                                // a crowded lane (stack chip + gauge + stop + send on a 320 dp phone) drops the trailing group below.
+                                val laneSlots = 1 + (if (workingSet.otherCount > 0) 1 else 0) +
+                                    (if (repo.contextUsed.value != null) 1 else 0) +
+                                    (if (dev.ccpocket.app.platformCapabilities().voiceInput) 1 else 0) +
+                                    (if (showStop && showSend) 2 else 1)
+                                val stacked = touchTargets && maxWidth < 48.dp * laneSlots + 124.dp
                                 val leading: @Composable RowScope.() -> Unit = {
                                     dev.ccpocket.app.ui.chat.AttachPaperclipButton(
                                         active = attachSheet || repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
@@ -2192,7 +2200,8 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     )
                                     // the chip renders nothing at zero, and is the phone's only way to jump between projects' sessions
                                     SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
-                                    ContextGauge(
+                                    // no usage reported yet = no hollow ring (the agent-terminal composer shows none either)
+                                    if (repo.contextUsed.value != null) ContextGauge(
                                         repo.contextUsed.value,
                                         repo.contextWindow.value,
                                         reserveEnd = 0.dp,
@@ -2269,7 +2278,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     Row(
                                         Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, bottom = 6.dp, top = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                                     ) {
                                         leading()
                                         trailing()

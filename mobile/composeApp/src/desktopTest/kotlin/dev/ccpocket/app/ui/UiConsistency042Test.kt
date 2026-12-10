@@ -101,7 +101,15 @@ class UiConsistency042Test {
             modelText?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
             val overflow = results.firstOrNull()?.hasVisualOverflow ?: false
             report = "w=$widthDp mode=$mode model=$model chip=${(chip.right - chip.left).value}dp overflow=$overflow nodes=${modeNodes.size}"
-            if (widthDp >= 360 && model == "Opus 5.5") assertTrue(!overflow, "model name truncated: $report")
+            if (model == "Opus 5.5") assertTrue(!overflow, "model name truncated: $report")
+            if (mode == TMUX_MODE_BYPASS && model == "Opus 5.5") {
+                val m = onNodeWithContentDescription("Bypass permissions").getBoundsInRoot()
+                val mw = m.right - m.left
+                // 360/390 dp must show the short "Bypass" label, 600 the full one; 320 may fall back to the icon
+                if (widthDp >= 360) assertTrue(mw >= 65.dp, "mode label dropped at $widthDp: $mw")
+                if (widthDp >= 600) assertTrue(mw >= 140.dp, "full mode label expected at $widthDp: $mw")
+                report += " modeW=${mw.value}"
+            }
         }
         return report
     }

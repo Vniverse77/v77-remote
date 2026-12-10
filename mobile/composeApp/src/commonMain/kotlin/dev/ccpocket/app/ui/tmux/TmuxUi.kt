@@ -484,7 +484,9 @@ fun TmuxComposer(
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                // no gaps: every 48 dp slot already carries ~6 dp of empty touch margin on each side
+                // every 48 dp slot carries ~6 dp of empty touch margin per side around its 36 dp circle: the chip
+                // pair may sit over that margin (drawn above it, so it wins the touch there) instead of wasting it
+                horizontalArrangement = Arrangement.spacedBy((-6).dp),
             ) {
                 AttachPaperclipButton(
                     active = repo.pendingImages.isNotEmpty() || repo.pendingFiles.isNotEmpty(),
@@ -506,6 +508,7 @@ fun TmuxComposer(
                             a11yLabel = fullLabel,
                             icon = tmuxModeWireIcon(shownMode),
                             tone = modeTone,
+                            showArrow = form == ModeForm.FULL,
                             onClick = { onOpenSheet(TmuxSheet.MODE) },
                         )
                     },
@@ -569,11 +572,11 @@ private fun AdaptiveChipPair(
     model: @Composable (showEffort: Boolean) -> Unit,
 ) {
     val tries = listOf(
-        ModeForm.FULL to true, ModeForm.SHORT to true, ModeForm.ICON to true, ModeForm.SHORT to false, ModeForm.ICON to false,
+        ModeForm.FULL to true, ModeForm.SHORT to true, ModeForm.SHORT to false, ModeForm.ICON to true, ModeForm.ICON to false,
     )
     androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
         val maxW = constraints.maxWidth
-        val gap = 4.dp.roundToPx()
+        val gap = 2.dp.roundToPx()
         val loose = androidx.compose.ui.unit.Constraints(maxWidth = 2000.dp.roundToPx()) // finite: weight(fill=false) children ignore Infinity
         var pick = tries.last()
         var fits = false
@@ -606,6 +609,7 @@ private fun PillSelectorChip(
     a11yLabel: String,
     icon: ImageVector?,
     tone: ChipTone,
+    showArrow: Boolean = true,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -625,6 +629,7 @@ private fun PillSelectorChip(
         Modifier.height(28.dp).clip(shape).background(bg)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = a11yLabel }
+            .then(if (label == null) Modifier.widthIn(min = 30.dp) else Modifier)
             .padding(start = if (icon != null) 8.dp else 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -642,7 +647,7 @@ private fun PillSelectorChip(
             overflow = TextOverflow.Ellipsis,
             
         )
-        Icon(
+        if (showArrow) Icon(
             Icons.Rounded.KeyboardArrowDown,
             null,
             tint = if (tone == ChipTone.NEUTRAL) Tok.muted else fg,
