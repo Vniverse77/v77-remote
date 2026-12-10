@@ -158,10 +158,11 @@ class NewSessionEntryTest {
         plus().assertExists().assertIsEnabled().assertHasClickAction().assert(isButton)
             .assertWidthIsEqualTo(Metric.touch).assertHeightIsEqualTo(Metric.touch)
         ellipsis().assertExists()
-        // left of "⋯", in the same row, 4dp apart — the ellipsis keeps the slot's end it always had
+        // left of "⋯", in the same row; the shared usage ring (48dp slot, 4dp gaps) now sits between them
+        // — the ellipsis keeps the slot's end it always had
         val p = plus().getUnclippedBoundsInRoot()
         val e = ellipsis().getUnclippedBoundsInRoot()
-        assertTrue(abs((e.left - p.right).value - 4f) < 0.5f, "4dp between + and ⋯, was ${e.left - p.right}")
+        assertTrue(abs((e.left - p.right).value - 56f) < 0.5f, "usage ring slot (4+48+4dp) between + and ⋯, was ${e.left - p.right}")
         assertTrue(abs(((e.top + e.bottom) - (p.top + p.bottom)).value) < 1f, "+ and ⋯ share the row: ${p.top}..${p.bottom} vs ${e.top}..${e.bottom}")
     }
 
