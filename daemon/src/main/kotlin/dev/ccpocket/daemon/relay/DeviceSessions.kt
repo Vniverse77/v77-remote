@@ -83,6 +83,12 @@ class DeviceSessions(
         get() = core.executionControl
         set(v) { core.executionControl = v }
     private val mutex = Mutex()
+    // Per-device send order (audit L5): `seal` advances the AES-GCM counter under [mutex] but `send` ran after the
+    // mutex was released, so frame N+1 could overtake frame N on the wire and the receiver dropped N as out-of-order.
+    // Holding this lock across seal AND send makes wire order equal counter order; it is per device so one stalled
+    // phone cannot hold up another, and it is always taken BEFORE [mutex], never inside it.
+    private val sendOrder = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+    private fun sendLock(deviceId: String): Mutex = sendOrder.computeIfAbsent(deviceId) { Mutex() }
     private val devicePubs = HashMap<String, ByteArray>(loadPersisted())
     private val psks = ArrayDeque<ArmedPsk>()               // minted tickets, oldest first
     private val pskFor = HashMap<String, ByteArray>()       // deviceId -> first-handshake PSK
@@ -949,6 +955,7 @@ class DeviceSessions(
      */
     private suspend fun deliverProjectPins(deviceId: String, snapshot: dev.ccpocket.protocol.ProjectPinsSnapshot) {
         if (bridges.isBridgeCandidate(deviceId) || bridges.isRestricted(deviceId)) return
+        sendLock(deviceId).withLock {
         val payload = mutex.withLock {
             if (!devicePubs.containsKey(deviceId)) return
             val link = sessions[deviceId] ?: return
@@ -968,6 +975,7 @@ class DeviceSessions(
             Wire.payload(Wire.TRANSPORT, session.seal(json.encodeToByteArray()))
         }
         send(deviceId, payload)
+        }
     }
 
     /**
@@ -985,6 +993,7 @@ class DeviceSessions(
     ) {
         if (bridges.isBridgeCandidate(deviceId) || bridges.isRestricted(deviceId)) return
         val json = PocketJson.encodeToString(Envelope(nextId.getAndIncrement().toString(), 0L, body = frame))
+        sendLock(deviceId).withLock {
         val payload = mutex.withLock {
             if (!pinEligible(deviceId, link, holder)) return
             val session = pinSessionOf(link, holder) ?: return
@@ -993,6 +1002,7 @@ class DeviceSessions(
             Wire.payload(Wire.TRANSPORT, session.seal(json.encodeToByteArray()))
         }
         send(deviceId, payload)
+        }
     }
 
     /** Under [mutex]: [holder] is still a connection of [deviceId]'s live [link] that may use the pin plane — and its
@@ -1117,14 +1127,16 @@ class DeviceSessions(
         // at seal time rather than capturing one in the sink: conversation sinks outlive a phone reconnect,
         // and a re-handshake re-keys — a stale session would seal frames the device can't decrypt. No link
         // means this device never handshook (or was revoked/pruned) — the frame is undeliverable, drop it.
-        val payload = mutex.withLock {
-            val live = sessions[deviceId]?.active ?: return
-            Wire.payload(Wire.TRANSPORT, live.seal(json))
-        }
-        try { send(deviceId, payload) } catch (error: Exception) {
-            Diagnostics.report(ErrorPath.PAYLOAD_SEND, DiagnosticStage.WRITE, ErrorCode.SEND_FAILED, error,
-                SafeMetrics(byteCount = payload.size.toLong()))
-            throw error
+        sendLock(deviceId).withLock {
+            val payload = mutex.withLock {
+                val live = sessions[deviceId]?.active ?: return
+                Wire.payload(Wire.TRANSPORT, live.seal(json))
+            }
+            try { send(deviceId, payload) } catch (error: Exception) {
+                Diagnostics.report(ErrorPath.PAYLOAD_SEND, DiagnosticStage.WRITE, ErrorCode.SEND_FAILED, error,
+                    SafeMetrics(byteCount = payload.size.toLong()))
+                throw error
+            }
         }
     }
 
