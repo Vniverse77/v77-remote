@@ -3,7 +3,7 @@
 #   docker compose -f docker/compose.yml --profile server up -d
 # Then pair the phone:  docker exec -it v77-remote v77-remote pair
 #
-# SECURITY: never expose these ports to the internet. Reach the daemon over Tailscale (or a LAN you trust).
+# SECURITY: never expose these ports to the internet. Reach the daemon over Tailscale .
 # Every connection still needs a paired phone (pairing code + end-to-end encryption).
 
 x-common: &common

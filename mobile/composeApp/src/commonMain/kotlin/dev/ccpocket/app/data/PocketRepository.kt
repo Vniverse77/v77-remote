@@ -622,7 +622,7 @@ class PocketRepository(
     // re-persist them; the daemon re-teaches a good address via DaemonInfo if it ever gets one
     private val badDirectUrl = HashMap<String, String>()
 
-    /** Which path carries the live link: [dev.ccpocket.protocol.ROUTE_LAN], [dev.ccpocket.protocol.ROUTE_TAILSCALE],
+    /** Which path carries the live link: [dev.ccpocket.protocol.ROUTE_TAILSCALE],
      *  [ROUTE_DIRECT_LEGACY] (an older daemon's single direct address), [ROUTE_VIA_RELAY], or null while no dial is running. */
     val activeRoute = mutableStateOf<String?>(null)
 
@@ -633,7 +633,7 @@ class PocketRepository(
     private fun directCandidates(p: PairedDaemon): List<String> =
         routeDialPlan(p.routePref, p.routes, p.directUrl).filter { it != badDirectUrl[p.accountId] }
 
-    /** The manual route override for the active computer: auto / lan / tailscale. */
+    /** The manual route override for the active computer: auto / tailscale. */
     fun setRoutePreference(pref: String) {
         val p = paired.value ?: return
         val v = parseRoutePreference(pref)
@@ -3262,7 +3262,7 @@ class PocketRepository(
                         directAttemptInFlight = true
                         queueInitialFrames()
                         try {
-                            // route auto-select: LAN first, then Tailscale (or only the user's override); the first
+                            // route auto-select: the Tailscale address; the first
                             // address that answers carries the session, every miss falls through to the next one
                             for ((i, du) in candidates.withIndex()) {
                                 try {

@@ -28,20 +28,17 @@ import dev.ccpocket.app.resources.*
 import dev.ccpocket.app.theme.Tok
 import dev.ccpocket.app.theme.tightCenter
 import dev.ccpocket.app.ui.session.Hairline
-import dev.ccpocket.protocol.ROUTE_LAN
 import dev.ccpocket.protocol.ROUTE_PREF_AUTO
-import dev.ccpocket.protocol.ROUTE_PREF_LAN
 import dev.ccpocket.protocol.ROUTE_PREF_TAILSCALE
 import dev.ccpocket.protocol.ROUTE_TAILSCALE
 import org.jetbrains.compose.resources.stringResource
 
 /** The settings override values, in display order. */
-internal val ROUTE_PREF_CHOICES = listOf(ROUTE_PREF_AUTO, ROUTE_PREF_LAN, ROUTE_PREF_TAILSCALE)
+internal val ROUTE_PREF_CHOICES = listOf(ROUTE_PREF_AUTO, ROUTE_PREF_TAILSCALE)
 
 /** Which route label to show for [PocketRepository.activeRoute]; null = nothing to show. */
 @Composable
 internal fun routeLabel(active: String?): String? = when (active) {
-    ROUTE_LAN -> stringResource(Res.string.route_lan)
     ROUTE_TAILSCALE -> stringResource(Res.string.route_tailscale)
     PocketRepository.ROUTE_VIA_RELAY -> stringResource(Res.string.route_relay)
     PocketRepository.ROUTE_DIRECT_LEGACY -> stringResource(Res.string.route_direct)
@@ -64,7 +61,7 @@ internal fun ActiveRouteChip(active: String?, modifier: Modifier = Modifier) {
 }
 
 /**
- * Route auto-select settings: the active route and the manual override (Auto = LAN first, else Tailscale).
+ * Route auto-select settings: the active route and the manual override (Auto or Tailscale).
  * The override rows appear only when the connected daemon advertised route support; an older daemon keeps
  * its single direct address and shows just the active route.
  */
@@ -88,7 +85,6 @@ internal fun RouteSection(repo: PocketRepository) {
             if (i > 0) Hairline(Modifier.padding(horizontal = 12.dp))
             val sel = paired.routePref == pref
             val label = when (pref) {
-                ROUTE_PREF_LAN -> stringResource(Res.string.route_pref_lan)
                 ROUTE_PREF_TAILSCALE -> stringResource(Res.string.route_pref_tailscale)
                 else -> stringResource(Res.string.route_pref_auto)
             }

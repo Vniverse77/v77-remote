@@ -1374,8 +1374,7 @@ data class DaemonInfo(
      */
     val agentLaunchVersion: Int = 0,
     /**
-     * Route auto-select (0.4): every direct address this daemon listens on, tagged [ROUTE_LAN] or
-     * [ROUTE_TAILSCALE]. ABSENT (older daemon) decodes to empty: the app keeps dialling the single [lanUrl]
+     * Route auto-select (0.4): every direct address this daemon listens on, tagged [ROUTE_TAILSCALE]. ABSENT (older daemon) decodes to empty: the app keeps dialling the single [lanUrl]
      * and hides the route override.
      */
     val routes: List<HostRoute> = emptyList(),

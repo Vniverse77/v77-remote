@@ -4,9 +4,9 @@ import dev.ccpocket.daemon.relay.LoopbackDirect
 
 /**
  * Where the E2E direct listener binds when `run` gets no `--direct-bind` — the persisted
- * `pairlet config --direct-connect local|lan|off`. A service-managed daemon (launchd / systemd / the
+ * `v77-remote config --direct-connect tailscale|local|off`. A service-managed daemon (launchd / systemd / the
  * Windows logon task) starts as a bare `run`, so this preference is the only way such a daemon can open
- * the listener to the LAN without hand-editing the service definition.
+ * the listener to Tailscale or this computer only without hand-editing the service definition.
  *
  * The listener is Noise-gated whatever it binds to (see [dev.ccpocket.daemon.server.LanE2E]): only a
  * device paired to this computer gets past the handshake. The mode decides who can REACH the port.
@@ -17,9 +17,6 @@ enum class DirectConnectMode(val wire: String, val bindHost: String) {
 
     /** The computer's Tailscale address only (100.64.0.0/10), resolved when the daemon starts. The built-in default. */
     TAILSCALE("tailscale", DirectConnect.TAILSCALE_BIND),
-
-    /** 0.0.0.0 — REFUSED by V77 Remote (never listen on all interfaces); kept so old settings parse and get a clear error. */
-    LAN("lan", "0.0.0.0"),
 
     /** No direct listener at all; every device goes through the relay. */
     OFF("off", DirectConnect.NONE),
@@ -56,14 +53,12 @@ object DirectConnect {
         else Resolved((pref ?: DEFAULT).bindHost, fromFlag = false)
 
     /**
-     * What [dev.ccpocket.protocol.DaemonInfo.lanUrl] advertises for [bind] (unchanged from before the
-     * preference): a specific address is advertised as is (127.0.0.1 → the same-machine desktop App dials
-     * it); 0.0.0.0 → the current LAN IPv4, looked up per call so a DHCP move heals; `none` or no usable LAN
-     * interface → null (devices clear their stored address and stay on the relay).
+     * What [dev.ccpocket.protocol.DaemonInfo.lanUrl] advertises for [bind]: a specific address is advertised
+     * as is (127.0.0.1 -> the same-machine desktop App dials it; a Tailscale address -> paired devices on the
+     * tailnet); `none` -> null (devices clear their stored address and stay on the broker).
      */
-    fun advertisedUrl(bind: String, port: Int, lanIp: () -> String?): String? = when (bind) {
+    fun advertisedUrl(bind: String, port: Int): String? = when (bind) {
         NONE -> null
-        "0.0.0.0" -> lanIp()?.let { "ws://$it:$port/v1/ws" }
         else -> "ws://$bind:$port/v1/ws"
     }
 
@@ -71,7 +66,6 @@ object DirectConnect {
      *  (a specific interface given with `--direct-bind <ip>`). */
     fun modeOf(bind: String): String = when (bind) {
         NONE -> DirectConnectMode.OFF.wire
-        "0.0.0.0" -> DirectConnectMode.LAN.wire
         "127.0.0.1", "localhost", "::1" -> DirectConnectMode.LOCAL.wire
         TAILSCALE_BIND -> DirectConnectMode.TAILSCALE.wire
         else -> if (dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(bind)) DirectConnectMode.TAILSCALE.wire else "custom"
@@ -96,18 +90,6 @@ object DirectConnect {
         }
     }
 
-    /** What `config --direct-connect lan` prints: what is opened, who gets through, how to close it again. */
-    fun lanNotice(): List<String> = listOf(
-        "direct-connect lan — what this opens:",
-        "  After the restart the daemon listens on TCP port 8765 (the `run --port` default) on every network",
-        "  interface, so any device on the same network can reach that port. Each connection must first",
-        "  complete the end-to-end (Noise) handshake with the key of a device paired to this computer;",
-        "  anything else (an unpaired device, a scanner, a bridge credential) is refused during the handshake",
-        "  and never reaches a session. Paired devices' traffic stays end-to-end encrypted, as over the relay.",
-        "  macOS may ask once whether to allow incoming connections; if they are blocked, devices keep using the relay.",
-        "  Turn it off:  v77-remote config --direct-connect local   (this computer only)   or   --direct-connect off",
-    )
-
     /**
      * The `direct:` lines of `pairlet status`. [running] is what the running daemon reports (null = an older
      * daemon that doesn't, or no daemon); [configured] is the saved preference, to flag a change that is
@@ -126,9 +108,6 @@ object DirectConnect {
             !running.listening -> "✗ could not listen on $addr (port in use?) — relay only"
             running.mode == DirectConnectMode.TAILSCALE.wire -> "✓ Tailscale only (${running.url ?: "ws://$addr/v1/ws"}, paired devices only)"
             running.mode == DirectConnectMode.LOCAL.wire -> "✓ this computer only (${running.url ?: "ws://$addr/v1/ws"})"
-            running.mode == DirectConnectMode.LAN.wire -> running.url
-                ?.let { "✓ LAN — $it (all interfaces, paired devices only)" }
-                ?: "✓ LAN — listening on $addr, but no LAN address found to advertise (devices stay on the relay)"
             else -> "✓ ${running.bind} — ${running.url ?: "ws://$addr/v1/ws"} (paired devices only)"
         }
         val lines = mutableListOf("  direct:   $head")

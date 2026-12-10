@@ -2332,14 +2332,12 @@
     <string name="ts_login_hint">On Linux, run it with sudo, or run sudo tailscale set --operator=$USER once to skip sudo later.</string>
     <string name="route_section">Connection route</string>
     <string name="route_active">Active route</string>
-    <string name="route_lan">LAN</string>
     <string name="route_tailscale">Tailscale</string>
     <string name="route_relay">Relay</string>
     <string name="route_direct">Direct</string>
-    <string name="route_pref_auto">Auto (LAN first, then Tailscale)</string>
-    <string name="route_pref_lan">LAN only</string>
+    <string name="route_pref_auto">Auto (Tailscale)</string>
     <string name="route_pref_tailscale">Tailscale only</string>
-    <string name="route_hint">Auto tries your home network first and falls back to Tailscale. Pick one to force it. If the chosen route is down, the app falls back to the relay.</string>
+    <string name="route_hint">Auto uses your computer\'s Tailscale address and falls back to the Tailscale broker. If the chosen route is down, the app falls back to the broker.</string>
     <string name="route_old_daemon">This computer runs an older daemon. Update it to choose a route.</string>
     <string name="thread_loading">Opening conversation…</string>
     <string name="thread_empty">This conversation has no messages to show.</string>

@@ -64,9 +64,9 @@ class DaemonPrefs private constructor(private val path: File) {
     var autoUpdate: Boolean? = null
         private set
 
-    /** Who may reach the E2E direct listener when `run` has no `--direct-bind`: local (127.0.0.1, this
-     *  computer's desktop App), lan (0.0.0.0, phones on the same network) or off. null = never set →
-     *  [DirectConnect.DEFAULT] (local). It exists because a service-managed daemon is a bare
+    /** Who may reach the E2E direct listener when `run` has no `--direct-bind`: tailscale (default), local (127.0.0.1, this
+     *  computer's desktop App) or off. null = never set →
+     *  [DirectConnect.DEFAULT]. It exists because a service-managed daemon is a bare
      *  `run` that can't carry the flag. Read at daemon startup; set via `config --direct-connect`. An
      *  unrecognised stored value reads as null, i.e. the safe default. */
     @Volatile
