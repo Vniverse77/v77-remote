@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 class TailscaleStatusService(
     private val path: () -> String = { System.getenv("PATH") ?: "" },
     private val osName: () -> String = { System.getProperty("os.name") ?: "Linux" },
-    private val run: (List<String>, Long) -> CmdResult? = ::runStatusCommand,
+    private val run: (List<String>, Long) -> CmdResult? = DEFAULT_RUN,
     private val timeoutMs: Long = STATUS_TIMEOUT_MS,
 ) {
     fun probe(): TailscaleStatus {
@@ -45,6 +45,7 @@ class TailscaleStatusService(
 
     companion object {
         const val STATUS_TIMEOUT_MS = 2_500L
+        val DEFAULT_RUN: (List<String>, Long) -> CmdResult? = { argv, ms -> runStatusCommand(argv, ms) }
 
         /** Lines for `v77-remote setup`. Instructions only: the wizard does not run them. */
         fun wizardLines(status: TailscaleStatus): List<String> = when (status.state) {

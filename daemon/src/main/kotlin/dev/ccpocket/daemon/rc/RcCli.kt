@@ -124,8 +124,10 @@ class RcSetupWizard(
         // Read-only status. The printed install / `tailscale up` lines are instructions; this never runs them.
         val status = dev.ccpocket.daemon.tailscale.TailscaleStatusService(
             path = { env.path },
-            osName = { "Linux" },
-            run = { argv, _ -> val r = env.exec.run(argv); dev.ccpocket.daemon.launch.CmdResult(r.code, r.out) },
+            osName = { System.getProperty("os.name") ?: "Linux" },
+            // Real runs use the service's own 2.5 s timeout; tests inject their fake exec.
+            run = if (env.exec === SystemExec) dev.ccpocket.daemon.tailscale.TailscaleStatusService.DEFAULT_RUN
+            else { argv, _ -> val r = env.exec.run(argv); dev.ccpocket.daemon.launch.CmdResult(r.code, r.out) },
         ).probe()
         return dev.ccpocket.daemon.tailscale.TailscaleStatusService.wizardLines(status)
     }
