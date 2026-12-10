@@ -115,6 +115,7 @@ import dev.ccpocket.app.ui.liveTranscriptText
 import dev.ccpocket.app.ui.refinerDisplayName
 import dev.ccpocket.app.ui.voiceCorrectionMark
 import dev.ccpocket.app.ui.voicePreviewText
+import dev.ccpocket.protocol.tmuxOffersSafeAuto
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.TMUX_MODE_ACCEPT_EDITS
 import dev.ccpocket.protocol.TMUX_MODE_ASK
@@ -974,6 +975,8 @@ private fun TmuxModeSheet(
     val tracker = rememberTmuxSwitchTracker(repo, session.id, onSuccess = onDismiss)
     val modes = remember(state.modes, session.agent, state.mode) {
         state.modes.ifEmpty { defaultModesFor(session.agent, state.mode) }
+            // "auto" is only the safe classifier on Claude; Antigravity's is skip-permissions, so it is not offered
+            .filter { it != TMUX_MODE_AUTO || tmuxOffersSafeAuto(session.agent) || it == state.mode }
     }
 
     PocketSheet(onDismiss) {

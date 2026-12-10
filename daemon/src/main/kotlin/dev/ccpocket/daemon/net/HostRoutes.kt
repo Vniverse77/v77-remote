@@ -10,6 +10,11 @@ import dev.ccpocket.protocol.net.TailnetHostValidator
  * the daemon bound, never 0.0.0.0. Tailscale is a 100.64.0.0/10 address. Anything else is dropped.
  */
 object HostRoutes {
+    /** Set once by `run` after the listeners are up; read at every handshake. Empty until then (and for a relay-only daemon). */
+    @Volatile var provider: () -> List<HostRoute> = { emptyList() }
+
+    fun current(): List<HostRoute> = runCatching { provider() }.getOrDefault(emptyList())
+
     fun advertise(lanIp: String?, tailscaleIp: String?, port: Int): List<HostRoute> = buildList {
         lanIp?.takeIf { isSiteLocal(it) }?.let { add(HostRoute(ROUTE_LAN, ws(it, port))) }
         tailscaleIp?.takeIf { TailnetHostValidator.isTailnetHost(it) }?.let { add(HostRoute(ROUTE_TAILSCALE, ws(it, port))) }

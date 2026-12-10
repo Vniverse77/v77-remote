@@ -185,6 +185,11 @@ internal class RunCmd(
             "Default: the `v77-remote config --direct-connect` setting (local = 127.0.0.1, same-machine apps only). " +
             "Values: tailscale (default; this computer's Tailscale IP), a 100.x.y.z / *.ts.net address, local (127.0.0.1) or none. 0.0.0.0 is refused; overrides the setting",
     )
+    private val lanDirect by option(
+        "--lan-direct", envvar = "V77_REMOTE_LAN_DIRECT",
+        help = "also listen on this computer's private LAN address (10/8, 172.16/12, 192.168/16; never 0.0.0.0) so paired devices at home " +
+            "prefer it over Tailscale. Same Noise gate: only paired devices get through. Off by default",
+    ).flag()
     private val bindOpt by option("--bind", envvar = "V77_REMOTE_BIND",
         help = "container/NAT setups: address the broker and direct listener bind to (e.g. 0.0.0.0 inside Docker). Requires --advertise-host. Default: the Tailscale IP")
     private val advertiseHostOpt by option("--advertise-host", envvar = "V77_REMOTE_ADVERTISE_HOST",
@@ -368,6 +373,30 @@ internal class RunCmd(
                         dev.ccpocket.observability.Stage.CONNECT, dev.ccpocket.observability.ErrorCode.UNAVAILABLE, it,
                         dev.ccpocket.observability.SafeMetrics(resultQuality = dev.ccpocket.observability.ResultQuality.FALLBACK))
                     echo("direct listener failed to bind $directBind:$port (${it.message}) — relay only") }
+        }
+        // Route auto-select: an opt-in second listener on ONE specific private LAN address (never 0.0.0.0).
+        // The app dials it first when reachable and falls back to the Tailscale address.
+        var lanBound: String? = null
+        if (lanDirect && directBind != DirectConnect.NONE && adv == null) {
+            val ip = lanIp()?.takeIf { dev.ccpocket.daemon.net.HostRoutes.isSiteLocal(it) }
+            if (ip == null) {
+                echo("lan direct: no private LAN address found — Tailscale/relay only")
+            } else {
+                val lanGate = LanE2E(
+                    identity, directUrl, hostName, gatewayUrl,
+                    firstContactPending = relayClient::deviceFirstContactPending,
+                    restrictedCredential = relayClient::deviceIsRestrictedCredential,
+                )
+                runCatching { DaemonServer(core, ip, port, lanGate).start() }
+                    .onSuccess { lanBound = ip; echo("lan direct listener on ws://$ip:$port/v1/ws (E2E, paired devices only)") }
+                    .onFailure { echo("lan direct listener failed to bind $ip:$port (${it.message}) — Tailscale/relay only") }
+            }
+        }
+        dev.ccpocket.daemon.net.HostRoutes.provider = {
+            // LAN is re-read per handshake so a DHCP move heals; the Tailscale address is the bound one
+            val lan = if (lanBound != null) lanIp() else null
+            val ts = directBind.takeIf { directListening && dev.ccpocket.protocol.net.TailnetHostValidator.isTailnetHost(it) }
+            dev.ccpocket.daemon.net.HostRoutes.advertise(lan, ts, port)
         }
         if (webPort == 0) {
             echo("web UI: disabled (--web-port 0)")

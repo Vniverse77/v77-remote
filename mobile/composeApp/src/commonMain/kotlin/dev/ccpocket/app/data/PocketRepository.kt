@@ -5938,8 +5938,12 @@ class PocketRepository(
 
     /** Whether [agent]'s daemon advertised the backend-native permission mode [id] (e.g. Claude `auto`).
      *  An older daemon that omits [ModelsList.permissionModes] reads false — the mode is never offered. */
-    fun supportsPermissionMode(id: String, agent: AgentKind = AgentKind.CLAUDE): Boolean =
-        id in agentModels[agent]?.permissionModes.orEmpty()
+    fun supportsPermissionMode(id: String, agent: AgentKind = AgentKind.CLAUDE): Boolean {
+        val advertised = agentModels[agent]?.permissionModes.orEmpty()
+        // "auto" means the safe classifier only: other agents' `auto` is skip-permissions or absent
+        if (id == dev.ccpocket.protocol.CLAUDE_PERMISSION_MODE_AUTO) return dev.ccpocket.protocol.safeAutoMode(agent, advertised) != null
+        return id in advertised
+    }
 
     /** The permission-mode presets [agent]'s daemon advertises — the picker's vocabulary when it is
      *  non-empty. Empty means "not advertised" (an older daemon, or no [ModelsList] for this agent yet),

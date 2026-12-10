@@ -1374,6 +1374,14 @@ data class DaemonInfo(
      */
     val agentLaunchVersion: Int = 0,
     /**
+     * Route auto-select (0.4): every direct address this daemon listens on, tagged [ROUTE_LAN] or
+     * [ROUTE_TAILSCALE]. ABSENT (older daemon) decodes to empty: the app keeps dialling the single [lanUrl]
+     * and hides the route override.
+     */
+    val routes: List<HostRoute> = emptyList(),
+    /** This daemon understands route auto-select and fills [routes]. ABSENT (older daemon) = false: the override is hidden. */
+    val supportsRouteSelect: Boolean = false,
+    /**
      * Capability advertisement (docs/design/DOTS-SESSION-OBSERVABILITY.md): this daemon honours
      * [OpenSession.observeOnly], [ImportSession.observation] and [SetSessionObservation], persists read-only
      * bindings and refuses control requests on bound sessions server-side. ABSENT (older daemon) decodes to false:
