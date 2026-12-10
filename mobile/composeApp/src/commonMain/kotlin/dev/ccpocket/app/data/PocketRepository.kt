@@ -1616,12 +1616,26 @@ class PocketRepository(
     internal var tmuxWaitStepMs = TMUX_WAIT_STEP_MS // a test shortens it
 
     /** Leave the empty "waiting" chat (its Back button). */
-    fun closeWaitingTmux() { waitingTmux.value = null; tmuxWaitJob?.cancel(); tmuxWaitJob = null }
+    fun closeWaitingTmux() { waitingTmux.value = null; waitingTmuxPending.value = null; tmuxWaitJob?.cancel(); tmuxWaitJob = null }
+
+    /** The first message typed into the waiting chat: shown as a pending user bubble until the transcript takes over. */
+    val waitingTmuxPending = mutableStateOf<String?>(null)
+
+    /** Deliver the first message to the waiting session's tmux pane; the wait loop keeps running. */
+    fun sendWaitingTmuxMessage(text: String): Boolean {
+        val s = waitingTmux.value ?: return false
+        val t = text.trim()
+        if (t.isEmpty()) return false
+        waitingTmuxPending.value = t
+        sendTmux(s.id, text = t, enter = true)
+        return true
+    }
 
     /** Show [s] as an empty chat and re-read the session list every [TMUX_WAIT_STEP_MS] (a bounded loop that
      *  ends by itself) until the transcript appears; then open it normally. */
     private fun waitForTmuxTranscript(s: dev.ccpocket.protocol.TmuxSession) {
         tmuxUnresolved.value = null
+        if (waitingTmux.value?.id != s.id) waitingTmuxPending.value = null
         waitingTmux.value = s
         tmuxWaitJob?.cancel()
         tmuxWaitJob = scope.launch {
@@ -1630,7 +1644,7 @@ class PocketRepository(
                 refreshTmux()
                 delay(tmuxWaitStepMs)
                 val ready = tmuxSessions.firstOrNull { it.id == s.id && it.sessionId != null }
-                if (ready != null) { waitingTmux.value = null; openTmux(ready); return@launch }
+                if (ready != null) { waitingTmux.value = null; waitingTmuxPending.value = null; openTmux(ready); return@launch }
             }
         }
     }

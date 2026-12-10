@@ -2395,5 +2395,5 @@
     <string name="usage_resets_at">Täzelenýär: %1$s</string>
     <string name="usage_resets_on">Täzelenýär: %1$s</string>
     <string name="usage_pace">Üns beriň. Şu tizlikde %1$s töweregi gutarar, täzelenmezden (%2$s) öň.</string>
-    <string name="tmux_waiting_transcript">Täze sessiýa. Ilkinji habar ýazylan badyna söhbet şu ýerde görünýär.</string>
+    <string name="tmux_waiting_transcript">Täze sessiýa. Başlamak üçin ilkinji habary ýaz.</string>
 </resources>
