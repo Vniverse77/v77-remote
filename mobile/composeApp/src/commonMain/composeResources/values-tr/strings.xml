@@ -2381,4 +2381,9 @@
     <string name="pair_confirm_body_code">Bir bağlantı bu telefonu 6 haneli kodla eşleştirmek istiyor. Yalnızca bunu kendin başlattıysan devam et.</string>
     <string name="pair_confirm_accept">Eşleştir</string>
     <string name="pair_confirm_cancel">İptal</string>
+    <string name="header_usage_title">Bağlam</string>
+    <string name="header_usage_percent">%1$d% kullanıldı</string>
+    <string name="header_usage_none">Henüz kullanım bilgisi yok</string>
+    <string name="header_usage_tokens_of">%1$s / %2$s token</string>
+    <string name="header_usage_details">Oturum ayrıntıları</string>
 </resources>

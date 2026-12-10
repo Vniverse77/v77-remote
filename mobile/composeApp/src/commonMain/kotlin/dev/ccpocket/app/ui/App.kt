@@ -1624,7 +1624,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                         }
                     },
                 )
-                if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive?.busy == true) { showSessionInfo = true }
+                if (tmuxId != null) dev.ccpocket.app.ui.tmux.TmuxHeaderActions(repo, tmuxId, tmuxLive) { showSessionInfo = true }
                 if (!repo.observing.value) {
                     Box(
                         Modifier.size(if (dev.ccpocket.app.ui.chat.composerTouchTargets()) Metric.touch else 38.dp).clip(CircleShape).clickable { showQuickActions = true },

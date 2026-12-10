@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -157,23 +158,69 @@ fun rememberTmuxLiveState(repo: PocketRepository, session: TmuxSession): State<T
     }
 }
 
-/** Chat header trailing controls of an agent terminal: a subtle spinner while busy and a ⋮ menu. */
+/**
+ * Chat header trailing controls of an agent terminal: the context-usage ring and the more menu. Both are the
+ * same round pill (36 dp raised circle in a 48 dp touch slot) so they line up and read as one family.
+ * The ring is a grey full track with an accent arc for the used share; it spins only while the agent is
+ * busy and the daemon has not reported any usage yet. Tap opens a small popover with what we really know.
+ */
 @Composable
-fun TmuxHeaderActions(repo: PocketRepository, id: String, busy: Boolean, onDetails: () -> Unit) {
+fun TmuxHeaderActions(repo: PocketRepository, id: String, live: TmuxLiveState?, onDetails: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    if (busy) {
-        CircularProgressIndicator(
-            modifier = Modifier.padding(end = 6.dp).size(17.dp),
-            strokeWidth = 2.dp,
-            color = Tok.accent,
-        )
+    var usageOpen by remember { mutableStateOf(false) }
+    val busy = live?.busy == true
+    val tokens = live?.contextTokens
+    val window = live?.contextWindow
+    val percent = live?.contextPercent
+        ?: if (tokens != null && window != null && window > 0L) ((tokens * 100) / window).toInt() else null
+    val frac = percent?.let { (it / 100f).coerceIn(0f, 1f) }
+    Box {
+        HeaderPill(onClick = { usageOpen = true }, description = stringResource(Res.string.header_usage_title)) {
+            if (frac == null && busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Tok.accent)
+            } else {
+                val arc = dev.ccpocket.app.ui.contextColor(frac ?: 0f, Tok.accent)
+                val track = Tok.tx2.copy(alpha = 0.38f)
+                androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                    val stroke = 2.4.dp.toPx()
+                    val d = size.minDimension - stroke
+                    val box = androidx.compose.ui.geometry.Size(d, d)
+                    val at = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2)
+                    drawArc(track, 0f, 360f, false, at, box, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                    if (frac != null && frac > 0f) {
+                        drawArc(arc, -90f, 360f * frac, false, at, box, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                }
+            }
+        }
+        DropdownMenu(expanded = usageOpen, onDismissRequest = { usageOpen = false }) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(min = 180.dp)) {
+                Text(stringResource(Res.string.header_usage_title), color = Tok.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (percent != null) stringResource(Res.string.header_usage_percent, percent) else stringResource(Res.string.header_usage_none),
+                    color = Tok.tx, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp),
+                )
+                if (tokens != null) {
+                    val used = dev.ccpocket.app.ui.contextUsedTokens(tokens)
+                    Text(
+                        if (window != null && window > 0) stringResource(Res.string.header_usage_tokens_of, used, dev.ccpocket.app.ui.formatTokens(window))
+                        else used,
+                        color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                live?.model?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = Tok.tx2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.header_usage_details)) },
+                onClick = { usageOpen = false; onDetails() },
+            )
+        }
     }
     Box {
-        Box(
-            Modifier.size(Metric.touch).clip(CircleShape).clickable(role = Role.Button) { open = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.MoreVert, stringResource(Res.string.tmux_more), tint = Tok.tx2, modifier = Modifier.size(22.dp))
+        HeaderPill(onClick = { open = true }, description = stringResource(Res.string.tmux_more)) {
+            Icon(Icons.Rounded.MoreVert, null, tint = Tok.tx2, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
@@ -188,6 +235,18 @@ fun TmuxHeaderActions(repo: PocketRepository, id: String, busy: Boolean, onDetai
                 )
             }
         }
+    }
+}
+
+/** One header button: 36 dp raised circle inside the 48 dp touch slot, content centred. */
+@Composable
+internal fun HeaderPill(onClick: () -> Unit, description: String, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(Metric.touch).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Tok.raised), contentAlignment = Alignment.Center) { content() }
     }
 }
 
@@ -403,8 +462,17 @@ fun TmuxComposer(
             }
 
             // ── Bottom row: [📎] [Mode ▾]   [✦ Model · Effort ▾] [🎙] (↑) ──
+            // The mode label gives way (ellipsis) before the model chip does: the model chip always
+            // keeps at least its icon + arrow + a few characters, so it can never collapse to a sliver.
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            val slot = dev.ccpocket.app.ui.chat.composerSlotSize(36.dp)
+            val fixedSlots = slot * 2 + (if (dev.ccpocket.app.platformCapabilities().voiceInput) slot else 0.dp)
+            val modeLabelMax = (maxWidth - fixedSlots - 4.dp * 4 - MODEL_CHIP_MIN_WIDTH - MODE_CHIP_CHROME)
+                .coerceAtMost(170.dp)
+            // too tight for even a few letters: the chip keeps its icon + tone (warn / accent) and drops the label
+            val showModeLabel = modeLabelMax >= MODE_LABEL_MIN_WIDTH
             Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -419,14 +487,16 @@ fun TmuxComposer(
                         else -> ChipTone.NEUTRAL
                     }
                     PillSelectorChip(
-                        label = modeLabel ?: stringResource(Res.string.tmux_mode),
+                        label = (modeLabel ?: stringResource(Res.string.tmux_mode)).takeIf { showModeLabel },
+                        a11yLabel = modeLabel ?: stringResource(Res.string.tmux_mode),
                         icon = tmuxModeWireIcon(shownMode),
                         tone = modeTone,
+                        maxLabelWidth = modeLabelMax,
                         onClick = { onOpenSheet(TmuxSheet.MODE) },
                     )
                 }
 
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.weight(1f).widthIn(min = MODEL_CHIP_MIN_WIDTH), contentAlignment = Alignment.CenterEnd) {
                     TmuxInlineModelEffortPicker(
                         repo = repo,
                         session = session,
@@ -465,17 +535,26 @@ fun TmuxComposer(
                     )
                 }
             }
+            }
         }
     }
 }
+
+/** Smallest width the composer's model chip may take: padding + agent logo + a few characters + arrow. */
+internal val MODEL_CHIP_MIN_WIDTH = 96.dp
+/** Mode chip width that is not label text (icon, arrow, paddings). */
+private val MODE_CHIP_CHROME = 47.dp
+private val MODE_LABEL_MIN_WIDTH = 40.dp
 
 private enum class ChipTone { NEUTRAL, ACCENT, WARN }
 
 @Composable
 private fun PillSelectorChip(
-    label: String,
+    label: String?,
+    a11yLabel: String,
     icon: ImageVector?,
     tone: ChipTone,
+    maxLabelWidth: androidx.compose.ui.unit.Dp = 170.dp,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -494,6 +573,7 @@ private fun PillSelectorChip(
     Row(
         Modifier.height(28.dp).clip(shape).background(bg)
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = a11yLabel }
             .padding(start = if (icon != null) 8.dp else 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -501,7 +581,7 @@ private fun PillSelectorChip(
         if (icon != null) {
             Icon(icon, null, tint = fg, modifier = Modifier.size(14.dp))
         }
-        Text(
+        if (label != null) Text(
             label,
             color = fg,
             fontSize = 12.sp,
@@ -509,7 +589,7 @@ private fun PillSelectorChip(
             style = tightCenter(12.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 170.dp),
+            modifier = Modifier.widthIn(max = maxLabelWidth),
         )
         Icon(
             Icons.Rounded.KeyboardArrowDown,
