@@ -336,6 +336,7 @@ class ResetInventoryTest {
                 "directConnectForTest", "networkSnapshotProvider", "sameMachineClient", "tcpProbeForTest", "repathEnabledOverride",
                 "voiceNowMs", "nativeDictationForTest", "recordForTest", "beforeVoiceSubmitForTest")
                 .forEach { put(it, "test seam / injected function") }
+            put("resyncAfterReconnect", "one-shot flag consumed by the next SessionLive; a stale true only clears an unconfirmed busy state")
             listOf("onBeforeSwitch", "onTurnFinished", "onApprovalArrived", "onClaudeQuotaReply", "composerProbe")
                 .forEach { put(it, "shell callback wiring, not state") }
             put("leanHistory", "platform capability (which chat UI is running) / test seam, not session state")

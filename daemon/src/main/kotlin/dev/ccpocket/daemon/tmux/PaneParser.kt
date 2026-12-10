@@ -157,8 +157,6 @@ object PaneParser {
         val block = raw.map { it.trim() }.filter { it.isNotEmpty() && !it.all { c -> c in "─▔━-" } }
         val title = block.firstOrNull { it == "Switch Model" || it == "Select model" || it == "Effort" } ?: block.firstOrNull()
         val parsed = parseOptions(raw, firstLineOnly = kind != "selection")
-        // a selection dialog always has its cursor on one row; without it this is plain text that looks like a list
-        if (kind == "selection" && parsed != null && parsed.options.isNotEmpty() && parsed.options.none { it.selected }) return null
         return TmuxDialog(
             kind = kind, title = title, lines = block.take(24),
             question = parsed?.question, detail = parsed?.detail, options = parsed?.options.orEmpty(),

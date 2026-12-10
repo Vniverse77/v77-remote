@@ -3476,6 +3476,8 @@ class PocketRepository(
     )
 
     /** After the link is back: re-sync whatever page the user is parked on; reattach a live chat. */
+    private var resyncAfterReconnect = false
+
     private suspend fun restoreAfterReconnect() {
         val sid = currentSessionId
         val wd = workdir.value
@@ -3492,6 +3494,7 @@ class PocketRepository(
                 // tailing — two SessionLive/ConvoHistory streams ping-ponging the phone between convoIds.
                 if (observing.value) send(CloseSession(convo))
                 // lastEventSeq (issue #147): we still hold this session's transcript — ask for the delta
+                resyncAfterReconnect = true
                 send(resumeOpenSession(wd, sid))
             }
             dir != null -> send(ListSessions(dir))
@@ -4891,6 +4894,13 @@ class PocketRepository(
                 f.executing?.let { exec ->
                     if (!exec) finishThinking() // a turn killed mid-thinking has no TurnDone to stamp the block
                     streaming.value = exec
+                }
+                // The reattach after a reconnect is the authoritative resync. A peer that reports no `executing`
+                // (an observe view, an older daemon) cannot confirm the turn still runs, and the TurnDone may have
+                // gone by while the link was down: drop the busy state; live output re-raises it if it IS running.
+                if (resyncAfterReconnect) {
+                    resyncAfterReconnect = false
+                    if (f.executing == null && streaming.value) { finishThinking(); streaming.value = false }
                 }
                 switching.value = false
                 opening.value = false; switchingSession.value = false // the open (or reattach) landed

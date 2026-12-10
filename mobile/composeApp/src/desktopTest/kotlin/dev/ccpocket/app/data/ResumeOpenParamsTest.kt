@@ -76,4 +76,26 @@ class ResumeOpenParamsTest {
         assertEquals("high", open.effort)
         assertEquals("auto", open.permissionMode)
     }
+
+    @Test
+    fun busyStateClearsWhenTheTurnEndedWhileOffline() = runBlocking {
+        val sent = CopyOnWriteArrayList<Frame>()
+        val r = repo(sent)
+        r.receiveForTest(SessionLive("c1", "/w", "sid-busy", agent = AgentKind.CLAUDE, executing = true))
+        assertTrue(r.streaming.value, "turn running before the link dropped")
+        r.restoreAfterReconnectForTest()
+        r.receiveForTest(SessionLive("c1", "/w", "sid-busy", agent = AgentKind.CLAUDE, executing = false))
+        assertEquals(false, r.streaming.value)
+    }
+
+    @Test
+    fun busyStateClearsAfterReconnectWhenThePeerReportsNoExecutingFlag() = runBlocking {
+        val sent = CopyOnWriteArrayList<Frame>()
+        val r = repo(sent)
+        r.receiveForTest(SessionLive("c1", "/w", "sid-busy2", agent = AgentKind.CLAUDE, executing = true))
+        assertTrue(r.streaming.value)
+        r.restoreAfterReconnectForTest()
+        r.receiveForTest(SessionLive("c1", "/w", "sid-busy2", agent = AgentKind.CLAUDE, executing = null))
+        assertEquals(false, r.streaming.value)
+    }
 }
