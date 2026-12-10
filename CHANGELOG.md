@@ -7,7 +7,7 @@ All notable user-facing changes to V77 Remote are documented here.
 **No telemetry. No cloud. No account.**
 
 ### Highlights
-- **Linux desktop & built-in web apps:** Native Linux desktop client (`.deb`, `.rpm`, AppImage, and AUR `v77-remote-desktop-bin`) plus the browser Web UI served directly by your daemon (`:18767`) with end-to-end encryption over Tailscale—no TLS setup or external server required.
+- **Linux desktop & built-in web apps:** Native Linux desktop client (`.deb`, AppImage, and AUR `v77-remote-desktop-bin`) plus the browser Web UI served directly by your daemon (`:18767`) with end-to-end encryption over Tailscale—no TLS setup or external server required.
 - **Redesigned dark UI:** Unified Compose Multiplatform look across Android, Linux desktop, and browser with real agent brand logos, integrated desktop window controls, grouped settings, and adaptive 48 dp touch targets on Android.
 - **Start agent sessions from the app:** Inspect installed agents (Claude Code, Codex, Antigravity, Grok), pick a model and project folder, and launch persistent tmux/systemd sessions directly from your phone, desktop, or browser.
 - **Imported history & resume guard:** Browse past Claude Code and Codex conversations as read-only threads, see tool run durations, and safely continue any idle thread while blocking accidental double-writes to sessions held by another process.
@@ -21,4 +21,4 @@ All notable user-facing changes to V77 Remote are documented here.
 
 ### Languages & Platforms
 - **Languages:** English, Turkish, and Turkmen only.
-- **Release targets:** Release-signed Android APK, Linux x86_64 daemon tarball, Linux desktop `.deb` / `.rpm` / AppImage, AUR (`v77-remote-bin`, `v77-remote-desktop-bin`), and multi-arch Docker images (`ghcr.io/vniverse77/v77-remote`).
+- **Release targets:** Release-signed Android APK, Linux x86_64 daemon tarball, Linux desktop `.deb` / AppImage, AUR (`v77-remote-bin`, `v77-remote-desktop-bin`), and the site v77remote.vniverse77.com.
