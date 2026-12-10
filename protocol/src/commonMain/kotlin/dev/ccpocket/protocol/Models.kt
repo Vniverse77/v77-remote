@@ -148,7 +148,6 @@ data class SessionSummary(
     val messageCount: Int,
     val cwd: String,
     val lastModified: Long,
-    val gitBranch: String? = null,
     val version: String? = null,
     val live: Boolean = false, // transcript written very recently — a session running right now
     val busy: Boolean = false, // has running background work (bg bash / subagent / monitor) — keep it "active" even when idle
@@ -236,10 +235,8 @@ data class DirectoryEntry(
     /** for open/executing dirs: the live session to jump straight into (tap resumes it directly). */
     val activeSessionId: String? = null,
     val activeSessionTitle: String? = null,
-    /** git branch of the active session, shown inline on the live row. */
-    val gitBranch: String? = null,
-    /** ALL live sessions here, executing-first (a dir can host several). The single activeSessionId/Title/
-     *  gitBranch above stay populated with the first one so an older app keeps working. */
+    /** ALL live sessions here, executing-first (a dir can host several). The single activeSessionId/Title
+     *  above stay populated with the first one so an older app keeps working. */
     val activeSessions: List<ActiveSession> = emptyList(),
     // ---- RETIRED (2026-10, folder sharing #115 removed) — 已下线，仅为兼容保留: a new daemon never sets the three
     //      fields below; they stay so the shape decodes unchanged both ways. ----
@@ -256,13 +253,6 @@ data class DirectoryEntry(
      *  daemon omits it and the new app treats empty as "unknown" (keeps the row); an old app ignores it.
      *  Live sessions remain separately authoritative in [activeSessions]. */
     val sessionAgents: List<AgentKind> = emptyList(),
-    /** issue #281: this directory is a LINKED git worktree, and this is the path of the repository's main
-     *  worktree it belongs to (null = an ordinary directory, or a main worktree itself). Purely a display
-     *  fact — the row gets a "⎇ part of <repo>" caption so nobody opens a linked checkout believing it is
-     *  a separate project. It changes NO grouping: different checkouts are different cwds and therefore
-     *  different `~/.claude/projects` directories, and TranscriptScanner's attribution stays untouched.
-     *  A trailing optional: an old daemon omits it (rows render exactly as before), an old app ignores it. */
-    val worktreeOf: String? = null,
 )
 
 /** One filesystem child under a session's cwd, for the composer's `@`-file completion ([PathEntries],
@@ -282,7 +272,6 @@ data class ActiveSession(
     val executing: Boolean = false,
     /** has running background work — stays "active" even when the turn is idle. */
     val busy: Boolean = false,
-    val gitBranch: String? = null,
     /** which backend owns it — a tap must resume with the right CLI. */
     val agent: AgentKind = AgentKind.CLAUDE,
     /** the external bridge credential that opened it (issue #91), e.g. "feishu-bot" — clients show

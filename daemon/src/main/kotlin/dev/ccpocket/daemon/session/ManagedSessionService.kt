@@ -753,7 +753,6 @@ class ManagedSessionService internal constructor(
             title = truncateUtf8(row.title, MANAGED_TITLE_MAX_BYTES),
             firstPrompt = truncateUtf8(row.firstPrompt, MANAGED_PROMPT_PREVIEW_MAX_BYTES),
             cwd = "",
-            gitBranch = row.gitBranch?.let { truncateUtf8(it, MANAGED_META_MAX_BYTES) },
             version = row.version?.let { truncateUtf8(it, MANAGED_META_MAX_BYTES) },
             model = row.model?.let { truncateUtf8(it, MANAGED_META_MAX_BYTES) },
             group = group?.takeIf { isValidManagedId(it) },

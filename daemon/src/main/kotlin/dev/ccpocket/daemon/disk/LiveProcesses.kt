@@ -17,9 +17,6 @@ object LiveProcesses {
      * Unlike Codex's, this set does NOT exclude the daemon's own claude children — a daemon-owned session's
      * project is live too, and [SessionRegistry.liveByCwd] is merged on top rather than substituted here.
      * That is pre-existing behavior, kept deliberately (see [externalPids]'s `excludeDaemonDescendants`).
-     *
-     * Its second consumer, GitService's worktree-in-use guard, tolerates the TTL: the worktree list the user
-     * confirms against is itself a refresh old, and a daemon-owned agent still arrives fresh via liveByCwd.
      */
     fun claudeCwds(): Set<String> = claudeCwdMemo.get(System.currentTimeMillis(), ::claudePids, ::claudeCwdsOf)
 
@@ -227,8 +224,7 @@ object LiveProcesses {
      * old is exactly how you manufacture a silent two-writer clobber.
      *
      * The nearby [codexCwds] / [claudeCwds] memos are safe because neither answers that question: they are
-     * coarse project-level LIVENESS, and the worst a stale one does is show a badge (or refuse/allow one
-     * user-confirmed worktree removal) a beat late, against a list that was already a refresh old. Nothing
+     * coarse project-level LIVENESS, and the worst a stale one does is show a badge a beat late. Nothing
      * downstream of them writes a transcript on their word.
      *
      * If this needs to be faster, make the probe itself CHEAPER — do not remember its answer. The `fdFirst`

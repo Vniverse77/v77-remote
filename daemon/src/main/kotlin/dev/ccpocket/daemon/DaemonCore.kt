@@ -118,16 +118,6 @@ class DaemonCore(
     val shell = ShellService(scope, coordinator = approvals, grants = grants)
     val exports = FileExportService(scope, registry::workdirOf, coordinator = approvals)
 
-    /**
-     * The Git panel (#280) / worktree (#281) engine. Wired to the SAME two live-session truths the
-     * project list uses — the daemon's own conversations by cwd, and `claude` processes started in an
-     * outside terminal — because "a worktree with a running agent must not be removed" has to mean the
-     * same thing here as the running dot means there. No new liveness heuristic is invented.
-     */
-    val git = dev.ccpocket.daemon.git.GitService(
-        liveByCwd = { registry.liveByCwd() },
-        externalCwds = { dev.ccpocket.daemon.disk.LiveProcesses.claudeCwds() },
-    )
     val auth = AuthService(
         scope, registry::busyForAuth, registry::closeIdleForAuth, registry::closeBusyForAuth,
         claudeConfigDir = claudeConfigDir,
@@ -254,7 +244,6 @@ class DaemonCore(
         projectPins = projectPins,
         managedSessions = managedSessions, // issue #360: without this the router advertises and serves nothing
         voiceMemo = voiceMemo,
-        git = git,
         codexQuota = dev.ccpocket.daemon.codex.CodexQuotaService(codexBin),
         transcriptRefine = transcriptRefine,
         daemonUpdater = dev.ccpocket.daemon.update.DaemonUpdateController(isBusy = { hasActiveWork() }),

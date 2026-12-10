@@ -60,7 +60,6 @@ class ClientCapsFilterTest {
         busy = live.any { it.busy },
         activeSessionId = live.firstOrNull()?.sessionId,
         activeSessionTitle = live.firstOrNull()?.title,
-        gitBranch = live.firstOrNull()?.gitBranch,
         activeSessions = live.toList(),
         sessionAgents = sessionAgents,
     )
@@ -68,13 +67,13 @@ class ClientCapsFilterTest {
     private fun agy(id: String, executing: Boolean = false, busy: Boolean = false) =
         ActiveSession(
             sessionId = id, title = "oc", agent = AgentKind.AGY, executing = executing,
-            busy = busy, gitBranch = "main", executingAuthoritative = true,
+            busy = busy, executingAuthoritative = true,
         )
 
     private fun claude(id: String, executing: Boolean = false, busy: Boolean = false) =
         ActiveSession(
             sessionId = id, title = "cl", agent = AgentKind.CLAUDE, executing = executing,
-            busy = busy, gitBranch = "dev", executingAuthoritative = true,
+            busy = busy, executingAuthoritative = true,
         )
 
     /** THE P0 regression: an agy-only project must reach an undeclared client with NO tap target. */
@@ -88,7 +87,6 @@ class ClientCapsFilterTest {
         assertTrue(e.activeSessions.isEmpty(), "agy row must be stripped")
         assertNull(e.activeSessionId, "a stripped session must not stay reachable through the scalar")
         assertNull(e.activeSessionTitle)
-        assertNull(e.gitBranch)
         assertFalse(e.open, "the row must not claim to be open — that is the tap target")
         assertFalse(e.executing, "executing came from the session that was stripped")
         assertFalse(e.busy, "background work from the stripped session must not keep the row Running")
@@ -107,7 +105,6 @@ class ClientCapsFilterTest {
         assertEquals(listOf("cl-sid"), e.activeSessions.map { it.sessionId })
         assertEquals("cl-sid", e.activeSessionId, "scalar must follow the survivor, not the stripped row")
         assertEquals("cl", e.activeSessionTitle)
-        assertEquals("dev", e.gitBranch)
         assertTrue(e.open)
         assertFalse(e.executing, "only the stripped agy session was executing")
         assertFalse(e.busy, "only the stripped agy session had background work")

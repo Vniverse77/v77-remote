@@ -55,7 +55,7 @@ internal class ChildOutput(stream: InputStream, private val cap: Int) {
     }
 
     companion object {
-        /** Cached daemon threads: idle ones are reused across the many short git calls, and one parked on a
+        /** Cached daemon threads: idle ones are reused across the many short child-process calls, and one parked on a
          *  pipe a lingering grandchild holds never keeps the JVM alive. */
         private val readers: ExecutorService = Executors.newCachedThreadPool { r ->
             Thread(r, "child-output").apply { isDaemon = true }

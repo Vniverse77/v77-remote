@@ -197,7 +197,7 @@ class TestClient private constructor(
         when (body) {
             is SessionLive -> { convoId = body.convoId; println("\n[live] convo=${body.convoId.take(8)} session=${body.sessionId?.take(8) ?: "(new)"} cwd=${body.workdir}") }
             is Directories -> { println("\n[dirs]"); body.entries.forEach { println("  ${if (it.recent) "*" else " "} ${it.path}${if (it.hasSessions) "  (history)" else ""}") } }
-            is Sessions -> { println("\n[sessions] ${body.workdir}"); body.items.forEach { println("  ${it.sessionId.take(8)}  msgs=${it.messageCount} branch=${it.gitBranch ?: "-"}  ${it.title}") } }
+            is Sessions -> { println("\n[sessions] ${body.workdir}"); body.items.forEach { println("  ${it.sessionId.take(8)}  msgs=${it.messageCount}  ${it.title}") } }
             is AssistantChunk -> { when (val p = body.piece) { is StreamPiece.Text -> print(p.text); is StreamPiece.Thinking -> print("[2m${p.text}[0m") }; System.out.flush() }
             is ToolEvent -> println("\n[36m[tool] ${body.tool} ${body.inputPreview ?: ""}[0m")
             is PermissionAsk -> { askId = body.askId; println("\n[33m[ASK] ${body.inputPreview}[0m   -> type: allow / deny") }

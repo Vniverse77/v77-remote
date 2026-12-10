@@ -72,7 +72,7 @@ object WhisperTranscriber {
     private val MODEL_RANK = listOf("large-v3-turbo", "large", "medium", "small", "base", "tiny")
 
     /**
-     * Whisper initial prompt: project terms the daemon knows (dir name, git branch, top-level names)
+     * Whisper initial prompt: project terms the daemon knows (dir name, top-level names)
      * so spoken identifiers like "ClaudeProcess" transcribe correctly. Capped — it's a bias, not a prompt.
      *
      * The terms are wrapped in a fully-punctuated Chinese sentence, not emitted as a bare list:

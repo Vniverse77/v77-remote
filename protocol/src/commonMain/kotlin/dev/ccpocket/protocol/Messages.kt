@@ -418,8 +418,8 @@ data class ExportFile(
 ) : ToDaemon
 
 /** [ListPathEntries.filter]'s one non-default value: the file BROWSER's view of a directory — dot-prefixed
- *  entries and anything `.gitignore` excludes are dropped. A NAMED policy rather than a pair of booleans,
- *  for the same reason [GIT_OPS] holds names: the daemon matches it exactly and treats every other value
+ *  entries are dropped. A NAMED policy rather than a pair of booleans,
+ *  to keep the policy explicit: the daemon matches it exactly and treats every other value
  *  (including a future one) as "no filter", so a newer app can never have a policy it asked for silently
  *  reinterpreted as a different one. */
 const val PATH_FILTER_SMART = "smart"

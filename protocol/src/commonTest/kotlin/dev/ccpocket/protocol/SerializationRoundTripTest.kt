@@ -1521,7 +1521,7 @@ class SerializationRoundTripTest {
             path = "/p", name = "p", isDir = true, open = true, executing = true,
             activeSessionId = "s1", activeSessionTitle = "fix bug",
             activeSessions = listOf(
-                ActiveSession("s1", "fix bug", executing = true, gitBranch = "main", executingAuthoritative = true),
+                ActiveSession("s1", "fix bug", executing = true, executingAuthoritative = true),
                 ActiveSession("s2", "write docs", busy = true, agent = AgentKind.CODEX),
             ),
         )

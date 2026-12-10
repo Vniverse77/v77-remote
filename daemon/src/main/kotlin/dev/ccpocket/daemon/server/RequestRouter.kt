@@ -63,18 +63,6 @@ import dev.ccpocket.protocol.FileUploadCancel
 import dev.ccpocket.protocol.Frame
 // Git panel (#280) + worktrees (#281) — every one of these is OWNER-ONLY at dispatch, see the block
 // in handle() and RequestRouterGitTest for the three credential classes that are refused.
-import dev.ccpocket.protocol.AddWorktree
-import dev.ccpocket.protocol.GIT_OP_WORKTREE_ADD
-import dev.ccpocket.protocol.GIT_OP_WORKTREE_REMOVE
-import dev.ccpocket.protocol.FetchGitStatus
-import dev.ccpocket.protocol.GitAction
-import dev.ccpocket.protocol.GitActionResult
-import dev.ccpocket.protocol.GitDiff
-import dev.ccpocket.protocol.GitStatus
-import dev.ccpocket.protocol.ListWorktrees
-import dev.ccpocket.protocol.ReadGitDiff
-import dev.ccpocket.protocol.RemoveWorktree
-import dev.ccpocket.protocol.WorktreeList
 import dev.ccpocket.protocol.GroupAssign
 import dev.ccpocket.protocol.GroupCreate
 import dev.ccpocket.protocol.GroupDelete
@@ -147,13 +135,8 @@ class RequestRouter(
         dev.ccpocket.daemon.approval.ApprovalCoordinator(scope),
     private val grants: dev.ccpocket.daemon.approval.ApprovalGrantStore =
         dev.ccpocket.daemon.approval.ApprovalGrantStore(),
-    // the Git panel's engine (#280) and, on the same argv allow-list, worktree management (#281).
-    // Defaulted like the model services so router tests that never touch git need no wiring; DaemonCore
-    // passes one wired to the registry's live-session truth so a worktree with a running agent is
-    // refused removal.
-    private val git: dev.ccpocket.daemon.git.GitService = dev.ccpocket.daemon.git.GitService(),
     // the Claude subscription-allowance reader (the numbers behind the CLI's `/usage` panel). Defaulted
-    // like [git] so a router test that never asks for quota needs no wiring; it holds only a short result
+    // like the model services so a router test that never asks for quota needs no wiring; it holds only a short result
     // cache, so one instance per router is fine and a second one would just fetch twice.
     private val quota: dev.ccpocket.daemon.claude.ClaudeQuotaService = dev.ccpocket.daemon.claude.ClaudeQuotaService(),
     // the CODEX subscription-allowance reader (issue #348), the twin of [quota]. Separate instance rather
@@ -182,7 +165,6 @@ class RequestRouter(
         agyModels = { agyModels.cachedIds() },
     ),
     private val projectHistory: dev.ccpocket.daemon.launch.ProjectHistoryService = dev.ccpocket.daemon.launch.ProjectHistoryService(),
-    private val gitFlow: dev.ccpocket.daemon.git.GitFlowService = dev.ccpocket.daemon.git.GitFlowService(),
     /** First-run Tailscale step: read-only `tailscale status --json`. Defaulted so router tests need no wiring. */
     private val tailscaleStatus: dev.ccpocket.daemon.tailscale.TailscaleStatusService =
         dev.ccpocket.daemon.tailscale.TailscaleStatusService(),
@@ -191,7 +173,7 @@ class RequestRouter(
         ownLive = { id -> kotlinx.coroutines.runBlocking { registry.isLiveSession(id) } },
     ),
     private val threadHistory: dev.ccpocket.daemon.launch.ThreadHistoryService = dev.ccpocket.daemon.launch.ThreadHistoryService(threadHolders),
-    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux, gitFlow = gitFlow, holders = threadHolders),
+    private val sessionLauncher: dev.ccpocket.daemon.launch.SessionLauncher = dev.ccpocket.daemon.launch.SessionLauncher(agentCatalog, tmux, holders = threadHolders),
 ) {
     /** Pushes tmux agent dialog open/close events to subscribed owner phones (read-only polling). */
     private val tmuxWatcher = dev.ccpocket.daemon.tmux.TmuxDialogWatcher(scope, { tmux.list() })
@@ -342,21 +324,6 @@ class RequestRouter(
         }
     }
 
-    /**
-     * The Git surface's single admission point: owner credential AND a workdir that survives the same
-     * [DirectoryService.validateWorkdir] the files surface uses. Returns the canonical directory, or null
-     * for "refused" — the caller then answers with the frame shape its request expects, so the phone gets
-     * a readable state instead of silence.
-     */
-    private fun gitWorkdir(workdir: String, origin: String?): java.nio.file.Path? {
-        if (!gitOwnerOnly(origin)) return null
-        return dirs.validateWorkdir(workdir)
-    }
-
-    /** Why a git request was refused. A non-owner learns only that the surface is owner-only — never
-     *  whether the path they named exists, which would make this a directory oracle. */
-    private fun gitDenial(origin: String?, workdir: String): String =
-        if (!gitOwnerOnly(origin)) GIT_OWNER_ONLY else "not a readable directory: $workdir"
 
     /**
      * Run a launched reply [block]; when it throws, answer [fallback] first so the client is not left waiting
@@ -448,7 +415,7 @@ class RequestRouter(
          * remainder: live opencode enrichment riding on rows other backends keep alive.
          *
          * The SCALARS must be recomputed with them, not just the list. [DirectoryService] fills
-         * `activeSessionId` / `activeSessionTitle` / `gitBranch` / `open` / `executing` from
+         * `activeSessionId` / `activeSessionTitle` / `open` / `executing` from
          * `live.firstOrNull()` regardless of agent, so filtering the list alone left an old client holding
          * `open=true` + an opencode `activeSessionId` + an EMPTY list. It rendered a live row; tapping it
          * resolved the agent off the empty list (→ CLAUDE by default) and sent `OpenSession(resumeId=<the
@@ -474,18 +441,8 @@ class RequestRouter(
                     busy = kept.any { it.busy },
                     activeSessionId = first?.sessionId,
                     activeSessionTitle = first?.title,
-                    gitBranch = first?.gitBranch,
                 )
             }
-
-        /**
-         * The Git panel's owner test (#280 §3.1 / #281 §5), as a pure function so it can be asserted
-         * without standing up a router: [isOwner] — no restricted-credential origin.
-         */
-        internal fun gitOwnerOnly(origin: String?): Boolean = isOwner(origin)
-
-        /** The one refusal sentence a non-owner sees — no repository facts leak with it. */
-        internal const val GIT_OWNER_ONLY = "the Git panel is owner-only"
 
         /**
          * Make a [Usage] reply safe for [caps]' vocabulary (issue #258). The by-model rows carry an
@@ -635,8 +592,6 @@ class RequestRouter(
                 // a started agent whose result never reached the phone is rolled back, not left running
                 try { sink.emit(r) } catch (e: Throwable) { sessionLauncher.rollbackDelivered(r); throw e }
             }
-            // phase 3A git flow (status / commit / push / PR / remove worktree for a session dir): owner only, no reply otherwise
-            is dev.ccpocket.protocol.GitFlowRequest -> if (isOwner(origin)) scope.launch { sink.emit(gitFlow.handle(frame)) }
             // first-run Tailscale step: read-only probe, owner only. A guest gets no reply (and no tailnet details).
             is dev.ccpocket.protocol.TailscaleStatusGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
                 sink.emit(tailscaleStatus.probe())
@@ -698,11 +653,11 @@ class RequestRouter(
             // account-wide BILLING state for the machine's owner, strictly wider than anything a restricted
             // credential covers, so a non-owner gets SILENCE (no reply frame at all) rather than an empty
             // snapshot that would read as "your allowance is fine".
-            is dev.ccpocket.protocol.DaemonUpdateGet -> if (gitOwnerOnly(origin)) {
+            is dev.ccpocket.protocol.DaemonUpdateGet -> if (isOwner(origin)) {
                 if (frame.requestId.isNotBlank() && frame.requestId.length <= 128)
                     sink.emit(dev.ccpocket.daemon.update.UpdateState.snapshot(frame.requestId))
             }
-            is dev.ccpocket.protocol.DaemonUpdateStart -> if (gitOwnerOnly(origin)) {
+            is dev.ccpocket.protocol.DaemonUpdateStart -> if (isOwner(origin)) {
                 scope.launch {
                     val updater = daemonUpdater
                     if (updater == null) sink.emit(dev.ccpocket.protocol.DaemonUpdateStatus(frame.requestId, "manual"))
@@ -710,12 +665,12 @@ class RequestRouter(
                 }
             }
 
-            is dev.ccpocket.protocol.RedeemQuotaReset -> if (gitOwnerOnly(origin)) {
+            is dev.ccpocket.protocol.RedeemQuotaReset -> if (isOwner(origin)) {
                 scope.launch { sink.emit(codexQuota.redeem(frame)) }
             }
 
             is ClaudeQuotaGet ->
-                if (gitOwnerOnly(origin)) {
+                if (isOwner(origin)) {
                     scope.launch {
                         // Dispatch by the REQUESTED backend (issue #348). The frame name stays
                         // `claude.quota.get` for wire compatibility; `agent` is the selector.
@@ -789,52 +744,7 @@ class RequestRouter(
                     catch (error: Exception) { observation.failed(error); throw error }
                 }
             }
-            // ---- Git panel (issue #280) + worktree management (issue #281) ----
-            // OWNER-ONLY, and deliberately guarded HERE as well as by the caps allow-lists. BridgeCaps'
-            // default-deny already stops these types at the ingress; this is the second door, so a future
-            // ingress change cannot silently open the surface ([gitOwnerOnly]).
-            //
-            // The READS are gated too, not just the writes: a files/diff surface answers "what did this
-            // session change", while git status answers "what does the whole repository look like" — a
-            // strictly wider face, including paths and branches no restricted credential ever covered.
-            //
-            // All of them scope.launch: a fetch/pull/push is a network round trip and the relay pumps
-            // inbound frames sequentially and inline, so awaiting here would wedge the socket for every
-            // device until git returned. The workdir goes through the SAME dirs.validateWorkdir() the
-            // files surface uses — an arbitrary path is never handed to a git process.
-            is FetchGitStatus -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(GitStatus(frame.convoId, frame.workdir, ok = false, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.status(frame, wd))
-            }
-            is ReadGitDiff -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(GitDiff(frame.convoId, frame.workdir, frame.path, frame.staged, ok = false, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.diff(frame, wd))
-            }
-            is GitAction -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(GitActionResult(frame.convoId, frame.op, ok = false, exitCode = -1, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.act(frame, wd))
-            }
-            is ListWorktrees -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(WorktreeList(frame.convoId, frame.workdir, ok = false, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.listWorktrees(frame, wd))
-            }
-            is AddWorktree -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(GitActionResult(frame.convoId, GIT_OP_WORKTREE_ADD, ok = false, exitCode = -1, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.addWorktree(frame, wd))
-            }
-            is RemoveWorktree -> scope.launch {
-                val wd = gitWorkdir(frame.workdir, origin)
-                if (wd == null) sink.emit(GitActionResult(frame.convoId, GIT_OP_WORKTREE_REMOVE, ok = false, exitCode = -1, error = gitDenial(origin, frame.workdir)))
-                else sink.emit(git.removeWorktree(frame, wd))
-            }
-
-            // composer @-file completion (issue #75) and the file browser: a directory scan — and, under
-            // the smart filter, one bounded `git check-ignore` — so it stays off the inbound pump like the others
+            // composer @-file completion (issue #75) and the file browser: a directory scan so it stays off the inbound pump like the others
             is ListPathEntries -> scope.launch {
                 val res = dirs.listPathEntries(frame.workdir, frame.subPath, frame.limit, frame.filter)
                 // filesystem roots (#176) ride ONLY the owner's "~" home-anchor reply (the folder browser's

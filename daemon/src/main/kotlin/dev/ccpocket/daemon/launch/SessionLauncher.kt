@@ -1,6 +1,5 @@
 package dev.ccpocket.daemon.launch
 
-import dev.ccpocket.daemon.git.GitFlowService
 import dev.ccpocket.daemon.rc.RcAgentManager
 import dev.ccpocket.daemon.rc.RcAgents
 import dev.ccpocket.daemon.rc.RcEnv
@@ -36,20 +35,16 @@ class SessionLauncher(
     private val systemdAvailable: (RcEnv) -> Boolean = { it.exec.run(listOf("systemctl", "--user", "show-environment")).ok },
     private val suffix: () -> String = { UUID.randomUUID().toString().take(4) },
     private val maxAgents: Int = RcAgents.MAX_AGENTS,
-    private val gitFlow: GitFlowService = GitFlowService(home),
     private val fallbackId: () -> String = { UUID.randomUUID().toString().take(8) },
     /** Resume guard (phase 3B): a conversation another process or RC agent holds is never resumed a second time. */
     private val holders: ThreadHolders = ThreadHolders(),
 ) {
-    /** agent name -> the worktree its start created, so an undeliverable result can remove it again. */
-    private val worktrees = java.util.concurrent.ConcurrentHashMap<String, GitFlowService.Created>()
     private val inflight = Semaphore(MAX_INFLIGHT_STARTS)
     private val addLock = ReentrantLock()
 
     /** What one start call created, so a failure/timeout rolls back only that (never another call's unit or tmux session). */
     internal class Claim {
         @Volatile var name: String? = null
-        @Volatile var worktree: GitFlowService.Created? = null
     }
 
     suspend fun start(req: SessionStart): SessionStartResult {
@@ -79,7 +74,6 @@ class SessionLauncher(
     private fun rollbackClaim(claim: Claim) {
         val task = Runnable {
             claim.name?.let { n -> runCatching { RcAgentManager(envFactory()) { }.remove(n) } }
-            claim.worktree?.let { gitFlow.rollbackWorktree(it); claim.worktree = null }
         }
         if (Thread.interrupted()) {
             val worker = Thread(task, "v77-session-rollback")
@@ -95,7 +89,6 @@ class SessionLauncher(
         if (!result.ok) return
         val n = result.sessionRef?.substringAfter(':')?.takeIf { RcAgents.validName(it) } ?: return
         runCatching { RcAgentManager(envFactory()) { }.remove(n) }
-        worktrees.remove(n)?.let { gitFlow.rollbackWorktree(it) }
     }
 
     private fun fail(req: SessionStart, msg: String) = SessionStartResult(req.requestId, ok = false, error = msg)
@@ -105,7 +98,7 @@ class SessionLauncher(
         if (!RcAgentManager.isLinux()) return fail(req, "Linux only for now")
         if (req.agent !in RcAgents.SUPPORTED) return fail(req, "unknown agent")
         if (catalog.binaryOf(req.agent) == null) return fail(req, "agent not installed")
-        var dir = resolveDir(req.dir) ?: return fail(req, if (File(req.dir).isDirectory) "dir not under home" else "dir not found")
+        val dir = resolveDir(req.dir) ?: return fail(req, if (File(req.dir).isDirectory) "dir not under home" else "dir not found")
         if (!RcAgents.safeDir(dir)) return fail(req, "dir has unsupported characters")
         val model = req.model?.takeIf { it.isNotBlank() }
         if (model != null && !MODEL_RE.matches(model)) return fail(req, "model not supported")
@@ -131,27 +124,13 @@ class SessionLauncher(
             } ?: generateName(req.agent, dir, ::taken) ?: return fail(req, "could not allocate a name")
 
             claim.name = name // from here on, a failure removes exactly this name
-            if (req.newWorktree) {
-                // a fresh checkout on branch v77/<name>; the session runs THERE. Rolled back with the agent.
-                val wt = gitFlow.createSessionWorktree(dir, name).getOrElse { e ->
-                    claim.name = null
-                    return fail(req, e.message?.takeIf { it in WORKTREE_ERRORS || it.startsWith("worktree add failed") } ?: "worktree failed")
-                }
-                claim.worktree = wt
-                dir = wt.path
-                if (!RcAgents.safeDir(dir)) { gitFlow.rollbackWorktree(wt); claim.worktree = null; claim.name = null; return fail(req, "dir has unsupported characters") }
-            }
             val systemd = req.keepAlive && systemdAvailable(env)
             val ok = mgr.add(req.agent, name, dir, if (systemd) RcAgentManager.Mode.Systemd else RcAgentManager.Mode.Foreground, model = model, resume = resume)
             val cfg = mgr.load(name)
             if (!ok || cfg == null) return failedLaunch(mgr, claim, name, req)
             val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
             if (!up) return failedLaunch(mgr, claim, name, req)
-            claim.worktree?.let { worktrees[name] = it }
-            return SessionStartResult(
-                req.requestId, ok = true, sessionRef = "${cfg.socket}:${cfg.session}",
-                dir = claim.worktree?.path, branch = claim.worktree?.branch,
-            )
+            return SessionStartResult(req.requestId, ok = true, sessionRef = "${cfg.socket}:${cfg.session}")
         } finally {
             addLock.unlock()
         }
@@ -188,8 +167,6 @@ class SessionLauncher(
             throw InterruptedException("session start interrupted")
         }
         claim.name = null
-        claim.worktree?.let { gitFlow.rollbackWorktree(it) }
-        claim.worktree = null
         return fail(req, "launch failed")
     }
 
@@ -239,11 +216,6 @@ class SessionLauncher(
         const val SET_MODEL_TIMEOUT_MS = 10_000L
         private val MODEL_RE = Regex("[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]{0,127}")
         private val ID_RE = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
-        private val WORKTREE_ERRORS = setOf(
-            "not a git repository", "dir not under home", "worktree would be outside home", "worktree folder already exists",
-            "git is not installed on the computer", "repository folder name has unsupported characters", "invalid name",
-            "dir has unsupported characters",
-        )
         private val RESERVED_SOCKETS = setOf("claude", "agy", "default")
     }
 }

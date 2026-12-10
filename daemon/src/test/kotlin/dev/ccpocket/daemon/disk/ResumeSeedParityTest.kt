@@ -36,7 +36,6 @@ class ResumeSeedParityTest {
         val seed = assertNotNull(TranscriptScanner.resumeSeed(f), "$name: a readable transcript always seeds")
         val summary = TranscriptScanner.summarize(f)
         assertEquals(summary?.title, seed.title, "$name: title")
-        assertEquals(summary?.gitBranch, seed.gitBranch, "$name: gitBranch")
         assertEquals(TranscriptScanner.lastModel(f), seed.model, "$name: model")
         assertEquals(TranscriptScanner.lastContextTokens(f), seed.contextTokens, "$name: contextTokens")
     }
@@ -148,7 +147,6 @@ class ResumeSeedParityTest {
         assertNull(TranscriptScanner.summarize(f))
         val seed = assertNotNull(TranscriptScanner.resumeSeed(f))
         assertNull(seed.title)
-        assertNull(seed.gitBranch)
         assertEquals("claude-opus-4-8", seed.model)
         assertEquals(10L, seed.contextTokens)
     }

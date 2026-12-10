@@ -512,7 +512,7 @@ class ManagedSessionServiceTest {
         fun id(agent: AgentKind, i: Int) = (if (agent == AgentKind.CLAUDE) "a" else "b").repeat(120) + "%08d".format(i)
         fun rows(agent: AgentKind) = (0 until MANAGED_SESSIONS_MAX).map { i ->
             SessionSummary(
-                id(agent, i), control, control, Int.MAX_VALUE, cwd, Long.MAX_VALUE - i, "".repeat(5_000), "".repeat(5_000),
+                id(agent, i), control, control, Int.MAX_VALUE, cwd, Long.MAX_VALUE - i, "".repeat(5_000),
                 true, true, agent, "".repeat(5_000), "g".repeat(64), forkedFrom = id(agent, i + 1), rewindOf = id(agent, i + 2),
             )
         }

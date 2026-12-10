@@ -104,7 +104,6 @@ class DirectoryService(
                     // title known" signal, and an empty string would render as an empty row label.
                     title = session.title.takeIf { it.isNotBlank() },
                     executing = session.live,
-                    gitBranch = session.gitBranch,
                     agent = AgentKind.CODEX,
                 )
             }
@@ -120,7 +119,6 @@ class DirectoryService(
                 val transcript = externalById[live.sessionId]
                 live.copy(
                     title = live.title ?: transcript?.title,
-                    gitBranch = live.gitBranch ?: transcript?.gitBranch,
                 )
             }
             (authoritative + external.filterNot { probe -> authoritative.any { it.sessionId == probe.sessionId } })
@@ -153,10 +151,7 @@ class DirectoryService(
         // merge every external source; keys keep each source's raw spelling here — grouped canonically below
         val allExternal = HashMap<String, Long>()
         codex.forEach { (cwd, mtime) -> allExternal.merge(cwd, mtime, ::maxOf) }
-        // issue #281: a linked worktree row gets its "part of <repo>" caption. Read off the `.git` file,
-        // no git process — see WorktreeMarks. Display only: grouping and transcript attribution are
-        // untouched, because different checkouts are genuinely different cwds.
-        if (allExternal.isEmpty()) return dev.ccpocket.daemon.git.WorktreeMarks.stamp(claude.filter(::keep))
+        if (allExternal.isEmpty()) return claude.filter(::keep)
         val known = claude.mapTo(HashSet()) { ProjectPaths.canonicalKey(it.path) }
         // spelling variants of one dir collapse into a group; the group's mtime is its max
         val externalByKey = allExternal.entries.groupBy({ ProjectPaths.canonicalKey(it.key) }, { it.value })
@@ -194,9 +189,7 @@ class DirectoryService(
                     .distinct().sortedBy { it.ordinal },
             )
         }
-        return dev.ccpocket.daemon.git.WorktreeMarks.stamp(
-            (merged + externalOnly).filter(::keep).sortedByDescending { it.lastModified },
-        )
+        return (merged + externalOnly).filter(::keep).sortedByDescending { it.lastModified }
     }
 
     /** Directories with Claude history, newest-first, deduped per cwd. [liveNorm] = daemon conversations
@@ -222,7 +215,7 @@ class DirectoryService(
                 val daemonLive = liveNorm[ProjectPaths.canonicalKey(cwd)].orEmpty().map { s ->
                     if (s.agent == AgentKind.CLAUDE) {
                         val sum = runCatching { TranscriptScanner.summarize(newest.resolveSibling("${s.sessionId}.jsonl")) }.getOrNull()
-                        s.copy(title = sum?.title, gitBranch = sum?.gitBranch)
+                        s.copy(title = sum?.title)
                     } else s
                 }
                 // a claude OUTSIDE the daemon (terminal): only the newest transcript can identify it — the
@@ -238,7 +231,6 @@ class DirectoryService(
                                 it.sessionId,
                                 it.title,
                                 executing = now - mtime < ACTIVE_WINDOW_MS,
-                                gitBranch = it.gitBranch,
                                 executingAuthoritative = false,
                             )
                         }
@@ -257,7 +249,6 @@ class DirectoryService(
                     busy = ProjectPaths.canonicalKey(cwd) in busyCwds,
                     activeSessionId = first?.sessionId,
                     activeSessionTitle = first?.title,
-                    gitBranch = first?.gitBranch,
                     activeSessions = active,
                     sessionAgents = (listOf(AgentKind.CLAUDE) + active.map { it.agent })
                         .distinct().sortedBy { it.ordinal },
@@ -317,27 +308,14 @@ class DirectoryService(
         // BEFORE the cap, never after: one `node_modules` holds more names than [limit] allows, so a
         // filter applied to the truncated page would hand the browser 500 rows of exactly the noise it
         // asked to be spared and none of the project's own files.
-        val visible = if (filter == PATH_FILTER_SMART) smartVisible(target, all) else all
+        val visible = if (filter == PATH_FILTER_SMART) smartVisible(all) else all
         val sorted = visible.sortedWith(compareByDescending<PathEntry> { it.isDir }.thenBy { it.name.lowercase() })
         val cap = limit.coerceIn(1, 2_000)
         return sorted.take(cap) to (sorted.size > cap)
     }
 
-    /**
-     * The browser's view of one directory: no dot-prefixed entries, and nothing `.gitignore` excludes.
-     *
-     * The two rules are deliberately unequal. The dot rule is local and total — it needs no process and
-     * therefore always applies, which is what makes `.git` (and every editor's state directory) invisible
-     * even on a machine with no git at all. The gitignore rule is best-effort: [GitIgnoreProbe] answers
-     * null for a non-repository, a missing git, or a probe that took too long, and null means "show
-     * them" — a listing must never fail or stall over a nicety. Dots are dropped FIRST so the probe is
-     * handed the smaller batch (and never `.git` itself, which no `.gitignore` mentions).
-     */
-    private suspend fun smartVisible(dir: Path, all: List<PathEntry>): List<PathEntry> {
-        val visible = all.filterNot { it.name.startsWith(".") }
-        val ignored = dev.ccpocket.daemon.git.GitIgnoreProbe.ignored(dir, visible.map { it.name }) ?: return visible
-        return visible.filterNot { it.name in ignored }
-    }
+    /** The browser's view of one directory: no dot-prefixed entries (editor and tool state directories). */
+    private fun smartVisible(all: List<PathEntry>): List<PathEntry> = all.filterNot { it.name.startsWith(".") }
 
     /**
      * The machine's filesystem roots in native form ("/" on Unix; "C:\", "D:\" … on Windows) — the #176

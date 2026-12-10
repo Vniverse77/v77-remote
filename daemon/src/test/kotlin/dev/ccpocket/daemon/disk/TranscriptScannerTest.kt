@@ -36,7 +36,6 @@ class TranscriptScannerTest {
         assertEquals("My Title", s.title) // ai-title preferred over firstPrompt
         assertEquals("first real prompt", s.firstPrompt)
         assertEquals("/repo", s.cwd)
-        assertEquals("main", s.gitBranch)
         assertEquals("2.1.165", s.version)
     }
 
@@ -57,7 +56,6 @@ class TranscriptScannerTest {
         )
         val s = TranscriptScanner.summarize(f)!!
         assertEquals("/repo/.claude/worktrees/thing", s.cwd)
-        assertEquals("worktree-thing", s.gitBranch, "the branch after the move, not the one it started on")
         assertEquals("do the thing", s.firstPrompt, "everything else still reads as before")
         assertEquals(1, s.messageCount)
     }
@@ -113,7 +111,6 @@ class TranscriptScannerTest {
         // …and the workdir must not be lost with the user turn: a cwd="" row makes the app focus directory
         // "" on open — the sidebar grows a nameless "current" project group. First cwd-bearing record wins.
         assertEquals("/repo/proj", s.cwd)
-        assertEquals("main", s.gitBranch)
         assertEquals("2.1.165", s.version)
     }
 
