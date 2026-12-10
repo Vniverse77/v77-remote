@@ -163,7 +163,7 @@ class LanDirectConnectGateTest {
     fun an_unpaired_device_is_refused_the_same_way_in_local_mode() = assertUnpairedRefused(DirectConnectMode.LOCAL)
 
     @Test
-    fun a_paired_device_in_lan_mode_is_told_the_lan_address() = runBlocking {
+    fun a_paired_device_in_local_mode_is_told_the_loopback_address() = runBlocking {
         val f = Fixture(this, DirectConnectMode.LOCAL)
         val (ws, job) = f.connect()
         val initiator = E2ESession.initiator(f.device.privateRaw, f.device.publicRaw, f.identity.e2ePubRaw, ByteArray(0))
@@ -177,9 +177,9 @@ class LanDirectConnectGateTest {
         val plain = assertNotNull(session.open(Wire.payloadBody(sealed.data)))
         val info = assertNotNull(PocketJson.decodeFromString<Envelope>(plain.decodeToString()).body as? DaemonInfo)
 
-        val lanUrl = assertNotNull(info.lanUrl, "lan mode must advertise an address")
-        assertEquals("ws://192.168.7.20:8765/v1/ws", lanUrl)
-        assertFalse(InetAddress.getByName(URI(lanUrl).host).isLoopbackAddress, lanUrl)
+        val lanUrl = assertNotNull(info.lanUrl, "local mode advertises the same-machine address")
+        assertEquals("ws://127.0.0.1:8765/v1/ws", lanUrl)
+        assertTrue(InetAddress.getByName(URI(lanUrl).host).isLoopbackAddress, lanUrl)
 
         ws.hangUp()
         withTimeout(5_000) { job.join() }

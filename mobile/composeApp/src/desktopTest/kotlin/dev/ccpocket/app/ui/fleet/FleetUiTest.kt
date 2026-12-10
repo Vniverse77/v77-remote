@@ -139,7 +139,7 @@ class FleetUiTest {
         // the current binding says so in words too
         assertPresent(str(Res.string.fl_current))
         // real paths and tools stay literal
-        assertPresent("~/proj/app/pairlet", substring = true)
+        assertPresent("~/proj/app/demo-app", substring = true)
         assertPresent(str(Res.string.fl_pair_new))
     }
 

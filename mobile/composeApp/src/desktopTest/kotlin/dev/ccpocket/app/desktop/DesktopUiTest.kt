@@ -88,20 +88,20 @@ class DesktopUiTest {
     @Test
     fun seedGroupCollapseToggles() {
         val m = SeedDesktopModel()
-        assertTrue(!m.groupCollapsed("~/code/pairlet", "g-auth"))
-        m.setGroupCollapsed("~/code/pairlet", "g-auth", true)
-        assertTrue(m.groupCollapsed("~/code/pairlet", "g-auth"))
-        m.setGroupCollapsed("~/code/pairlet", "g-auth", false)
-        assertTrue(!m.groupCollapsed("~/code/pairlet", "g-auth"))
+        assertTrue(!m.groupCollapsed("~/code/demo-app", "g-auth"))
+        m.setGroupCollapsed("~/code/demo-app", "g-auth", true)
+        assertTrue(m.groupCollapsed("~/code/demo-app", "g-auth"))
+        m.setGroupCollapsed("~/code/demo-app", "g-auth", false)
+        assertTrue(!m.groupCollapsed("~/code/demo-app", "g-auth"))
     }
 
     @Test
     fun runningRowsDedupeAgainstRunningPins() {
         val m = SeedDesktopModel()
         assertEquals(3, m.running.size)
-        // pairlet is already represented by the running pin "Refactor auth module" — shown once, not twice
+        // demo-app is already represented by the running pin "Refactor auth module" — shown once, not twice
         assertEquals(2, m.runningVisible.size)
-        assertTrue(m.runningVisible.none { it.second.name == "pairlet" })
+        assertTrue(m.runningVisible.none { it.second.name == "demo-app" })
     }
 
 
@@ -156,7 +156,7 @@ class DesktopUiTest {
         waitForIdle()
         assertPresent(str(Res.string.palette_placeholder))                // placeholder
         assertPresent(str(Res.string.palette_switch_to, "mac-studio"))    // machine verbs lead the blank-query list
-        assertPresent("pairlet")                           // a project row
+        assertPresent("demo-app")                           // a project row
         // sessions sit below the lazy viewport on a blank query (machine verbs push them down) —
         // filtering brings one into view, which is also the real usage path
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("parser")

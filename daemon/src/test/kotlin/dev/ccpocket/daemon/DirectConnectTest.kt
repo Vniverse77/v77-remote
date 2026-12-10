@@ -95,14 +95,14 @@ class DirectConnectTest {
 
     @Test
     fun status_reports_a_failed_bind_and_a_change_waiting_for_restart() {
-        val lines = DirectConnect.statusLines(running("local", "127.0.0.1", listening = false), DirectConnectMode.LOCAL, daemonUp = true, osName = "Linux")
+        val lines = DirectConnect.statusLines(running("local", "127.0.0.1", listening = false), DirectConnectMode.TAILSCALE, daemonUp = true, osName = "Linux")
         assertTrue("could not listen on 127.0.0.1:8765" in lines[0], lines.toString())
-        assertTrue(lines.any { "configured: local — restart the daemon to apply: systemctl --user restart v77-remote-daemon" in it }, lines.toString())
+        assertTrue(lines.any { "configured: tailscale — restart the daemon to apply: systemctl --user restart v77-remote-daemon" in it }, lines.toString())
     }
 
     @Test
     fun status_says_when_the_command_line_overrides_the_setting() {
-        val lines = DirectConnect.statusLines(running("local", "127.0.0.1", url = "ws://127.0.0.1:8765/v1/ws", fromFlag = true), DirectConnectMode.LOCAL, daemonUp = true)
+        val lines = DirectConnect.statusLines(running("local", "127.0.0.1", url = "ws://127.0.0.1:8765/v1/ws", fromFlag = true), DirectConnectMode.TAILSCALE, daemonUp = true)
         assertTrue(lines.any { "--direct-bind" in it && "ignored" in it }, lines.toString())
         assertFalse(lines.any { "restart the daemon" in it }, "a restart would not change a flag-set bind")
     }
