@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>V77 Remote – Claude Code on your Linux box, from your phone</title>
-<meta name="description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Tailscale only, no hosted relay, no telemetry. MIT, a fork of Pairlet. Prototype.">
+<title>V77 Remote – Drive your Linux coding agents from phone, desktop, or browser</title>
+<meta name="description" content="Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or web browser. No telemetry. No cloud. No account. Tailscale + optional direct LAN. MIT.">
 <meta name="theme-color" content="#050d26">
 <link rel="canonical" href="https://v77remote.vniverse77.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="V77 Remote">
-<meta property="og:description" content="Drive Claude Code and Codex on your Linux machine from your Android phone. Prototype fork of Pairlet. Tailscale only, no hosted relay.">
+<meta property="og:title" content="V77 Remote 0.4.0">
+<meta property="og:description" content="No telemetry. No cloud. No account. Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser over Tailscale or LAN.">
 <meta property="og:url" content="https://v77remote.vniverse77.com/">
 <meta property="og:image" content="https://v77remote.vniverse77.com/og.png">
-<meta property="og:image:alt" content="V77 Remote: a phone connected directly to a Linux machine over your own Tailscale network.">
+<meta property="og:image:alt" content="V77 Remote: Android, desktop and browser clients connected directly to a Linux machine over your own Tailscale network.">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,7 +27,11 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="./"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28">V77<span>/</span>Remote</a>
-    <a class="link" href="https://github.com/Vniverse77/v77-remote">GitHub</a>
+    <nav class="nav" aria-label="Primary">
+      <a class="link" href="#install">Install</a>
+      <a class="link" href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0">v0.4.0</a>
+      <a class="link" href="https://github.com/Vniverse77/v77-remote">GitHub</a>
+    </nav>
   </header>
 </div>
 
@@ -35,19 +39,27 @@
   <div class="wrap">
     <section class="hero">
       <div>
+        <p class="pledge">No telemetry. No cloud. No account.</p>
         <h1>V77 Remote</h1>
-        <p class="sub">Drive Claude&nbsp;Code, Codex and Antigravity on your Linux machine from your Android phone.</p>
-        <p class="lede">Runs over your own Tailscale network, with nothing in between.</p>
+        <p class="sub">Drive Claude&nbsp;Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or browser.</p>
+        <p class="lede">End-to-end encrypted over your own Tailscale network or local LAN, with nothing hosted in between.</p>
         <div class="actions">
-          <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.3.8/v77-remote-0.3.8-android.apk">Download APK v0.3.8</a>
-          <a class="textlink" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.3.9/v77-remote-daemon-v0.3.9-linux-x86_64.tar.gz">Linux daemon v0.3.8</a>
-          <a class="textlink" href="https://github.com/Vniverse77/v77-remote">View on GitHub</a>
-          <p class="lede">Version 0.3.9. <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.3.9">All releases</a></p>
+          <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-0.4.0-android.apk">Download APK v0.4.0</a>
+          <a class="btn btn-secondary" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.AppImage">Desktop AppImage</a>
+        </div>
+        <div class="dl-row" aria-label="Linux packages and release files">
+          <span>Linux v0.4.0:</span>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.deb">.deb</a>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.rpm">.rpm</a>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz">daemon .tar.gz</a>
+          <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR</a>
+          <a href="https://github.com/Vniverse77/v77-remote/pkgs/container/v77-remote">Docker</a>
+          <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0">All downloads</a>
         </div>
       </div>
       <figure class="diagram" style="margin:0">
         <svg class="line" viewBox="0 0 320 120" width="320" height="120" role="img" aria-labelledby="dt">
-          <title id="dt">A phone connected directly to a Linux machine through a Tailscale tunnel, with no relay server in between.</title>
+          <title id="dt">Your phone, desktop or browser connected directly to your Linux machine over LAN or Tailscale, with no hosted relay in between.</title>
           <rect class="stroke dev" x="12" y="28" width="40" height="64" rx="5"/>
           <line class="stroke" x1="26" y1="82" x2="38" y2="82"/>
           <rect class="stroke dev" x="244" y="32" width="64" height="48" rx="3"/>
@@ -56,73 +68,74 @@
           <line class="stroke dim" x1="64" y1="60" x2="232" y2="60" stroke-dasharray="3 6"/>
           <g class="pkt" style="--run:150px"><rect x="64" y="56" width="8" height="8"/></g>
           <g class="pkt b" style="--run:150px"><rect x="74" y="56" width="8" height="8"/></g>
-          <text aria-hidden="true" x="148" y="46" text-anchor="middle">tailnet</text>
+          <text aria-hidden="true" x="148" y="46" text-anchor="middle">lan / tailnet</text>
           <text aria-hidden="true" x="148" y="84" text-anchor="middle">end-to-end encrypted</text>
-          <text aria-hidden="true" x="32" y="112" text-anchor="middle">phone</text>
+          <text aria-hidden="true" x="32" y="112" text-anchor="middle">client</text>
           <text aria-hidden="true" x="276" y="112" text-anchor="middle">linux</text>
         </svg>
-        <figcaption>No hosted relay: traffic stays inside your tailnet.</figcaption>
+        <figcaption>No hosted relay: direct LAN or Tailscale tunnel with end-to-end encryption.</figcaption>
       </figure>
     </section>
   </div>
 
   <div class="status">
-    <div class="wrap"><p><strong>Prototype</strong> &mdash; The APK is debug-signed and there are no push notifications yet. Antigravity support is a preview.</p></div>
+    <div class="wrap"><p><strong>v0.4.0</strong> &mdash; No telemetry. No cloud. No account. Release-signed Android APK, Linux desktop app, built-in browser Web UI, and reliable local Android background notifications.</p></div>
   </div>
 
   <div class="wrap">
     <section class="block" aria-labelledby="fork">
       <div class="split">
         <div>
-          <h2 id="fork">A fork of Pairlet</h2>
-          <p style="margin-top:24px">V77 Remote builds on <a href="https://github.com/heypandax/pairlet">heypandax/pairlet</a> (MIT). The remote-control idea, the protocol and the app are their work. Thank you.</p>
-          <p>The fork is a prototype. Items marked &ldquo;in development&rdquo; are planned and not shipped yet. We are changing the parts we needed for a private, Linux-and-Android setup.</p>
+          <h2 id="fork">Built for private self-hosted control</h2>
+          <p style="margin-top:24px">V77 Remote started as a fork of <a href="https://github.com/heypandax/pairlet">heypandax/pairlet</a> (MIT). The core remote-control protocol and foundation are their work. Thank you.</p>
+          <p>We stripped every cloud dependency, telemetry SDK, and git bloat to keep a fast, focused bridge between your devices and the coding agents already running on your own Linux box.</p>
         </div>
         <div>
-          <h3 style="margin-bottom:16px">What we do differently</h3>
+          <h3 style="margin-bottom:16px">What makes V77 Remote different</h3>
           <ul class="diff">
-            <li><b>Tailscale only</b><span>No hosted relay. Traffic stays inside your tailnet and keeps Pairlet&rsquo;s end-to-end encryption.</span></li>
-            <li><b>Antigravity (agy)<span class="soon">preview</span></b><span>Gemini model picker. Only prompts you type; nothing is re-sent automatically.</span></li>
-            <li><b>No telemetry</b><span>No Firebase, no Sentry, no analytics.</span></li>
+            <li><b>No telemetry. No cloud. No account.</b><span>Zero Firebase, Sentry, or analytics. No login servers. Android credentials stay in Keystore-encrypted storage with cloud backup off.</span></li>
+            <li><b>Auto route: LAN &rarr; Tailscale</b><span>Optional direct LAN listener for instant home speed, falling back smoothly to your own Tailscale network—never a hosted relay.</span></li>
+            <li><b>Android, Linux desktop &amp; browser</b><span>Use the signed Android APK, native Linux desktop app (.deb, .rpm, AppImage, AUR), or the daemon&rsquo;s built-in Web UI at <code>:18767</code>.</span></li>
+            <li><b>Focused bridge (no Git UI)</b><span>No redundant source-control panels or worktree clutter—your coding agents already handle git directly.</span></li>
+            <li><b>English, Turkish &amp; Turkmen</b><span>Full UI localization in EN, TR, and TK only.</span></li>
             <li><b>No silent auto-update</b><span>You decide when to upgrade.</span></li>
-            <li><b>Linux and Android</b><span>Other platforms are not the focus.</span></li>
-            <li><b>Blue V77 theme</b><span>Same app, new colours.</span></li>
           </ul>
         </div>
       </div>
     </section>
 
     <section class="block" aria-labelledby="feat">
-      <h2 id="feat">What you get</h2>
-      <p class="note" style="margin-top:16px">Inherited from Pairlet.</p>
+      <h2 id="feat">New &amp; core in v0.4.0</h2>
+      <p class="note" style="margin-top:16px">Everything runs locally on your machine and stays end-to-end encrypted.</p>
       <ul class="feat">
-        <li>Live streaming output</li>
-        <li>Approve tool calls from the phone</li>
-        <li>Diffs</li>
-        <li>Model and effort switching</li>
-        <li>Image attachments</li>
-        <li>Usage and quota panel<small>Claude and Codex</small></li>
+        <li>Start agent sessions from the app<small>Pick Claude Code, Codex, Antigravity or Grok, model, and project folder</small></li>
+        <li>Imported history &amp; resume guard<small>Read past Claude Code &amp; Codex threads; blocks double-writes on live sessions</small></li>
+        <li>Reliable local Android notifications<small>Approval &amp; agent-question alerts survive process restarts without FCM</small></li>
+        <li>Tailscale first-run wizard<small>Read-only status check and setup commands—never runs privileged commands</small></li>
+        <li>Model, effort &amp; permission switching<small>Live streaming output, inline diffs, and one-tap tool approvals</small></li>
+        <li>Built-in Web UI &amp; Docker images<small>CSP-hardened browser client on <code>:18767</code> plus multi-arch GHCR images</small></li>
       </ul>
     </section>
 
     <section class="block" aria-labelledby="install">
-      <h2 id="install">Install in three steps</h2>
+      <h2 id="install">Install v0.4.0 in three steps</h2>
       <ol class="steps">
         <li><div>
-          <h3>Join the same tailnet</h3>
-          <p>Install Tailscale on your phone and on your Linux machine, and sign in to the same tailnet.</p>
+          <h3>Join the same Tailscale network</h3>
+          <p>Install Tailscale on your Linux machine and your phone or laptop, and sign in to the same tailnet. On a trusted home LAN, pass <code>--lan-direct</code> to enable automatic LAN-first routing.</p>
         </div></li>
         <li><div>
           <h3>Install the daemon on Linux</h3>
-          <p>Download the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.3.9/v77-remote-daemon-v0.3.9-linux-x86_64.tar.gz">Linux tarball v0.3.8</a> (no Java needed), extract it, then install the service and pair:</p>
-          <pre tabindex="0"><code>tar -xzf v77-remote-daemon-*-linux-x86_64.tar.gz
-cd v77-remote-daemon-*-linux-x86_64
-bin/v77-remote service-install --apply
+          <p>Install via <a href="https://aur.archlinux.org/packages/v77-remote-bin">AUR (<code>v77-remote-bin</code>)</a>, <a href="https://github.com/Vniverse77/v77-remote/pkgs/container/v77-remote">Docker</a>, or the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz">Linux x86_64 tarball v0.4.0</a> (bundled Java runtime), then run the guided setup:</p>
+          <pre tabindex="0"><code>tar -xzf v77-remote-daemon-v0.4.0-linux-x86_64.tar.gz
+cd v77-remote-daemon-v0.4.0-linux-x86_64
+bin/v77-remote setup
 bin/v77-remote pair</code></pre>
         </div></li>
         <li><div>
-          <h3>Install the APK on Android</h3>
-          <p>Get the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.3.8/v77-remote-0.3.8-android.apk">signed APK v0.3.8</a>, open it and scan the QR code shown by <code>pair</code>. If you have the debug build, uninstall it first, then pair again.</p>
+          <h3>Connect from Android, Desktop, or Browser</h3>
+          <p>Install the <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-0.4.0-android.apk">release-signed Android APK v0.4.0</a>, install the Linux desktop app (<a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.deb">.deb</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.rpm">.rpm</a>, <a href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.0/v77-remote-desktop-0.4.0-linux-x86_64.AppImage">AppImage</a>, or AUR <code>v77-remote-desktop-bin</code>), or open <code>http://&lt;tailscale-ip&gt;:18767</code> in any browser and pair with the 6-digit code.</p>
+          <p class="pkgnote">Verify APK signature SHA-256: <code>41:37:ED:76:1E:E9:95:64:8A:68:85:41:92:DD:E2:E3:13:84:AF:8E:15:11:F4:63:98:82:1F:5E:B0:97:98:46</code></p>
         </div></li>
       </ol>
     </section>
@@ -131,8 +144,8 @@ bin/v77-remote pair</code></pre>
 
 <div class="wrap">
   <footer>
-    <p>MIT licence. Based on <a href="https://github.com/heypandax/pairlet">Pairlet</a> by its authors; thank you.</p>
-    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a></p>
+    <p>MIT licence. No telemetry. No cloud. No account. Based on <a href="https://github.com/heypandax/pairlet">Pairlet</a> by its authors; thank you.</p>
+    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a> &middot; <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.0">v0.4.0 Release</a></p>
   </footer>
 </div>
 </body>
