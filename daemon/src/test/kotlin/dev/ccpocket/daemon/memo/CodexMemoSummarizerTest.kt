@@ -81,7 +81,7 @@ class CodexMemoSummarizerTest {
     )
 
     private fun answer(
-        title: String = "优化移动端构建与文档",
+        title: String = "Improve mobile build and docs",
         todos: JsonArray = buildJsonArray {
             add(buildJsonObject { put("text", "检查 mobile build 失败的原因。"); put("suggested_target", JsonNull) })
             add(buildJsonObject { put("text", "补充 README 中的本地启动步骤。"); put("suggested_target", "cc-pocket") })
@@ -189,7 +189,7 @@ class CodexMemoSummarizerTest {
     fun out_json_goes_through_the_shared_contract() {
         val r = assertIs<MemoSummaryResult.Ok>(run(summarizer()))
         assertEquals(MemoOrganizerContract.RESULT_SCHEMA_VERSION, r.result.schemaVersion)
-        assertEquals("优化移动端构建与文档", r.result.title)
+        assertEquals("Improve mobile build and docs", r.result.title)
         assertEquals(
             listOf(
                 VoiceMemoTodoSuggestion("检查 mobile build 失败的原因。", null),

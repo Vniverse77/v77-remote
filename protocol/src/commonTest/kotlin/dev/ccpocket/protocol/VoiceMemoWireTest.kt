@@ -53,7 +53,7 @@ class VoiceMemoWireTest {
     )
 
     private fun result(todos: Int = 3) = VoiceMemoResult(
-        title = "出门想到的三件事", summary = "整理了三件事。",
+        title = "Three things on my way out", summary = "整理了三件事。",
         todos = List(todos) { VoiceMemoTodoSuggestion("待办 $it") }, language = "zh",
     )
 

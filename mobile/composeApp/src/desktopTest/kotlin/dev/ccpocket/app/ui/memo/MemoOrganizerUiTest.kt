@@ -206,7 +206,7 @@ class MemoOrganizerUiTest {
             )
             assertTrue(has(MemoFx.RAW_TRANSCRIPT), "the transcript is open by default")
             assertTrue(has(str(Res.string.memo_no_todos_raw)))
-            assertTrue(has("嗯，出门前想到三件事"), "the title field shows the transcript's first sentence as its placeholder")
+            assertTrue(has("Um, three things before leaving"), "the title field shows the transcript's first sentence as its placeholder")
             assertEquals(0, buttonCount(str(Res.string.memo_organize_with, "Claude")) + buttonCount(str(Res.string.memo_organize_with, "Codex")))
             assertFalse(has(str(Res.string.memo_summary).uppercase()), "no summary block")
 

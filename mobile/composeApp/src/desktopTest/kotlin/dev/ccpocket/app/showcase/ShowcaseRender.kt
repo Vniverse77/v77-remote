@@ -128,9 +128,9 @@ class ShowcaseRender {
     private fun tool(name: String, preview: String) =
         ToolEvent(convo, seq++, ToolPhase.START, name, preview)
 
-    private val userAsk = "给首页加暗色模式，先问我配色基调，改完自己 commit"
+    private val userAsk = "Add dark mode to the home page, ask me about the palette first, commit when done"
 
-    /** Codex 后端的 live 帧 — 与 [live] 相同的会话身份，但 agent/model 换成 Codex（青色标识）。 */
+    /** Codex backend live frame: same session identity as [live], but agent/model switched to Codex (teal badge). */
     private fun liveCodex(executing: Boolean) = SessionLive(
         convoId = convo, workdir = DemoData.LIVE_DIR, sessionId = DemoData.LIVE_SESSION_ID,
         mode = PermissionMode.DEFAULT, executing = executing,
@@ -138,9 +138,9 @@ class ShowcaseRender {
     )
 
     private fun shows(): List<Show> {
-        // permtimeout 的剧本状态：PermissionSheet 的读秒由内部 LaunchedEffect+delay 自跑（离屏渲染下
-        // 不确定），所以由 Beat 换 askId + 递减 timeoutSec 来重置内部 remember(askId) 驱动读秒数字；
-        // ≤5s 数字/环翻红，最后 timedOutSignal（daemon 权威信号，同 PermissionTimeoutTest）翻终态。
+        // permtimeout script state: PermissionSheet's countdown runs on an internal LaunchedEffect+delay (not
+        // deterministic off-screen), so a Beat swaps askId + decrements timeoutSec to reset the internal remember(askId);
+        // at <=5s the digits/ring turn red, and the final timedOutSignal (daemon-authoritative, as in PermissionTimeoutTest) flips the end state.
         fun permAskAt(sec: Int) = PermissionAsk(
             convoId = convo, askId = "perm-$sec", tool = "Bash",
             inputPreview = "git push --force origin main",
@@ -149,50 +149,50 @@ class ShowcaseRender {
         val permAsk = mutableStateOf(permAskAt(12))
         val permTimedOut = mutableStateOf(false)
 
-        // backend 的剧本状态：StartSessionModeSheet 的选中 agent 是内部 remember——用 key() 重建来切换
+        // backend script state: StartSessionModeSheet's selected agent is an internal remember, so key() rebuilds it to switch
         val backendAgent = mutableStateOf(AgentKind.CLAUDE)
 
-        // backfill 的口播素材：断网前流出的前缀 + 补齐帧一次续上的正文
-        val bfAsk = "把这次重构整理成迁移文档，写到 docs/migration.md"
-        val bfA = "好，我来整理迁移文档。先扫一遍这次的提交记录，"
-        val bfB = "把破坏性变更单独列出来。"
-        val bfRest = "\n\n文档分三部分：\n\n1. 前置条件与版本要求\n2. 破坏性变更清单（3 处，含改法示例）\n3. 回滚步骤\n\n已写入 docs/migration.md，共 148 行。"
+        // backfill narration material: the prefix streamed before the drop + the body the catch-up frame continues with
+        val bfAsk = "Turn this refactor into a migration doc, write it to docs/migration.md"
+        val bfA = "Sure, I will write the migration doc. First a pass over this refactor's commits, "
+        val bfB = "then list the breaking changes separately."
+        val bfRest = "\n\nThe doc has three parts:\n\n1. Prerequisites and versions\n2. Breaking changes (3 items, with fix examples)\n3. Rollback steps\n\nWritten to docs/migration.md, 148 lines."
 
         return listOf(
 
-        // ① 会话列表 + live 会话（「手机接管」的画面底）
+        // 1. session list + live session (the backdrop of 'take over from your phone')
         Show("sessions", 5200, beats = listOf(
             Beat(0) { receiveForTest(Sessions(DemoData.LIVE_DIR, DemoData.sessions(DemoData.LIVE_DIR))) },
         )) { repo -> SessionsScreen(repo) },
 
-        // ② 流式干活：思考 → 输出 → 工具调用（「实时看它写代码」）
+        // 2. streaming work: thinking -> output -> tool call ('watch it write code live')
         Show("stream", 7000, beats = listOf(
             Beat(0) {
                 receiveForTest(live(executing = true))
                 receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, userAsk))))
             },
-            Beat(500) { receiveForTest(think("先读现有的 token 结构，规划暗色色板，再决定切换入口放哪。")) },
-            Beat(1600) { receiveForTest(text("我来给首页加暗色模式。先把颜色抽成 token，")) },
-            Beat(2400) { receiveForTest(text("再接上系统主题跟随。")) },
+            Beat(500) { receiveForTest(think("Read the existing token structure, plan the dark palette, then decide where the toggle goes.")) },
+            Beat(1600) { receiveForTest(text("I will add dark mode to the home page. First extract the colors into tokens, ")) },
+            Beat(2400) { receiveForTest(text("then follow the system theme.")) },
             Beat(3100) { receiveForTest(tool("Read", "src/styles/tokens.css")) },
             Beat(3900) { receiveForTest(tool("Edit", "src/styles/tokens.css  +38 −6")) },
-            Beat(4700) { receiveForTest(text("token 抽好了，正在给首页接切换入口……")) },
+            Beat(4700) { receiveForTest(text("Tokens are ready, wiring the toggle into the home page...")) },
         )) { repo -> ChatScreen(repo) },
 
-        // ③ AskUserQuestion 提问卡（「它问，我点」）— 独立卡片，无弹层依赖
+        // 3. AskUserQuestion card ('it asks, I tap'): standalone card, no overlay dependency
         Show("askq", 5600, beats = emptyList()) { _ ->
             Box(Modifier.fillMaxSize().background(Tok.base).padding(14.dp), contentAlignment = Alignment.Center) {
                 QuestionCard(
                     ask = PermissionAsk(
                         convoId = convo, askId = "ask-q1", tool = "AskUserQuestion",
-                        inputPreview = "", title = "Claude 想确认一下", neverRemember = true,
+                        inputPreview = "", title = "Claude wants to check something", neverRemember = true,
                         questions = listOf(
                             AskQuestion(
-                                question = "暗色模式用哪套配色基调？", header = "配色",
+                                question = "Which palette should dark mode use?", header = "Palette",
                                 options = listOf(
-                                    AskOption("暖调近黑", "官网同款 · #0E0F11"),
-                                    AskOption("石墨蓝灰", "冷调，更中性"),
-                                    AskOption("纯黑 OLED", "省电，对比最硬"),
+                                    AskOption("Warm near-black", "Same as the website · #0E0F11"),
+                                    AskOption("Graphite blue-grey", "Cool, more neutral"),
+                                    AskOption("Pure black OLED", "Saves power, hardest contrast"),
                                 ),
                             ),
                         ),
@@ -202,19 +202,19 @@ class ShowcaseRender {
             }
         },
 
-        // ④ 完成态：commit 工具 + TurnDone 落章（「干完了」）
+        // 4. done state: commit tool + TurnDone chapter ('it is finished')
         Show("done", 5600, beats = listOf(
             Beat(0) {
                 receiveForTest(live(executing = true))
                 receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, userAsk))))
-                receiveForTest(text("暗色模式完成：token 抽离、系统跟随、对比度用例全过。"))
+                receiveForTest(text("Dark mode done: tokens extracted, system theme followed, contrast cases all pass."))
             },
-            Beat(700) { receiveForTest(text("按约定，我自己提交了：")) },
+            Beat(700) { receiveForTest(text("As agreed, I committed it myself:")) },
             Beat(1500) { receiveForTest(tool("Bash", "git commit -m \"feat: dark mode with system-follow\"")) },
             Beat(2600) { receiveForTest(TurnDone(convo, usage = TokenUsage(inputTokens = 48_213, outputTokens = 6_402))) },
         )) { repo -> ChatScreen(repo) },
 
-        // ⑤ 行级 diff 查看器（「改动一目了然」）
+        // 5. line diff viewer ('every change at a glance')
         Show("diff", 5600, beats = listOf(
             Beat(0) {
                 changedFiles.add(ChangedFile("src/styles/tokens.css", op = "edit", adds = 38, dels = 6))
@@ -239,7 +239,7 @@ class ShowcaseRender {
             },
         )) { repo -> FileViewerScreen(repo, onBack = {}) },
 
-        // ⑥ 用量页：今日小时柱 + 30 天热力（「看清花了多少」）
+        // 6. usage page: hourly bars today + 30-day heatmap ('see what it cost')
         Show("usage", 6000, beats = listOf(
             Beat(250) {
                 val hours = listOf(8, 6, 5, 4, 4, 7, 13, 24, 40, 54, 62, 68, 58, 66, 94, 76, 68, 55, 44, 36, 30, 22, 16, 10)
@@ -264,7 +264,7 @@ class ShowcaseRender {
             },
         )) { repo -> UsageScreen(repo, onBack = {}) },
 
-        // ⑦ 授权超时：倒计时读秒（12→4，末段翻红）→ daemon 权威超时信号翻「已自动拒绝」红色终态
+        // 7. approval timeout: countdown (12->4, red at the end) -> daemon-authoritative timeout signal flips to the red 'auto-denied' end state
         Show("permtimeout", 6400, beats = listOf(
             Beat(1000) { permAsk.value = permAskAt(9) },
             Beat(1800) { permAsk.value = permAskAt(7) },
@@ -282,12 +282,12 @@ class ShowcaseRender {
             }
         },
 
-        // ⑧ 新建会话二选一：CLAUDE/CODEX agent 卡片 + 各自的模式/预设列表，中段切到 CODEX
+        // 8. new session, pick one of two: CLAUDE/CODEX agent cards + their mode/preset lists, switching to CODEX mid-way
         Show("backend", 6000, beats = listOf(
             Beat(3000) { backendAgent.value = AgentKind.CODEX },
         )) { _ ->
             Box(Modifier.fillMaxSize().background(Tok.base)) {
-                key(backendAgent.value) { // 选中 agent 是 sheet 内部 remember——换 key 重建即切换选中态
+                key(backendAgent.value) { // the selected agent is a remember inside the sheet: rebuilding with a new key switches the selection
                     StartSessionModeSheet(
                         workdir = DemoData.LIVE_DIR, agent = backendAgent.value,
                         onPick = { _, _, _, _, _ -> }, onDismiss = {},
@@ -296,49 +296,49 @@ class ShowcaseRender {
             }
         },
 
-        // ⑨ Codex 流式干活：同 stream 的节奏，但 agent/model 是 Codex（青色标识）
+        // 9. Codex streaming work: same rhythm as the stream, but agent/model is Codex (teal badge)
         Show("codexstream", 7000, beats = listOf(
             Beat(0) {
                 receiveForTest(liveCodex(executing = true))
-                receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, "把接口限流从 IP 维度改成用户维度，改完补上单测"))))
+                receiveForTest(ConvoHistory(convo, listOf(HistoryMessage(ChatRole.USER, "Change the API rate limit from per-IP to per-user, add unit tests when done"))))
             },
-            Beat(500) { receiveForTest(think("先看现有限流中间件的键是怎么取的，再决定改动面。")) },
-            Beat(1600) { receiveForTest(text("我把限流键从 IP 换成用户 ID，")) },
-            Beat(2400) { receiveForTest(text("原来的 IP 限流保留作为未登录请求的兜底。")) },
+            Beat(500) { receiveForTest(think("Look at how the rate-limit middleware builds its key, then decide the scope.")) },
+            Beat(1600) { receiveForTest(text("I am switching the rate-limit key from IP to user ID, ")) },
+            Beat(2400) { receiveForTest(text("and keeping the IP limit as a fallback for signed-out requests.")) },
             Beat(3100) { receiveForTest(tool("Read", "server/middleware/rateLimit.ts")) },
             Beat(3900) { receiveForTest(tool("Edit", "server/middleware/rateLimit.ts  +24 −8")) },
-            Beat(4700) { receiveForTest(text("改好了，正在补按用户维度的限流单测……")) },
+            Beat(4700) { receiveForTest(text("Done, adding the per-user rate-limit tests...")) },
         )) { repo -> ChatScreen(repo) },
 
-        // ⑩ 子 Agent 卡片：执行中 / 已完成 / 失败 三种状态竖排（SubagentCard 直渲，无弹层依赖）
+        // 10. sub-agent cards: running / done / failed stacked vertically (SubagentCard rendered directly, no overlay dependency)
         Show("subagents", 5600, beats = emptyList()) { _ ->
             Column(
                 Modifier.fillMaxSize().background(Tok.base).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 SubagentCard(ChatItem.Tool(
-                    tool = "Explore", preview = "定位换网后偶发重连卡死的根因",
+                    tool = "Explore", preview = "Find the root cause of the occasional reconnect hang after a network change",
                     taskId = "sa-run", childCount = 7, lastChild = "Grep(reconnect)",
                 ))
                 SubagentCard(ChatItem.Tool(
-                    tool = "Agent", preview = "补全断线重连的回归测试",
+                    tool = "Agent", preview = "Complete the reconnect regression tests",
                     taskId = "sa-ok", ok = true, childCount = 12,
-                    output = "根因是心跳链路缺写超时。已补 3 个回归用例，全部通过。",
+                    output = "Root cause: the heartbeat path had no write timeout. Added 3 regression cases, all pass.",
                 ))
                 SubagentCard(ChatItem.Tool(
-                    tool = "Agent", preview = "升级依赖并跑全量测试",
+                    tool = "Agent", preview = "Upgrade dependencies and run the full test suite",
                     taskId = "sa-err", ok = false,
-                    output = "构建失败：3 个用例超时，已回滚依赖升级",
+                    output = "Build failed: 3 cases timed out, dependency upgrade rolled back",
                 ))
             }
         },
 
-        // ⑪ 多机总览：Demo fleet（四机 · 3 online · 2 waiting）——总览态，不演跨机批准
+        // 11. multi-machine overview: demo fleet (four machines, 3 online, 2 waiting), overview state, no cross-machine approval
         Show("fleet", 5600, beats = listOf(
             Beat(0) { demoMode.value = true },
         )) { repo -> FleetHomeScreen(repo, onBack = {}, onOpenInbox = {}) },
 
-        // ⑬ 断线补齐：流出两句 → 中段静止（模拟断网）→ ConvoHistory 一次把漏掉的正文续上（TranscriptMerge）
+        // 13. backfill after a drop: two sentences stream -> still mid-way (simulated offline) -> ConvoHistory continues the missed body in one go (TranscriptMerge)
         Show("backfill", 8000, beats = listOf(
             Beat(0) {
                 receiveForTest(live(executing = true))
@@ -346,25 +346,25 @@ class ShowcaseRender {
             },
             Beat(600) { receiveForTest(text(bfA)) },
             Beat(1400) { receiveForTest(text(bfB)) },
-            // 1400→4800 无新帧：断网静止段
+            // 1400->4800 no new frames: the offline pause
             Beat(4800) {
                 receiveForTest(ConvoHistory(convo, listOf(
                     HistoryMessage(ChatRole.USER, bfAsk),
                     HistoryMessage(ChatRole.ASSISTANT, bfA + bfB + bfRest),
                     HistoryMessage(ChatRole.TOOL, "docs/migration.md", tool = "Write"),
-                    HistoryMessage(ChatRole.ASSISTANT, "需要我顺手把 CHANGELOG 也更新一版吗？"),
+                    HistoryMessage(ChatRole.ASSISTANT, "Want me to update the CHANGELOG too while I am at it?"),
                 )))
             },
             Beat(6400) { receiveForTest(TurnDone(convo, usage = TokenUsage(inputTokens = 32_408, outputTokens = 4_117))) },
         )) { repo -> ChatScreen(repo) },
 
-        // ⑭ 模型选择：真实 opus/sonnet/haiku 别名 + 上下文窗 pill + 自定义模型 id 入口；中段选中态移到 Fable
+        // 14. model picker: real opus/sonnet/haiku aliases + context window pill + custom model id entry; selection moves to Fable mid-way
         Show("modelpicker", 6000, beats = listOf(
             Beat(0) { model.value = "claude-sonnet-4-5"; sessionAgent.value = AgentKind.CLAUDE },
-            Beat(3200) { model.value = "claude-fable-5" }, // 选中 ✓ 全由 repo.model 派生，改状态即移动
+            Beat(3200) { model.value = "claude-fable-5" }, // the selected check is derived from repo.model, so changing the state moves it
         )) { repo ->
             Box(Modifier.fillMaxSize().background(Tok.base)) {
-                Column( // ModelPicker 是 sheet 的内容层：按 PocketSheet 的壳手工铺底（QuestionCard 先例）
+                Column( // ModelPicker is the sheet's content layer: laid out by hand in PocketSheet's shell (QuestionCard precedent)
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                         .background(Tok.raised).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 26.dp),
@@ -706,12 +706,12 @@ class ShowcaseRender {
     )
 
     private fun loopScript(lang: String): LoopScript = if (lang == "zh") LoopScript(
-        prompt = "relay 的重连回路补稳一下，改完跑一遍协议测试。",
-        thinking = "先看重连的计时器挂在哪个 scope 上——socket 一关它大概就跟着没了。",
-        say1 = "重试的计时器和 socket 同一个 scope，socket 一关就被取消。我把它挪到独立 scope，",
-        say2 = "退避重连再加一道守卫，关闭的 socket 杀不掉它。",
-        done1 = "守卫加好了：socket 关闭不再连坐取消重连。",
-        done2 = "协议测试全过。改动在 relay/src/net/WsClient.kt。",
+        prompt = "Harden the relay reconnect loop, then run the protocol tests.",
+        thinking = "First check which scope the reconnect timer lives in: it probably dies with the socket.",
+        say1 = "The retry timer shares the socket's scope, so closing the socket cancels it. I am moving it to its own scope, ",
+        say2 = "and adding a guard to the backoff so a closed socket cannot kill it.",
+        done1 = "Guard added: closing the socket no longer cancels the reconnect.",
+        done2 = "Protocol tests all pass. The change is in relay/src/net/WsClient.kt.",
     ) else LoopScript(
         prompt = "Harden the relay reconnect loop, then run the protocol tests.",
         thinking = "Reading the reconnect path first — the retry timer looks like it dies with the socket.",

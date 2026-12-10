@@ -60,7 +60,7 @@ class MemoSummarizerTest {
         MemoProcessResult.Exited(code, stdout.encodeToByteArray(), secret.encodeToByteArray(), truncated, false)
 
     private fun structured(
-        title: String = "优化移动端构建与文档",
+        title: String = "Improve mobile build and docs",
         summary: String = "口述提出构建诊断和文档补充两件事。",
         todos: JsonArray = buildJsonArray {
             add(buildJsonObject { put("text", "检查 mobile build 失败的原因。"); put("suggested_target", JsonNull) })
@@ -145,7 +145,7 @@ class MemoSummarizerTest {
     fun structured_output_is_mapped_explicitly() {
         val r = assertIs<MemoSummaryResult.Ok>(run(ok(structured())))
         assertEquals(MemoOrganizerContract.RESULT_SCHEMA_VERSION, r.result.schemaVersion)
-        assertEquals("优化移动端构建与文档", r.result.title)
+        assertEquals("Improve mobile build and docs", r.result.title)
         assertEquals("zh", r.result.language)
         assertEquals(
             listOf(

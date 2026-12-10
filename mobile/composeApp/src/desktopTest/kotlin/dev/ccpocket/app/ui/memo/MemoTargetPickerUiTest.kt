@@ -97,7 +97,7 @@ class MemoTargetPickerUiTest {
     fun aRecentSessionIsPickedDirectlyAndAProjectOpensLevelTwo() {
         val host = Host(MemoFx.detail())
         picker(host) {
-            onAllNodes(hasText("文档整理")).onFirst().tap()
+            onAllNodes(hasText("Docs cleanup")).onFirst().tap()
             waitForIdle()
             assertEquals(listOf<MemoAction>(MemoAction.SelectTarget(MemoFx.running.target)), host.actions.filterIsInstance<MemoAction.SelectTarget>())
             assertEquals(1, host.closes, "a pick goes straight back to the result")
@@ -123,7 +123,7 @@ class MemoTargetPickerUiTest {
             val hm = "${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
             assertTrue(has(str(Res.string.memo_time_today, hm)) || has(str(Res.string.memo_time_yesterday, hm)), "last modified is shown")
 
-            onAllNodes(hasText("依赖升级")).onFirst().performClick()
+            onAllNodes(hasText("Dependency upgrade")).onFirst().performClick()
             waitForIdle()
             assertTrue(host.actions.none { it is MemoAction.SelectTarget }, "an unselectable session does not respond")
 
@@ -215,7 +215,7 @@ class MemoTargetPickerUiTest {
         val actions = mutableListOf<MemoAction>()
         memoScene(content = { VoiceMemoScreen(state, 0f, { actions += it }, {}) }) {
             val sendExisting = str(Res.string.memo_dispatch_n, 3)
-            assertTrue(has("Pairlet · 移动端构建排查 · Claude"))
+            assertTrue(has("Pairlet · Mobile build triage · Claude"))
             buttons(sendExisting).onFirst().tap()
             waitForIdle()
             assertTrue(has(str(Res.string.memo_confirm_existing)))
@@ -255,7 +255,7 @@ class MemoTargetPickerUiTest {
     // ── dispatch in progress / failed, on the result page ───────────────────────────────────────────
 
     private fun batch(phase: MemoDispatchPhase, creating: Boolean, memoId: String = "m1", failure: String? = null) = MemoDispatchState(
-        batchId = "b-$phase-$creating", memoId = memoId, memoTitle = "出门想到的三件事",
+        batchId = "b-$phase-$creating", memoId = memoId, memoTitle = "Three things on my way out",
         target = if (creating) MemoFx.newTarget.target else MemoFx.target, convoId = null,
         phase = phase, creating = creating, openFailure = failure, total = 3,
     )

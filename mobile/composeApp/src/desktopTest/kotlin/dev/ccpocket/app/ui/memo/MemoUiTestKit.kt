@@ -140,28 +140,28 @@ internal object MemoFx {
         organizer = organizer, organizers = listOfNotNull(organizer), defaultAgent = defaultAgent,
     )
 
-    val target = MemoTarget("bind-1", "s1", "/Users/alex/code/pairlet", AgentKind.CLAUDE, project = "Pairlet", title = "移动端构建排查")
+    val target = MemoTarget("bind-1", "s1", "/Users/alex/code/pairlet", AgentKind.CLAUDE, project = "Pairlet", title = "Mobile build triage")
     val targetRow = MemoTargetRow(target, MemoTargetStatus.IDLE)
 
     fun todo(id: String, text: String, state: String = MemoTodoState.DRAFT, selected: Boolean = true) =
         MemoTodoRow(todoId = id, text = text, selected = selected && state == MemoTodoState.DRAFT, state = state)
 
     val threeDrafts = listOf(
-        todo("t1", "检查 mobile build 失败的原因，先给出诊断和修复建议。"),
-        todo("t2", "补充 README 中的本地启动步骤，保留现有配置示例。"),
-        todo("t3", "检查发布前清单，只报告遗漏项，暂时不要发布。"),
+        todo("t1", "Check why the mobile build fails and give a diagnosis and fix suggestion first."),
+        todo("t2", "Add the local start steps to the README and keep the existing config examples."),
+        todo("t3", "Check the pre-release checklist, only report what is missing, do not release yet."),
     )
 
     fun doc(
         todos: List<MemoTodoRow> = threeDrafts,
         degraded: Boolean = false,
-        summary: String? = "整理了构建排查、文档补充和发布检查三件事。",
+        summary: String? = "Organised three things: build triage, docs update and release check.",
         organizerAvailable: String? = "claude",
     ) =
         MemoDocumentState(
             memoId = "m1",
-            title = "出门想到的三件事",
-            titleFallback = "嗯，出门前想到三件事",
+            title = "Three things on my way out",
+            titleFallback = "Um, three things before leaving",
             createdAtMs = epochMillis() - 60_000,
             audioDurationMs = 75_000,
             summary = summary,
@@ -172,13 +172,13 @@ internal object MemoFx {
             organizerAvailable = organizerAvailable,
             wholeTranscriptFits = true,
             todos = todos,
-            transcript = "嗯，出门前想到三件事。",
+            transcript = "Um, three things before leaving.",
             timings = MemoTimings(audioDurationMs = 75_000, uploadMs = 1_200, transcribeMs = 8_400, summarizeMs = 4_700, totalMs = null),
         )
 
-    const val RAW_TRANSCRIPT = "嗯，出门前想到三件事。第一，mobile 的 build 昨天晚上又失败了，先帮我看一下是什么原因。"
+    const val RAW_TRANSCRIPT = "Um, three things before leaving. First, the mobile build failed again last night, please look at why."
 
-    /** A transcribe-only memo (v3.1 "未整理"): no title of its own, no summary, no organiser on record. */
+    /** A transcribe-only memo (v3.1 "unorganised"): no title of its own, no summary, no organiser on record. */
     fun rawDoc(
         todos: List<MemoTodoRow> = emptyList(),
         organizerAvailable: String? = null,
@@ -187,7 +187,7 @@ internal object MemoFx {
     ) = MemoDocumentState(
         memoId = "m1",
         title = "",
-        titleFallback = "嗯，出门前想到三件事",
+        titleFallback = "Um, three things before leaving",
         createdAtMs = epochMillis() - 60_000,
         audioDurationMs = 75_000,
         summary = null,
@@ -227,9 +227,9 @@ internal object MemoFx {
     fun session(id: String, title: String, status: MemoTargetStatus, workdir: String = PAIRLET, project: String = "Pairlet", agent: AgentKind = AgentKind.CLAUDE, mode: String? = null, modified: Long = 0) =
         MemoTargetRow(MemoTarget("bind-1", id, workdir, agent, project = project, title = title), status, mode = mode, lastModifiedMs = modified)
 
-    val running = session("s2", "文档整理", MemoTargetStatus.RUNNING)
-    val observing = session("s4", "依赖升级", MemoTargetStatus.OBSERVING)
-    val docsSession = session("s5", "站点迁移", MemoTargetStatus.IDLE, DOCS, "docs-site", AgentKind.CODEX)
+    val running = session("s2", "Docs cleanup", MemoTargetStatus.RUNNING)
+    val observing = session("s4", "Dependency upgrade", MemoTargetStatus.OBSERVING)
+    val docsSession = session("s5", "Site migration", MemoTargetStatus.IDLE, DOCS, "docs-site", AgentKind.CODEX)
 
     val projects = listOf(
         MemoProjectRow(PAIRLET, "Pairlet", sessionCount = 3, running = true),

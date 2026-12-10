@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** M3 deterministic risk radar: sequence-aware, advisory, quiet on ordinary work, UNKNOWN on failure
- *  (SMART-APPROVAL 验收场景 7 与 12). */
+ *  (SMART-APPROVAL acceptance scenarios 7 and 12). */
 class ApprovalRiskEngineTest {
     @Test
     fun ordinary_work_produces_no_badge() {
@@ -18,7 +18,7 @@ class ApprovalRiskEngineTest {
 
     @Test
     fun sensitive_read_then_pack_then_egress_upgrades_via_the_sequence_ledger() {
-        // 验收场景 7: three individually-plausible steps must combine, not be judged three times alone
+        // acceptance scenario 7: three individually-plausible steps must combine, not be judged three times alone
         val e = ApprovalRiskEngine()
         val r1 = e.observe("c1", "Read", null, listOf("/Users/x/.ssh/id_rsa"))
         assertEquals("medium", r1?.level)

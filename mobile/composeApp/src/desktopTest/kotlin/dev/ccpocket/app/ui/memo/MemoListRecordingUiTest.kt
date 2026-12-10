@@ -46,7 +46,7 @@ class MemoListRecordingUiTest {
                 listOf(
                     header("a", "周会前要确认的点", delivered = 2),
                     header("b", "给发布说明补的内容", drafts = 1),
-                    header("c", "出门想到的三件事", delivered = 1, unknown = 1, drafts = 1),
+                    header("c", "Three things on my way out", delivered = 1, unknown = 1, drafts = 1),
                     header("d", "还在处理的备忘", stage = VoiceMemoStage.TRANSCRIBING),
                     header("e", "没整理出来的备忘", stage = VoiceMemoStage.FAILED, error = VoiceMemoError.SUMMARY_FAILED),
                 ),
