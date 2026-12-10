@@ -104,6 +104,9 @@ class SessionLauncher(
         if (model != null && !MODEL_RE.matches(model)) return fail(req, "model not supported")
         val resume = req.resume?.takeIf { it.isNotBlank() }
         if (resume != null && !ID_RE.matches(resume)) return fail(req, "invalid resume id")
+        // the holder IS this app's own session for that conversation (an RC agent this daemon manages, still
+        // running): opening it again is not a second writer, it is the same live session
+        if (resume != null) ownRunningSession(req.agent, resume)?.let { return SessionStartResult(req.requestId, ok = true, sessionRef = it) }
         // two writers on one transcript corrupt it: refuse while a live process / pinned RC agent / this daemon holds it
         if (resume != null) holders.heldBy(req.agent, resume)?.let { return fail(req, "held by $it") }
         // the login row is cached for 30 s; null (unknown) is allowed through, only a definite "no" blocks
@@ -117,7 +120,10 @@ class SessionLauncher(
         try {
             // re-check INSIDE the lock: two parallel starts for one id both pass the early check above, but the
             // first one's pinned config is on disk before the second gets here (audit M6)
-            if (resume != null) holders.heldBy(req.agent, resume)?.let { return fail(req, "held by $it") }
+            if (resume != null) {
+                ownRunningSession(req.agent, resume)?.let { return SessionStartResult(req.requestId, ok = true, sessionRef = it) }
+                holders.heldBy(req.agent, resume)?.let { return fail(req, "held by $it") }
+            }
             if (mgr.all().size >= maxAgents) return fail(req, "too many agents (limit $maxAgents), remove one first")
             fun taken(n: String) = mgr.load(n) != null || mgr.unitFile(n).exists() || mgr.cfgFile(n).exists()
             val name = req.name?.trim()?.takeIf { it.isNotEmpty() }?.also {
@@ -137,6 +143,15 @@ class SessionLauncher(
         } finally {
             addLock.unlock()
         }
+    }
+
+    /** `socket:session` of the running RC agent that pins [id], else null (not ours, or stopped). */
+    internal fun ownRunningSession(agent: String, id: String): String? {
+        val name = holders.pinnedAgent(agent, id) ?: return null
+        val env = envFactory()
+        val cfg = RcAgentManager(env) { }.load(name) ?: return null
+        val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
+        return if (up) "${cfg.socket}:${cfg.session}" else null
     }
 
     /** Canonical absolute dir that exists and lies in (or is) the user's home; null otherwise. */

@@ -638,7 +638,7 @@ private fun buildSidebarMachineGroups(repo: PocketRepository): List<SidebarMachi
             SidebarSessionUi(
                 id = s.id,
                 accountId = m.accountId,
-                title = s.label,
+                title = repo.tmuxTitle(s).ifBlank { s.label },
                 agentId = s.agent ?: "claude",
                 workdir = workdir,
                 projectName = projectName,

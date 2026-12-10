@@ -361,9 +361,9 @@ fun App(scope: CoroutineScope) {
     // "back closes the pane you are in" falls out of the existing calls rather than needing a wide
     // branch that could drift from the on-screen Back buttons.
     dev.ccpocket.app.SystemBackHandler(
-        enabled = repo.sessionActive.value && (repo.convoId.value != null || repo.sessionsDir.value != null),
+        enabled = repo.sessionActive.value && repo.systemBackAvailable,
     ) {
-        if (repo.convoId.value != null) repo.backToBrowse() else repo.backToDirectories()
+        repo.systemBack()
     }
     // registered after the content handler so it wins (LIFO) while a fleet overlay is up
     dev.ccpocket.app.SystemBackHandler(enabled = fleetOpen || inboxOpen) {

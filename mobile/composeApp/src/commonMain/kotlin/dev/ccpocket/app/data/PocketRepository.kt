@@ -1358,6 +1358,8 @@ class PocketRepository(
 
     /** Open [entry] as a read-only chat: fetches the newest page; the daemon reads the file, nothing is resumed. */
     fun openImportedThread(entry: ThreadEntry) {
+        // a conversation a live session of THIS app already hosts is not "imported": open that session (its composer works)
+        liveTmuxFor(entry.agent, entry.threadId)?.let { openTmux(it); return }
         if (!canUseThreads) return
         if (importedThread.value?.entry?.let { it.agent == entry.agent && it.threadId == entry.threadId } == true) return
         // leaving a live chat: same rules as the back button (a running turn stays alive in the background)
@@ -1368,6 +1370,23 @@ class PocketRepository(
     }
 
     fun closeImportedThread() { importedThread.value = null }
+
+    /** The running tmux session that hosts conversation [threadId] of [agent], or null. */
+    internal fun liveTmuxFor(agent: String, threadId: String): dev.ccpocket.protocol.TmuxSession? =
+        tmuxSessions.firstOrNull { it.sessionId == threadId && (it.agent ?: "claude") == agent }
+
+    /** Android system back: leave the imported thread / waiting chat / chat / sessions list instead of the app. */
+    val systemBackAvailable: Boolean
+        get() = importedThread.value != null || waitingTmux.value != null || convoId.value != null || sessionsDir.value != null
+
+    fun systemBack() {
+        when {
+            importedThread.value != null -> closeImportedThread()
+            waitingTmux.value != null && convoId.value == null -> closeWaitingTmux()
+            convoId.value != null -> backToBrowse()
+            else -> backToDirectories()
+        }
+    }
 
     private fun requestThreadPage(st: ImportedThreadState, before: Long?) {
         val id = "tt-${++threadReqSeq}"
@@ -1424,7 +1443,12 @@ class PocketRepository(
             val tmuxSession = awaitStartedTmuxSession(ref)
             if (tmuxSession == null) { st.continueError.value = "failed"; return false }
             importedThread.value = null
-            openTmux(tmuxSession)
+            // we KNOW which conversation this session resumed: never fall back to the empty "new session" screen
+            // just because the pane's conversation id was not resolved yet
+            openTmux(
+                if (tmuxSession.sessionId != null) tmuxSession
+                else tmuxSession.copy(sessionId = st.entry.threadId, workdir = tmuxSession.workdir ?: tmuxSession.cwd ?: st.entry.path),
+            )
             return true
         } finally {
             st.continuing.value = false
@@ -1649,6 +1673,14 @@ class PocketRepository(
         }
     }
 
+    /** What a tmux row is called: the conversation's own title when known, else the project folder; the internal
+     *  `tmux · v77-<agent>-<project>-<id>` label of a session started from the app is never shown. */
+    fun tmuxTitle(s: dev.ccpocket.protocol.TmuxSession): String {
+        val known = s.sessionId?.let { sid -> importedThreads.firstOrNull { it.threadId == sid }?.title }?.takeIf { it.isNotBlank() }
+        if (known != null) return known
+        return if (s.isInternalTmuxLabel()) s.projectFolder() ?: "" else s.label
+    }
+
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
         val sid = s.sessionId
@@ -1664,7 +1696,7 @@ class PocketRepository(
             "codex" -> AgentKind.CODEX
             else -> AgentKind.CLAUDE
         }
-        openSession(wd, sid, title = s.label, agent = agent, observeOnly = true)
+        openSession(wd, sid, title = tmuxTitle(s), agent = agent, observeOnly = true)
     }
     val archivedRefreshing = mutableStateOf(false)
 
@@ -9752,3 +9784,9 @@ private fun <V : Any> agentSlot(
     override fun component1(): V? = value
     override fun component2(): (V?) -> Unit = { value = it }
 }
+
+/** The label the daemon gives a session of an RC agent started from the app (`tmux · v77-claude-demo-ab12/...`). */
+internal fun dev.ccpocket.protocol.TmuxSession.isInternalTmuxLabel(): Boolean = label.startsWith("tmux · v77-")
+
+internal fun dev.ccpocket.protocol.TmuxSession.projectFolder(): String? =
+    (workdir ?: cwd)?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() }

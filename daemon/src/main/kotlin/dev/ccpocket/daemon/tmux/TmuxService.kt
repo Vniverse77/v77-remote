@@ -33,6 +33,8 @@ class TmuxService(
     private val claudeProjects: () -> Path = dev.ccpocket.daemon.disk.ProjectPaths::projectsRoot,
     /** Claude's user settings file (only its `effortLevel` is read; tests point it at a temp file). */
     private val claudeSettings: () -> Path = { Path.of(System.getenv("CLAUDE_CONFIG_DIR") ?: (System.getProperty("user.home") + "/.claude"), "settings.json") },
+    /** RC agents this daemon created (the json files in the agents folder): the pane of a `v77-<name>` socket is theirs. */
+    private val rcAgents: () -> List<dev.ccpocket.daemon.rc.RcAgentConfig> = ::readRcAgents,
 ) {
     /** One switch/typing operation per session at a time, so a model switch never interleaves with typed text. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -53,7 +55,8 @@ class TmuxService(
             out.lines().filter { it.isNotBlank() }.map { line ->
                 val p = line.split('\t')
                 val session = p[0]
-                val hosted = p.getOrNull(3)?.trim()?.toLongOrNull()?.let { agentOfPane(it) }
+                val paneCwd = p.getOrNull(2)?.takeIf { it.isNotBlank() }
+                val hosted = resolveHosted(name, session, paneCwd, p.getOrNull(3)?.trim()?.toLongOrNull()?.let { agentOfPane(it) })
                 val agent = hosted?.agent ?: agentOf(name)
                 val screen = run(listOf(tmux, "-S", sock.toString(), "capture-pane", "-p", "-t", "=$session:"))
                 TmuxSession(
@@ -71,6 +74,32 @@ class TmuxService(
                 )
             }
         }
+    }
+
+    /**
+     * What a pane hosts, completed from the RC agent config this daemon wrote for the pane's `v77-<name>` socket
+     * (the process probe misses a CLI that runs behind an interpreter, and a brand-new claude pins its id before it
+     * has written anything). A claude id is only reported once its transcript EXISTS: until then the phone shows the
+     * empty "waiting" chat, and the moment the first message lands the id appears and the live chat takes over.
+     */
+    internal fun resolveHosted(socket: String, session: String, paneCwd: String?, probed: Hosted?): Hosted? {
+        val cfg = if (socket.startsWith("v77-")) runCatching { rcAgents() }.getOrDefault(emptyList())
+            .firstOrNull { it.socket == socket && it.session == session } else null
+        val agent = probed?.agent ?: cfg?.agent ?: return null
+        val workdir = probed?.workdir ?: cfg?.dir ?: paneCwd
+        var id = probed?.sessionId ?: cfg?.sessionId?.takeIf { it.isNotBlank() }
+        if (agent == "claude" && id != null && !transcriptExists(workdir, id)) id = null
+        return Hosted(agent, id, workdir)
+    }
+
+    private fun transcriptExists(workdir: String?, id: String): Boolean {
+        val root = claudeProjects()
+        if (!workdir.isNullOrBlank()) {
+            val dir = runCatching { dev.ccpocket.daemon.disk.ProjectPaths.dirForUnder(root, workdir) }.getOrNull()
+            if (dir != null && Files.isRegularFile(dir.resolve("$id.jsonl"))) return true
+        }
+        // the CLI may key the folder differently (symlinks): look one level down
+        return runCatching { Files.list(root).use { s -> s.anyMatch { Files.isRegularFile(it.resolve("$id.jsonl")) } } }.getOrDefault(false)
     }
 
     /** The agent process hosted by a pane. */
@@ -156,8 +185,7 @@ class TmuxService(
             // command's basename can be a version number rather than "claude"
             val argv = runCatching { Files.readAllBytes(Path.of("/proc/${h.pid()}/cmdline")).toString(Charsets.UTF_8).split(Char(0)).filter { it.isNotEmpty() } }
                 .getOrDefault(emptyList())
-            val name = (argv.firstOrNull() ?: h.info().command().orElse("")).substringAfterLast('/')
-            if (name != "claude" && name != "agy" && name != "codex") return@forEach
+            val name = agentNameOf(argv.ifEmpty { listOf(h.info().command().orElse("")) }) ?: return@forEach
             val args = argv.drop(1)
             val cwd = runCatching { Files.readSymbolicLink(Path.of("/proc/${h.pid()}/cwd")).toString() }.getOrNull()
             val startMs = h.info().startInstant().map { it.toEpochMilli() }.orElse(0L)
@@ -579,6 +607,37 @@ class TmuxService(
                 if (v != null && ID_RE.matches(v)) return v
             }
             return null
+        }
+
+        private val INTERPRETERS = setOf("node", "bun", "deno", "bash", "sh", "env", "python", "python3")
+
+        /**
+         * `claude` / `agy` / `codex` for an argv. The CLI is often a script, so the process is `node .../claude` or
+         * `bash .../claude` and argv[0] is the interpreter: look past it (and `env`'s flags) at the script path.
+         */
+        internal fun agentNameOf(argv: List<String>): String? {
+            fun base(a: String) = a.substringAfterLast('/').removeSuffix(".js").removeSuffix(".mjs").removeSuffix(".cjs")
+            val known = setOf("claude", "agy", "codex")
+            val first = base(argv.firstOrNull() ?: return null)
+            if (first in known) return first
+            if (first !in INTERPRETERS) return null
+            val script = argv.drop(1).firstOrNull { !it.startsWith("-") && it != "node" && it != "bash" } ?: return null
+            val b = base(script)
+            if (b in known) return b
+            // npm layout: .../@anthropic-ai/claude-code/cli.js
+            return if (b == "cli" && script.split('/').contains("claude-code")) "claude" else null
+        }
+
+        /** The RC agent configs on disk (a missing dir or an unreadable file is simply no config). */
+        fun readRcAgents(): List<dev.ccpocket.daemon.rc.RcAgentConfig> {
+            val dir = dev.ccpocket.daemon.rc.RcEnv().agentsDir
+            val files = dir.listFiles { f -> f.name.endsWith(".json") }?.take(64).orEmpty()
+            return files.mapNotNull { f ->
+                runCatching {
+                    if (f.length() > 64 * 1024) null
+                    else dev.ccpocket.daemon.rc.RcAgents.JSON.decodeFromString(dev.ccpocket.daemon.rc.RcAgentConfig.serializer(), f.readText())
+                }.getOrNull()
+            }
         }
 
         private fun order(socket: String) = when (socket) { "claude" -> 0; "agy" -> 1; else -> 2 }

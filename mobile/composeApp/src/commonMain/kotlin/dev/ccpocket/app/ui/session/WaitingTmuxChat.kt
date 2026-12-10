@@ -61,7 +61,7 @@ internal fun WaitingTmuxContent(
     val field = rememberTextFieldState()
     Column(Modifier.fillMaxSize().background(Tok.base).testTag(WAITING_TMUX_TAG)) {
         ChatHeader(
-            title = session.label.ifBlank { stringResource(Res.string.new_session_title) },
+            title = session.label.takeIf { it.isNotBlank() && !it.startsWith("tmux · v77-") } ?: stringResource(Res.string.new_session_title),
             subtitle = null,
             projectName = (session.workdir ?: session.cwd)?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() },
             agentId = session.agent ?: "claude",

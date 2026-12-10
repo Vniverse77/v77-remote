@@ -38,6 +38,9 @@ class ThreadHolders(
         }
     }
 
+    /** Name of the RC agent (one this daemon manages) that pins [id] for [agent], or null. */
+    fun pinnedAgent(agent: String, id: String): String? = readPins()["$agent:$id"]
+
     fun snapshot(): Snapshot = Snapshot(runCatching { processes() }.getOrDefault(emptyList()), readPins())
 
     /** Convenience for one-off checks (the start guard). */
