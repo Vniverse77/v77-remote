@@ -61,6 +61,8 @@ import dev.ccpocket.app.resources.connect_computer_header
 import dev.ccpocket.app.resources.pair_code_invalid
 import dev.ccpocket.app.resources.run_code_prefix
 import dev.ccpocket.app.resources.run_code_suffix
+import dev.ccpocket.app.resources.pair_host_hint
+import dev.ccpocket.app.resources.pair_host_label
 import dev.ccpocket.app.resources.status_connecting
 import dev.ccpocket.app.resources.status_pairing
 import dev.ccpocket.app.theme.Tok
@@ -82,6 +84,8 @@ fun ConnectPanel(repo: PocketRepository) {
 @Composable
 private fun PairingForm(repo: PocketRepository) {
     var code by remember { mutableStateOf("") }
+    var host by remember { mutableStateOf("") }
+    fun pair() { if (host.isNotBlank() && code.length == 6) repo.pairWithCode("${host.trim()} $code") }
     // install-guide exposure (issue #278): on desktop THIS form is the first-run screen, so it is where
     // onboarding_shown belongs. Only a genuine first run counts — re-entering the form to add a second
     // computer is not onboarding. Fires once per entry; pair_started follows from pairWithCode.
@@ -93,9 +97,11 @@ private fun PairingForm(repo: PocketRepository) {
     }
     Text(stringResource(Res.string.connect_computer_header).uppercase(), color = Tok.muted, fontFamily = Dk.ui, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
     Spacer(Modifier.height(16.dp))
-    CodeField(code, big = true) { v -> code = v; if (v.length == 6) repo.pairWithCode(v) }
+    HostField(host) { host = it }
+    Spacer(Modifier.height(12.dp))
+    CodeField(code, big = true, autoFocus = false) { v -> code = v; if (v.length == 6) pair() }
     Spacer(Modifier.height(18.dp))
-    PrimaryButton(stringResource(Res.string.connect), enabled = code.length == 6, modifier = Modifier.fillMaxWidth()) { repo.pairWithCode(code) }
+    PrimaryButton(stringResource(Res.string.connect), enabled = code.length == 6 && host.isNotBlank(), modifier = Modifier.fillMaxWidth()) { pair() }
     Spacer(Modifier.height(14.dp))
     PairHint()
     Spacer(Modifier.height(12.dp))
@@ -141,9 +147,9 @@ private fun DevicePicker(repo: PocketRepository) {
  * captures digits + keyboard focus (the standard OTP pattern). The current cell shows an accent border + caret.
  */
 @Composable
-private fun CodeField(code: String, big: Boolean = false, onCodeChange: (String) -> Unit) {
+private fun CodeField(code: String, big: Boolean = false, autoFocus: Boolean = true, onCodeChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
     val cellW = if (big) 48.dp else 42.dp
     val cellH = if (big) 58.dp else 52.dp
     Box(
@@ -171,6 +177,34 @@ private fun CodeField(code: String, big: Boolean = false, onCodeChange: (String)
             cursorBrush = SolidColor(Color.Transparent),
             modifier = Modifier.matchParentSize().focusRequester(focus).alpha(0f),
         )
+    }
+}
+
+/**
+ * The computer's Tailscale address (100.x.y.z, host:port or name.ts.net), as printed by `v77-remote pair`.
+ * Pairing has no hosted service, so the code alone cannot find the computer.
+ */
+@Composable
+private fun HostField(host: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Column(Modifier.fillMaxWidth()) {
+        Text(stringResource(Res.string.pair_host_label), color = Tok.tx2, fontFamily = Dk.ui, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Box(
+            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(Tok.surface)
+                .border(1.5.dp, Tok.hair, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (host.isEmpty()) Text(stringResource(Res.string.pair_host_hint), color = Tok.muted, fontFamily = Dk.mono, fontSize = 14.sp)
+            BasicTextField(
+                value = host,
+                onValueChange = { v -> onChange(v.filterNot { it.isWhitespace() }.take(253)) },
+                singleLine = true,
+                textStyle = TextStyle(color = Tok.tx, fontFamily = Dk.mono, fontSize = 14.sp),
+                cursorBrush = SolidColor(Tok.accent),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        }
     }
 }
 
@@ -223,12 +257,13 @@ private fun PrimaryButton(label: String, enabled: Boolean, modifier: Modifier = 
 @Composable
 fun AddComputerModal(repo: PocketRepository, onClose: () -> Unit) {
     var code by remember { mutableStateOf("") }
+    var host by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var errored by remember { mutableStateOf(false) }
     fun submit() {
-        if (code.length != 6 || busy) return
+        if (code.length != 6 || host.isBlank() || busy) return
         busy = true; errored = false
-        repo.addDeviceByCode(code) { ok -> busy = false; if (ok) onClose() else { errored = true; code = "" } }
+        repo.addDeviceByCode("${host.trim()} $code") { ok -> busy = false; if (ok) onClose() else { errored = true; code = "" } }
     }
     val scrim = remember { MutableInteractionSource() }
     val card = remember { MutableInteractionSource() }
@@ -246,7 +281,9 @@ fun AddComputerModal(repo: PocketRepository, onClose: () -> Unit) {
                 stringResource(Res.string.add_computer_sub),
                 color = Tok.tx2, fontFamily = Dk.ui, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 20.dp),
             )
-            CodeField(code) { v -> code = v; errored = false; if (v.length == 6) submit() }
+            HostField(host) { host = it; errored = false }
+            Spacer(Modifier.height(12.dp))
+            CodeField(code, autoFocus = false) { v -> code = v; errored = false; if (v.length == 6) submit() }
             Spacer(Modifier.height(18.dp))
             PairHint()
             Spacer(Modifier.height(16.dp))
@@ -256,7 +293,7 @@ fun AddComputerModal(repo: PocketRepository, onClose: () -> Unit) {
                     style = tightCenter(14.sp),
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).border(1.dp, Tok.hair, RoundedCornerShape(10.dp)).clickable { onClose() }.padding(vertical = 11.dp),
                 )
-                PrimaryButton(stringResource(if (busy) Res.string.status_pairing else Res.string.connect), enabled = code.length == 6 && !busy, modifier = Modifier.weight(1f)) { submit() }
+                PrimaryButton(stringResource(if (busy) Res.string.status_pairing else Res.string.connect), enabled = code.length == 6 && host.isNotBlank() && !busy, modifier = Modifier.weight(1f)) { submit() }
             }
             Spacer(Modifier.height(12.dp))
             when {
