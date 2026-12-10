@@ -125,7 +125,7 @@ object AgyTranscript {
         val settled = status == STATUS_DONE || status == STATUS_FAILED
         return HistoryMessage(
             role = ChatRole.TOOL,
-            text = claudeShaped(name, args).toString().take(MAX_TOOL_TEXT),
+            text = claudeShaped(name, args).toString().take(dev.ccpocket.daemon.disk.TranscriptReplay.MAX_TOOL_INPUT),
             tool = toolName(name),
             ok = if (settled) status == STATUS_DONE else null,
             error = status == STATUS_FAILED,

@@ -513,7 +513,7 @@ fun ToolTurnBand(
                 // A standalone band with no toggle must never hide unreachable content.
                 val showFullPayload = expanded || onToggle == null
                 Text(
-                    dev.ccpocket.app.ui.unescapeJsonDisplay(preview), color = Tok.tx2, style = TypeRole.bodyMono,
+                    dev.ccpocket.app.ui.toolInputDisplay(tool, preview, showFullPayload), color = Tok.tx2, style = TypeRole.bodyMono,
                     maxLines = if (showFullPayload) Int.MAX_VALUE else 1,
                     overflow = if (showFullPayload) TextOverflow.Clip else TextOverflow.Ellipsis,
                 )

@@ -32,7 +32,11 @@ object TranscriptReplay {
     // the CLI records an answered AskUserQuestion as `… "<question>"="<answer>" …` pairs (verified CLI
     // 2.1.206 via scripts/probe-claude-wire.py `ask`); one pair per question, comma-joined for multiSelect
     private val QA_PAIR = Regex("\"([^\"]+)\"=\"([^\"]*)\"")
-    private const val MAX_TOOL_TEXT = 1000 // tool label / input preview cap (display-on-tap, not the reply body)
+    private const val MAX_TOOL_TEXT = 1000 // tool label cap (display-on-tap, not the reply body)
+
+    /** Cap for an ordinary tool row's input JSON. High enough that a multi-line Bash command or a normal Edit
+     *  stays valid JSON (the app parses it to show the full command); only a pathological input is cut. */
+    const val MAX_TOOL_INPUT = 6000
     private val EMPTY_USER = UserContent("", emptyList())
 
     /** Count-capped, then byte-budgeted (issue #81) so one ConvoHistory frame stays under the relay's 4 MiB cap. */
@@ -601,7 +605,7 @@ object TranscriptReplay {
                         // returned a SCREENSHOT can find this row and hang its thumbnails on it.
                         else -> items += HistoryMessage(
                             ChatRole.TOOL,
-                            text = input?.toString()?.take(MAX_TOOL_TEXT) ?: "", // full-ish input; the app shows it on tap-to-expand
+                            text = input?.toString()?.take(MAX_TOOL_INPUT) ?: "", // the app parses + shows it in full on tap-to-expand
                             tool = name,
                         ) to block.str("id")
                     }
