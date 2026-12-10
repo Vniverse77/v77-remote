@@ -51,7 +51,6 @@ import dev.ccpocket.app.resources.dictate
 import dev.ccpocket.app.resources.done
 import dev.ccpocket.app.resources.message_agent_hint
 import dev.ccpocket.app.resources.message_queued_hint
-import dev.ccpocket.app.resources.qa_context_gauge
 import dev.ccpocket.app.resources.qa_model
 import dev.ccpocket.app.resources.retry_voice_input
 import dev.ccpocket.app.resources.send
@@ -421,7 +420,6 @@ class ChatMasterV2UiTest {
                     Res.string.attach_menu,
                     Res.string.dictate,
                     Res.string.switcher_open,
-                    Res.string.qa_context_gauge,
                     Res.string.stop,
                     Res.string.send,
                 )
@@ -440,7 +438,7 @@ class ChatMasterV2UiTest {
                 }
                 // Phase 2F: on phone widths (< 400pt) the 48pt slots cannot share one row, so the WHOLE trailing group
                 // (Mic / Stop / Send) drops below the leading group; nothing shrinks, clips or disappears
-                val context = control(str(Res.string.qa_context_gauge)).onFirst().getUnclippedBoundsInRoot()
+                val context = control(str(Res.string.attach_menu)).onFirst().getUnclippedBoundsInRoot()
                 listOf(Res.string.dictate, Res.string.stop, Res.string.send).forEach {
                     assertTrue(
                         context.bottom <= control(str(it)).onFirst().getUnclippedBoundsInRoot().top,
@@ -476,7 +474,6 @@ class ChatMasterV2UiTest {
         advanceFrameAndWait()
         listOf(
             Res.string.attach_menu, Res.string.dictate, Res.string.switcher_open,
-            Res.string.qa_context_gauge,
         ).forEach {
             assertFullTarget(str(it), minimum = TARGET)
             // …and WHOLLY on screen. `getUnclippedBounds` alone would call a control that has been pushed
@@ -530,7 +527,7 @@ class ChatMasterV2UiTest {
     ) {
         listOf(
             Res.string.attach_menu, Res.string.dictate, Res.string.switcher_open,
-            Res.string.qa_context_gauge, Res.string.stop,
+            Res.string.stop,
         ).forEach {
             assertFullTarget(str(it), minimum = TARGET)
             val node = control(str(it)).onFirst()
@@ -640,7 +637,7 @@ class ChatMasterV2UiTest {
                 // …and it is the ONLY survivor: capture replaces the ordinary composer wholesale, so the
                 // accessory lane, the field and its Mic are gone rather than stacked under the bar
                 listOf(
-                    Res.string.attach_menu, Res.string.chat_model_effort_picker_cd, Res.string.qa_context_gauge,
+                    Res.string.attach_menu, Res.string.chat_model_effort_picker_cd,
                     Res.string.dictate, Res.string.retry_voice_input, Res.string.send,
                 ).forEach {
                     assertEquals(0, controlCount(str(it)), "$capture must not leave ${str(it)} beside the recording bar")
@@ -800,8 +797,7 @@ class ChatMasterV2UiTest {
 
     /**
      * Every accessory control the idle composer offers is a full [TARGET] slot, though the model chip is
-     * still drawn 30pt tall and the microphone's visible plate 34pt. The gauge is the tell: at rest it
-     * draws a 30 × 30 capsule, which is narrower than a thumb.
+     * still drawn 30pt tall and the microphone's visible plate 34pt. (The context gauge left the composer in 0.4.2: the header ring is the only usage indicator.)
      */
     @Test
     fun everyIdleComposerControlIsAFullTouchTarget() = baseline(
@@ -809,7 +805,6 @@ class ChatMasterV2UiTest {
     ) {
         assertFullTarget(str(Res.string.attach_menu))
         assertFullTarget(str(Res.string.chat_model_effort_picker_cd), minimum = 32f)
-        assertFullTarget(str(Res.string.qa_context_gauge))
         assertFullTarget(str(Res.string.dictate))
     }
 
@@ -824,7 +819,6 @@ class ChatMasterV2UiTest {
         assertLaneAction(str(Res.string.send))
         assertFullTarget(str(Res.string.dictate))
         assertFullTarget(str(Res.string.attach_menu))
-        assertFullTarget(str(Res.string.qa_context_gauge))
     }
 
     /** The session-stack chip only exists when there is somewhere to jump to — and then it is a target. */

@@ -2193,7 +2193,6 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                 // One row whenever the controls that are actually present fit (slots counted, plus a model chip's room); only
                                 // a crowded lane (stack chip + gauge + stop + send on a 320 dp phone) drops the trailing group below.
                                 val laneSlots = 1 + (if (workingSet.otherCount > 0) 1 else 0) +
-                                    (if (repo.contextUsed.value != null) 1 else 0) +
                                     (if (dev.ccpocket.app.platformCapabilities().voiceInput) 1 else 0) +
                                     (if (showStop && showSend) 2 else 1)
                                 val stacked = touchTargets && maxWidth < 48.dp * laneSlots + 124.dp
@@ -2204,13 +2203,7 @@ internal fun ChatScreen( // internal: rendered offscreen by ShowcaseRender (mark
                                     )
                                     // the chip renders nothing at zero, and is the phone's only way to jump between projects' sessions
                                     SessionStackChip(workingSet.otherCount, workingSet.attention, flat = true) { showSessions = true }
-                                    // no usage reported yet = no hollow ring (the agent-terminal composer shows none either)
-                                    if (repo.contextUsed.value != null) ContextGauge(
-                                        repo.contextUsed.value,
-                                        repo.contextWindow.value,
-                                        reserveEnd = 0.dp,
-                                        flat = true,
-                                    ) { showSessionInfo = true }
+                                    // context usage lives in the header ring only: a second ring here read as a stuck spinner
                                     Spacer(Modifier.width(2.dp))
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                                         dev.ccpocket.app.ui.chat.StandardInlineModelEffortPicker(

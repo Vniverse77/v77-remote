@@ -123,6 +123,8 @@ class Polish042Test {
         // header family: usage ring, vertical more pill, no horizontal ellipsis glyph, "+" kept
         onAllNodes(hasContentDescription("Context")).assertCountEquals(1)
         onAllNodes(hasContentDescription("More")).assertCountEquals(1)
+        // the header ring is the ONLY usage indicator: no second ring beside the paperclip
+        onAllNodes(hasContentDescription("Context usage", substring = true)).assertCountEquals(0)
     }
 
     @Test fun lightThemePhoneAndWideAreReadable() {
