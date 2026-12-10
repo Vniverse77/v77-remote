@@ -119,6 +119,21 @@ class SessionLauncherTest {
     }
 
     @Test
+    fun parallel_starts_of_one_conversation_let_exactly_one_through() {
+        fake("claude", """case "${'$'}1" in --version) echo 2.1.0;; auth) echo '{"loggedIn":true}';; *) sleep 300;; esac""")
+        val id = "0b6b8a52-0000-4000-8000-0000000000aa"
+        val l = SessionLauncher(catalog, tmux, { env }, home.path, { false }, { false }, { "t001" }, 16,
+            holders = ThreadHolders(agentsDir = { env.agentsDir }, processes = { emptyList() }))
+        val go = java.util.concurrent.CountDownLatch(1)
+        val results = java.util.concurrent.ConcurrentLinkedQueue<Boolean>()
+        val ts = listOf("pa", "pb").map { n ->
+            Thread { go.await(); results += l.startBlocking(SessionStart("r-$n", "claude", proj.path, name = n, resume = id, keepAlive = false)).ok }.also { it.start() }
+        }
+        go.countDown(); ts.forEach { it.join() }
+        assertEquals(1, results.count { it }, "two writers on one transcript")
+    }
+
+    @Test
     fun set_model_errors_and_agent_switch() {
         fake("claude", "sleep 300")
         val l = launcher()

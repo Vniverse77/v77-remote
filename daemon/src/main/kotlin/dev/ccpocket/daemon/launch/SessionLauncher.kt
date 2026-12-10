@@ -115,6 +115,9 @@ class SessionLauncher(
         // one lock across "does it exist" and "create it", so two calls can never share a name
         addLock.lockInterruptibly()
         try {
+            // re-check INSIDE the lock: two parallel starts for one id both pass the early check above, but the
+            // first one's pinned config is on disk before the second gets here (audit M6)
+            if (resume != null) holders.heldBy(req.agent, resume)?.let { return fail(req, "held by $it") }
             if (mgr.all().size >= maxAgents) return fail(req, "too many agents (limit $maxAgents), remove one first")
             fun taken(n: String) = mgr.load(n) != null || mgr.unitFile(n).exists() || mgr.cfgFile(n).exists()
             val name = req.name?.trim()?.takeIf { it.isNotEmpty() }?.also {

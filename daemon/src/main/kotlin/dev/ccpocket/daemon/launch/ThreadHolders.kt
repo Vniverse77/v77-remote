@@ -9,7 +9,7 @@ import java.nio.file.LinkOption
 /**
  * Resume guard (phase 3B): which process or RC agent already holds a conversation. A conversation held by a live
  * process must never be resumed a second time (two writers on one transcript). Three sources, all read-only:
- *  1. running `claude` / `codex` processes started with `--resume <id>`, `--resume=<id>`, `-r <id>`,
+ *  1. running `claude` / `codex` / `agy` / `grok` processes started with `--resume <id>`, `--resume=<id>`, `-r <id>`,
  *     `--session-id <id>` (Claude) or `resume <id>` (Codex), found from the process argument vectors;
  *  2. a tmux RC agent whose config (`~/.config/v77-remote/agents/<name>.json`) PINS that id: the agent resumes it
  *     after every restart, so it holds the thread even between two runs;
@@ -74,7 +74,13 @@ class ThreadHolders(
                         if ((a == "--resume" || a == "-r" || a == "--session-id") && next == id) return true
                         if (a == "--resume=$id" || a == "--session-id=$id") return true
                     }
-                    "codex" -> if (a == "resume" && next == id) return true
+                    // flags may sit between `resume` and the id (`codex resume -m model <id>`)
+                    "codex" -> if (a == "resume" && p.args.drop(i + 1).any { it == id }) return true
+                    "agy" -> if ((a == "--conversation" && next == id) || a == "--conversation=$id") return true
+                    "grok" -> {
+                        if ((a == "--resume" || a == "--session-id") && next == id) return true
+                        if (a == "--resume=$id" || a == "--session-id=$id") return true
+                    }
                 }
             }
             return false
@@ -85,7 +91,7 @@ class ThreadHolders(
             val info = h.info()
             val cmd = info.command().orElse("")
             val args = info.arguments().map { it.toList() }.orElse(emptyList())
-            if (!(cmd.contains("claude") || cmd.contains("codex") || cmd.endsWith("/node") || args.any { it.contains("claude") || it.contains("codex") })) return@mapNotNull null
+            if (!(cmd.contains("claude") || cmd.contains("codex") || cmd.contains("agy") || cmd.contains("grok") || cmd.endsWith("/node") || args.any { it.contains("claude") || it.contains("codex") || it.contains("agy") || it.contains("grok") })) return@mapNotNull null
             Proc(h.pid(), cmd, args)
         }.take(4000).toList()
     }

@@ -28,6 +28,17 @@ class ThreadHoldersTest {
     }
 
     @Test
+    fun agy_grok_and_interleaved_codex_flags_are_covered() {
+        assertTrue(ThreadHolders.matches("agy", id, Proc(20, "/usr/bin/agy", listOf("--conversation", id))))
+        assertTrue(ThreadHolders.matches("agy", id, Proc(20, "/usr/bin/agy", listOf("--conversation=$id"))))
+        assertFalse(ThreadHolders.matches("agy", id, Proc(20, "/usr/bin/agy", listOf("--conversation", "other"))))
+        assertTrue(ThreadHolders.matches("grok", id, Proc(21, "/usr/bin/grok", listOf("--resume", id))))
+        assertTrue(ThreadHolders.matches("grok", id, Proc(21, "/usr/bin/grok", listOf("--session-id", id))))
+        assertTrue(ThreadHolders.matches("codex", id, Proc(22, "/usr/bin/codex", listOf("resume", "-m", "gpt", id))))
+        assertFalse(ThreadHolders.matches("codex", id, Proc(22, "/usr/bin/codex", listOf("-m", "gpt", id))), "no resume subcommand")
+    }
+
+    @Test
     fun codex_resume_subcommand_and_agent_separation() {
         assertTrue(ThreadHolders.matches("codex", id, Proc(12, "/usr/bin/codex", listOf("resume", id))))
         assertTrue(ThreadHolders.matches("codex", id, Proc(12, "/usr/bin/node", listOf("/x/bin/codex", "-m", "gpt", "resume", id))))
