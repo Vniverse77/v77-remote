@@ -68,6 +68,8 @@ data class RcEnv(
     val configHome: String = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.config"),
     val path: String = System.getenv("PATH") ?: "",
     val exec: RcExec = SystemExec,
+    /** Owner-saved executable per agent id (provider onboarding); null = look it up on [path]. */
+    val binaryOverride: (String) -> String? = { null },
 ) {
     val agentsDir: File get() = File(configHome, "v77-remote/agents")
     val unitDir: File get() = File(configHome, "systemd/user")
@@ -94,6 +96,42 @@ object RcAgents {
         "agy" to "install the Antigravity CLI: https://antigravity.google/docs/getting-started",
         "grok" to "install the Grok Build CLI: https://x.ai/cli",
     )
+
+    /** Copyable install commands per agent (provider onboarding). Only commands that are documented by the vendor. */
+    val INSTALL_COMMANDS: Map<String, List<dev.ccpocket.protocol.AgentInstallOption>> = mapOf(
+        "claude" to listOf(
+            dev.ccpocket.protocol.AgentInstallOption("Official script", "curl -fsSL https://claude.ai/install.sh | bash"),
+            dev.ccpocket.protocol.AgentInstallOption("npm", "npm install -g @anthropic-ai/claude-code"),
+            dev.ccpocket.protocol.AgentInstallOption("Arch (AUR)", "yay -S claude-code"),
+        ),
+        "codex" to listOf(
+            dev.ccpocket.protocol.AgentInstallOption("npm", "npm install -g @openai/codex"),
+        ),
+        "agy" to listOf(
+            dev.ccpocket.protocol.AgentInstallOption("Official page", "https://antigravity.google/docs/getting-started"),
+        ),
+        "grok" to listOf(
+            dev.ccpocket.protocol.AgentInstallOption("Official page", "https://x.ai/cli"),
+        ),
+    )
+
+    /** What to run in a terminal on the computer to sign in. Never contains a secret. */
+    val SIGN_IN_COMMAND = mapOf(
+        "claude" to "claude auth login",
+        "codex" to "codex login",
+        "agy" to "agy",
+        "grok" to "grok login",
+    )
+
+    /**
+     * True when [path] may be launched: absolute, no control or shell-special characters, an existing executable
+     * file, and not a versioned path (the auto-updater deletes those). The one check every launch path shares.
+     */
+    fun validBinary(path: String): Boolean {
+        if (path.isEmpty() || path.length > 4096 || !safeDir(path) || path.contains("/versions/")) return false
+        val f = File(path)
+        return f.isAbsolute && f.isFile && f.canExecute()
+    }
 
     /** Most live RC agents the daemon will hold; further phone-driven starts are refused. */
     const val MAX_AGENTS = 16
@@ -325,7 +363,7 @@ class RcAgentManager(val env: RcEnv = RcEnv(), private val out: (String) -> Unit
         if (model != null && !RcAgents.MODEL_RE.matches(model)) { out("invalid model '$model'"); return false }
         if (resume != null && !RcAgents.ID_RE.matches(resume)) { out("invalid resume id"); return false }
         if (!RcAgents.validName(name)) { out("invalid name '$name': use lowercase letters, digits, - and _ (max 32)"); return false }
-        val bin = RcAgents.which(agent, env.path)
+        val bin = env.binaryOverride(agent)?.takeIf { RcAgents.validBinary(it) } ?: RcAgents.which(agent, env.path)
         if (bin == null) { out("$agent not found on PATH — ${RcAgents.INSTALL_HINT[agent]}"); return false }
         if (!RcAgents.safeDir(dir)) { out("working folder has unsupported characters: $dir"); return false }
         if (!File(dir).isDirectory) { out("working folder does not exist: $dir"); return false }

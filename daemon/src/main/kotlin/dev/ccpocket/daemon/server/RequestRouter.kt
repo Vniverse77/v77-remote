@@ -577,7 +577,12 @@ class RequestRouter(
             }
             // protocol 0.4 (docs/dev/protocol-04.md): owner only, a restricted credential gets no reply
             is dev.ccpocket.protocol.AgentCatalogGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
-                sink.emit(agentCatalog.get())
+                sink.emit(agentCatalog.get(force = true))
+            }
+            is dev.ccpocket.protocol.AgentBinarySet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
+                val err = agentCatalog.setOverride(frame.agent, frame.path)
+                sink.emit(dev.ccpocket.protocol.AgentBinaryResult(frame.agent, err == null, err))
+                sink.emit(agentCatalog.get(force = true))
             }
             is dev.ccpocket.protocol.ProjectHistoryGet -> if (isOwner(origin)) scope.launch(Dispatchers.IO) {
                 sink.emit(dev.ccpocket.protocol.ProjectHistory(projectHistory.get(frame.limit)))

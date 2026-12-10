@@ -284,4 +284,15 @@ class RcAgentsTest {
             assertTrue(p.none { it.name.startsWith("GROUP") || it.name.startsWith("OTHERS") }, "$f ${perms(f)}")
         }
     }
+
+    @Test
+    fun add_uses_the_saved_binary_override_when_valid() {
+        val other = File(tmp, "optbin").apply { mkdirs() }; fakeBin(other, "claude")
+        val env = RcEnv(home = tmp.path, configHome = File(tmp, "cfg").path, path = "", exec = Recorder(),
+            binaryOverride = { if (it == "claude") File(other, "claude").path else null })
+        val lines = mutableListOf<String>()
+        assertTrue(RcAgentManager(env, lines::add).add("claude", "ov", tmp.path, dryRun = true), lines.toString())
+        val bad = env.copy(binaryOverride = { File(other, "gone").path })
+        assertFalse(RcAgentManager(bad) {}.add("claude", "ov", tmp.path, dryRun = true))
+    }
 }

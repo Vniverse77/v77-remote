@@ -199,6 +199,8 @@ import dev.ccpocket.protocol.AGENT_LAUNCH_MIN_VERSION
 import dev.ccpocket.protocol.AGENT_WIRE_AGY
 import dev.ccpocket.protocol.AgentCatalog
 import dev.ccpocket.protocol.AgentCatalogGet
+import dev.ccpocket.protocol.AgentBinaryResult
+import dev.ccpocket.protocol.AgentBinarySet
 import dev.ccpocket.protocol.AgentInfo
 import dev.ccpocket.protocol.DAEMON_SUPPORTED_AGENT_WIRES
 import dev.ccpocket.protocol.ProjectEntry
@@ -1308,6 +1310,16 @@ class PocketRepository(
             agentCatalogLoading.value = false
         }
         scope.launch { runCatching { send(AgentCatalogGet) } }
+    }
+
+    /** Last answer to "save this binary path" per agent id: null = none yet / saved fine, else the daemon's short error. */
+    val agentBinaryError = mutableStateMapOf<String, String>()
+
+    /** Saves ([path] set) or clears (null) the executable path the daemon uses for [agentId]. The daemon validates it. */
+    fun setAgentBinaryPath(agentId: String, path: String?) {
+        if (!supportsAgentLaunch) return
+        agentBinaryError.remove(agentId)
+        scope.launch { runCatching { send(AgentBinarySet(agentId, path?.trim()?.takeIf { it.isNotEmpty() })) } }
     }
 
     fun refreshProjectHistory(limit: Int = 50) {
@@ -3605,7 +3617,7 @@ class PocketRepository(
         tailscaleTimeoutJob?.cancel(); tailscaleTimeoutJob = null
         tailscaleStatus.value = null; tailscaleLoading.value = false
         routeSelectSupported.value = false; activeRoute.value = null // per-daemon route truth leaves with the link
-        agentCatalog.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
+        agentCatalog.clear(); agentBinaryError.clear(); agentCatalogLoading.value = false; agentCatalogLoaded.value = false
         projectHistory.clear(); projectHistoryLoading.value = false; projectHistoryLoaded.value = false
         supportsThreadHistory.value = false; importedThreads.clear(); importedThread.value = null
         showAgentOnboardingFor.value = null
@@ -4220,6 +4232,7 @@ class PocketRepository(
                 handle(FileUploaded(frame.convoId, frame.captureId, path = ".ccpocket/inbox/${frame.captureId}/${frame.name}", name = frame.name, size = frame.totalBytes))
             }
             is AgentCatalogGet -> handle(AgentCatalog(DemoData.agentCatalog()))
+            is AgentBinarySet -> handle(AgentBinaryResult(frame.agent, ok = true))
             is ProjectHistoryGet -> handle(ProjectHistory(DemoData.projectHistory().take(frame.limit.coerceIn(1, 200))))
             is ThreadListGet -> handle(ThreadList(frame.requestId, frame.path, DemoData.threads().filter { frame.path == null || it.path == frame.path }))
             is ThreadTranscriptGet -> handle(DemoData.threadTranscript(frame))
@@ -4459,6 +4472,9 @@ class PocketRepository(
                 f.items.forEach { s ->
                     s.state?.let { st -> if (tmuxLiveStates[s.id] != st) tmuxLiveStates[s.id] = st }
                 }
+            }
+            is AgentBinaryResult -> {
+                if (f.ok) agentBinaryError.remove(f.agent) else agentBinaryError[f.agent] = f.error ?: "failed"
             }
             is AgentCatalog -> {
                 agentCatalogTimeoutJob?.cancel(); agentCatalogTimeoutJob = null
@@ -9509,7 +9525,7 @@ class PocketRepository(
                 NonSessionRequest.OTHER, ListDirectories::class, ListSessions::class, ListManagedSessions::class,
                 ListArchivedSessions::class, ListPathEntries::class, FetchModels::class, FetchAuthStatus::class,
                 FetchPresets::class, SetPushPrefs::class, SetApprovalPrefs::class,
-                AgentCatalogGet::class, ProjectHistoryGet::class, SessionStart::class, SessionSetModel::class,
+                AgentCatalogGet::class, AgentBinarySet::class, ProjectHistoryGet::class, SessionStart::class, SessionSetModel::class,
             )
         }
 

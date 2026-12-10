@@ -150,6 +150,7 @@ object DemoData {
             account = "Claude Pro subscription",
             models = listOf("claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5"),
             defaultModel = "claude-sonnet-4-6",
+            signInCommand = "claude auth login", binaryPath = "/usr/bin/claude", binaryOverridable = true,
         ),
         AgentInfo(
             id = "codex",
@@ -160,6 +161,7 @@ object DemoData {
             account = "ChatGPT Plus subscription",
             models = listOf("gpt-5.4", "gpt-5.3-codex", "o4-mini"),
             defaultModel = "gpt-5.4",
+            signInCommand = "codex login", binaryPath = "/usr/bin/codex", binaryOverridable = true,
         ),
         AgentInfo(
             id = "agy",
@@ -170,12 +172,18 @@ object DemoData {
             account = "Google account",
             models = listOf("gemini-4-neon", "gemini-3.5-pro", "gemini-3.5-flash"),
             defaultModel = "gemini-4-neon",
+            signInCommand = "agy", binaryPath = "/usr/bin/agy", binaryOverridable = true,
         ),
         AgentInfo(
             id = "grok",
             displayName = "Grok",
             installed = false,
             installHint = "npm install -g @xai/grok-cli",
+            installCommands = listOf(
+                dev.ccpocket.protocol.AgentInstallOption("npm", "npm install -g @xai/grok-cli"),
+                dev.ccpocket.protocol.AgentInstallOption("Official page", "https://x.ai/cli"),
+            ),
+            signInCommand = "grok login", binaryOverridable = true,
         ),
     )
 

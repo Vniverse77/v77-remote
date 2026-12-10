@@ -2371,4 +2371,17 @@
     <string name="header_usage_details">Sessiýa jikme-jiklikleri</string>
     <string name="tmux_mode_accept_edits_short">Üýtget</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="agent_card_install_title">Kompýuteriňe gur</string>
+    <string name="agent_card_signin_title">Kompýuteriňde ulgama gir</string>
+    <string name="agent_card_run_there">Muny kompýuteriňdäki terminalda işlet, soňra Täzele düwmesine bas. Programma muny seniň ýerine işletmeýär.</string>
+    <string name="agent_card_binary_title">Işledilýän faýlyň ýoly</string>
+    <string name="agent_card_binary_hint">Hökman däl. PATH-da ýok bolsa, faýlyň doly ýoly.</string>
+    <string name="agent_card_binary_save">Ýatda sakla</string>
+    <string name="agent_card_binary_reset">Arassala</string>
+    <string name="agent_card_binary_edit">Üýtget</string>
+    <string name="agent_card_binary_auto">Awtomatik</string>
+    <string name="agent_card_binary_custom">Aýratyn</string>
+    <string name="agent_card_binary_missing">PATH-da tapylmady</string>
+    <string name="agent_card_binary_invalid">Ýatda saklanmady. Bar bolan, işledilýän faýlyň doly ýoluny ýaz.</string>
+    <string name="agent_ob_continue">Dowam et</string>
 </resources>

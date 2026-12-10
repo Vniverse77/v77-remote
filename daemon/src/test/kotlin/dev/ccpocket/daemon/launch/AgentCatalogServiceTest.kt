@@ -16,7 +16,10 @@ class AgentCatalogServiceTest {
 
     private fun fake(name: String, body: String) = File(bin, name).apply { writeText("#!/usr/bin/env bash\n$body\n"); setExecutable(true) }
     private fun svc(ttl: Long = 30_000, clock: () -> Long = System::currentTimeMillis) =
-        AgentCatalogService(path = { "${bin.path}:/usr/bin:/bin" }, home = home.path, ttlMs = ttl, clock = clock)
+        AgentCatalogService(
+            path = { "${bin.path}:/usr/bin:/bin" }, home = home.path, ttlMs = ttl, clock = clock,
+            overridesFile = File(tmp, "cfg/agent-paths.json"), envHas = { false },
+        )
 
     @Test
     fun lists_all_known_agents_with_install_hints_for_the_missing() {
@@ -59,7 +62,9 @@ class AgentCatalogServiceTest {
         fake("agy", """echo 1.5.27"""); fake("grok", """echo "grok 2.0.13 (abc)" """)
         var a = svc().get(true).agents
         assertNull(a.first { it.id == "agy" }.loggedIn)
-        assertEquals("2.0.13", a.first { it.id == "grok" }.version); assertNull(a.first { it.id == "grok" }.loggedIn)
+        assertEquals("2.0.13", a.first { it.id == "grok" }.version); assertEquals(false, a.first { it.id == "grok" }.loggedIn)
+        File(home, ".grok").mkdirs(); File(home, ".grok/auth.json").writeText("never read")
+        assertEquals(true, svc().get(true).agents.first { it.id == "grok" }.loggedIn)
         File(home, ".gemini/antigravity-cli").mkdirs(); File(home, ".gemini/antigravity-cli/antigravity-oauth-token").writeText("x")
         a = svc().get(true).agents
         assertEquals(true, a.first { it.id == "agy" }.loggedIn)
@@ -92,5 +97,61 @@ class AgentCatalogServiceTest {
         assertEquals("Enterprise", AgentCatalogService.planLabel("enterprise"))
         assertEquals(null, AgentCatalogService.planLabel("<script>x</script>"))
         assertEquals(null, AgentCatalogService.planLabel(null))
+    }
+
+    @Test
+    fun missing_agent_row_carries_install_commands_and_sign_in_command() {
+        val a = svc().get().agents
+        val claude = a.first { it.id == "claude" }
+        assertTrue(claude.installCommands.any { it.command.startsWith("curl ") })
+        assertTrue(claude.installCommands.any { it.label.contains("AUR") })
+        assertTrue(a.first { it.id == "codex" }.installCommands.any { it.command == "npm install -g @openai/codex" })
+        assertEquals("codex login", a.first { it.id == "codex" }.signInCommand)
+        assertEquals("claude auth login", claude.signInCommand)
+        assertTrue(a.all { it.binaryOverridable && it.binaryPath == null })
+    }
+
+    @Test
+    fun signed_out_codex_is_needs_sign_in_with_a_command() {
+        fake("codex", """case "${'$'}1" in --version) echo "0.9.1";; login) echo "Not logged in"; exit 1;; esac""")
+        val c = svc().get().agents.first { it.id == "codex" }
+        assertTrue(c.installed); assertEquals(false, c.loggedIn); assertEquals("codex login", c.signInCommand)
+        assertEquals(File(bin, "codex").path, c.binaryPath)
+    }
+
+    @Test
+    fun binary_override_is_validated_saved_and_used() {
+        val other = File(tmp, "opt").apply { mkdirs() }
+        val real = File(other, "codex").apply { writeText("#!/usr/bin/env bash\necho \"codex-cli 7.7.7\"\n"); setExecutable(true) }
+        val s = svc()
+        assertNull(s.binaryOf("codex"))
+        assertNotNull(s.setOverride("codex", "relative/codex"))
+        assertNotNull(s.setOverride("codex", File(other, "missing").path))
+        assertNotNull(s.setOverride("codex", other.path)) // a directory
+        val plain = File(other, "notexec").apply { writeText("x") }
+        assertNotNull(s.setOverride("codex", plain.path))
+        assertNotNull(s.setOverride("nope", real.path))
+        assertNotNull(s.setOverride("codex", "${other.path}/versions/codex"))
+        assertNull(s.setOverride("codex", real.path))
+        assertEquals(real.path, s.binaryOf("codex"))
+        val c = s.get().agents.first { it.id == "codex" }
+        assertTrue(c.installed); assertEquals("7.7.7", c.version)
+        assertEquals(real.path, c.binaryPath); assertEquals(real.path, c.binaryOverride)
+        // survives a restart (a new service reads the same file)
+        assertEquals(real.path, svc().binaryOf("codex"))
+        // clearing falls back to the PATH lookup
+        assertNull(s.setOverride("codex", null))
+        assertNull(s.binaryOf("codex"))
+        assertNull(s.get().agents.first { it.id == "codex" }.binaryOverride)
+    }
+
+    @Test
+    fun override_that_stopped_being_executable_is_ignored() {
+        val other = File(tmp, "opt2").apply { mkdirs() }
+        val real = File(other, "agy").apply { writeText("#!/bin/sh\necho 1.0.0\n"); setExecutable(true) }
+        val s = svc()
+        assertNull(s.setOverride("agy", real.path))
+        real.delete()
+        assertNull(s.binaryOf("agy")); assertNull(s.overrideOf("agy"))
     }
 }
