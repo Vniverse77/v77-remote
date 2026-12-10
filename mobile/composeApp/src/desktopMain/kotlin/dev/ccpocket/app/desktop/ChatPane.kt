@@ -484,7 +484,7 @@ fun ChatPane(model: DesktopModel, modifier: Modifier = Modifier, focused: Boolea
                                 val m = shown.items[i]
                                 MessageRow(
                                     m, isLast = i == shown.items.lastIndex, undelivered = model.sendUndelivered,
-                                    bubbles = model.chatAlignment == ChatStreamAlignment.BUBBLES,
+                                    bubbles = true, // messenger layout everywhere (0.4.2 polish); the old all-left preference no longer applies
                                     workflowRun = (m as? ChatItem.Tool)?.let(model::workflowRunFor),
                                     onOpenWorkflow = model::openWorkflowPanel,
                                     onOpenVideo = { model.openWorkspaceFile(it.path) },
@@ -1281,7 +1281,7 @@ private fun UserTurn(bubbles: Boolean, content: @Composable () -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         UserTurnContainer(
-            Modifier.widthIn(max = 520.dp),
+            Modifier.widthIn(max = 520.dp).testTag(dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG),
             radius = 14.dp,
             horizontalPadding = 14.dp,
             verticalPadding = 11.dp,

@@ -172,6 +172,7 @@ import dev.ccpocket.app.SupportContext
 import dev.ccpocket.app.supportPlatformLabel
 import dev.ccpocket.app.data.ChatItem
 import dev.ccpocket.app.data.ChatRow
+import dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG
 import dev.ccpocket.app.ui.chat.HISTORY_PAGE_RETRY_MS
 import dev.ccpocket.app.ui.chat.HistoryPageAsk
 import dev.ccpocket.app.ui.chat.SHORT_WINDOW_AUTO_PAGES
@@ -2627,7 +2628,7 @@ internal fun MessageItem(
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             // pointerInput, not combinedClickable: a long-press detector adds no merged semantics node
             val latestOnLong by rememberUpdatedState(onLongPressUser)
-            val turnGesture = Modifier.fillMaxWidth().let { base ->
+            val turnGesture = Modifier.let { base ->
                 if (onLongPressUser == null && copyBody == null) base else base.pointerInput(copyBody) {
                     detectTapGestures(onLongPress = {
                         val rewind = latestOnLong
@@ -2640,9 +2641,13 @@ internal fun MessageItem(
                 }
             }
             Column {
-            UserTurnContainer(turnGesture, radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
+            // messenger grammar: the user's turn is a right-aligned bubble that hugs its content up to ~80% of
+            // the row on a phone (70%, capped, on wide screens); agent turns, tools and approvals stay left
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                val bubbleMax = if (maxWidth >= 600.dp) minOf(maxWidth * 0.7f, 640.dp) else maxWidth * 0.8f
+            UserTurnContainer(turnGesture.widthIn(max = bubbleMax).testTag(USER_BUBBLE_TAG), radius = Space.card, horizontalPadding = Space.cardPad, verticalPadding = 12.dp) {
                 Column(
-                    Modifier.fillMaxWidth(),
+                    Modifier,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // images ride the turn whether it was composed here or at the computer (issue #254:
@@ -2693,6 +2698,7 @@ internal fun MessageItem(
                         )
                     }
                 }
+            }
             }
             }
         }

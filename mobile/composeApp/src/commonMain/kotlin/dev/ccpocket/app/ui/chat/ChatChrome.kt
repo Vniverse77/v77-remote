@@ -312,6 +312,8 @@ fun UserTurnContainer(
 }
 
 /** Test handles for the Chat Rhythm v1 source row and its whole-turn copy target. */
+/** Test handle on the right-aligned user bubble. */
+const val USER_BUBBLE_TAG = "user-bubble"
 const val TURN_SOURCE_ROW_TAG = "turn-source-row"
 const val TURN_COPY_TAG = "turn-copy"
 const val TURN_COPY_FOOTER_TAG = "turn-copy-footer"

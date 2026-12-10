@@ -12,11 +12,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.ccpocket.app.advanceFrameAndWait
 import dev.ccpocket.app.data.ChatItem
 import dev.ccpocket.app.data.PocketRepository
 import dev.ccpocket.app.pairing.PairedDaemon
 import dev.ccpocket.app.theme.PocketTheme
+import dev.ccpocket.app.ui.chat.USER_BUBBLE_TAG
 import dev.ccpocket.protocol.AgentKind
 import dev.ccpocket.protocol.Directories
 import dev.ccpocket.protocol.DirectoryEntry
@@ -69,6 +71,7 @@ class Polish042Test {
                     contextUsed.value = 84_000L
                     messages.add(ChatItem.User("$PATH describe this picture"))
                     messages.add(ChatItem.Assistant("Looks like a gradient."))
+                    messages.add(ChatItem.User("A much longer follow-up question that keeps going and going so that it has to wrap onto several lines inside the bubble instead of stretching across the whole screen width, which is what a messenger would do."))
                 }
             }
             PocketTheme(dark = true) { ChatScreen(repo) }
@@ -81,6 +84,19 @@ class Polish042Test {
         onAllNodesWithTag(INBOX_IMAGE_CHIP_TAG).assertCountEquals(1)
         onAllNodes(hasText(".ccpocket/inbox", substring = true)).assertCountEquals(0)
         onAllNodes(hasText("describe this picture", substring = true)).assertCountEquals(1)
+        // messenger alignment: user bubbles hug the right edge and stay under the width cap; the agent stays left
+        val bubbles = onAllNodesWithTag(USER_BUBBLE_TAG).fetchSemanticsNodes()
+        assertEquals(2, bubbles.size)
+        val cap = if (widthDp >= 600) minOf(widthDp * 0.7f, 640f) else widthDp * 0.8f
+        for (b in bubbles) {
+            val r = b.boundsInRoot
+            assertTrue(r.right >= density.run { (widthDp - 24).dp.toPx() }, "user bubble not right-aligned: ${r.right}")
+            assertTrue(r.width <= density.run { cap.dp.toPx() } + 1f, "bubble wider than cap $cap: ${r.width}")
+        }
+        val short = bubbles.minByOrNull { it.boundsInRoot.width }!!.boundsInRoot
+        assertTrue(short.left > density.run { (widthDp * 0.4f).dp.toPx() }, "short bubble must hug its text on the right: ${short.left}")
+        val agent = onAllNodes(hasText("Looks like a gradient.", substring = true)).fetchSemanticsNodes().first().boundsInRoot
+        assertTrue(agent.left < density.run { 40.dp.toPx() }, "agent text must stay left: ${agent.left}")
         // header family: usage ring, vertical more pill, no horizontal ellipsis glyph, "+" kept
         onAllNodes(hasContentDescription("Context")).assertCountEquals(1)
         onAllNodes(hasContentDescription("More")).assertCountEquals(1)
