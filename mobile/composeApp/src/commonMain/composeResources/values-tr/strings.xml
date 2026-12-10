@@ -2369,4 +2369,5 @@
     <string name="header_usage_details">Oturum ayrıntıları</string>
     <string name="tmux_mode_accept_edits_short">Düzenle</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="tmux_waiting_transcript">Yeni oturum. İlk mesaj yazılır yazılmaz konuşma burada görünür.</string>
 </resources>

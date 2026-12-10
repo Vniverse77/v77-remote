@@ -193,7 +193,8 @@ internal fun ContentRouter(
     // openSession nulls convoId while it waits for the daemon, and without
     // this the switcher bounced you out to a session list for a beat (#165)
     val importedOpen = repo.importedThread.value != null
-    val chatOpen = repo.convoId.value != null || repo.switchingSession.value || importedOpen
+    val waitingOpen = repo.waitingTmux.value != null && repo.convoId.value == null
+    val chatOpen = repo.convoId.value != null || repo.switchingSession.value || importedOpen || waitingOpen
     val showListPane = if (wide) !sidebarCollapsed else !chatOpen
     // desktop/web: settings opens over the WHOLE window (left nav + page), not inside the 380dp list column
     var settingsOpen by remember { mutableStateOf(false) }
@@ -243,6 +244,7 @@ internal fun ContentRouter(
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 // phase 3B: an imported (old) conversation reads in place of the chat; a live session replaces it
                 if (importedOpen) dev.ccpocket.app.ui.session.ImportedThreadScreen(repo)
+                else if (waitingOpen) dev.ccpocket.app.ui.session.WaitingTmuxChat(repo)
                 else ChatScreen(repo, onOpenFleet = onOpenFleet, onOpenInbox = onOpenInbox, listStateForTest = chatListStateForTest)
             }
         } else if (wide) {

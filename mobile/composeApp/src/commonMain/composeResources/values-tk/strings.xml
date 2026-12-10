@@ -2369,4 +2369,5 @@
     <string name="header_usage_details">Sessiýa jikme-jiklikleri</string>
     <string name="tmux_mode_accept_edits_short">Üýtget</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="tmux_waiting_transcript">Täze sessiýa. Ilkinji habar ýazylan badyna söhbet şu ýerde görünýär.</string>
 </resources>

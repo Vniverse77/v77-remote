@@ -2366,4 +2366,5 @@
     <string name="header_usage_details">Session details</string>
     <string name="tmux_mode_accept_edits_short">Edits</string>
     <string name="tmux_mode_bypass_short">Bypass</string>
+    <string name="tmux_waiting_transcript">New session. The conversation appears here as soon as its first message is written.</string>
 </resources>

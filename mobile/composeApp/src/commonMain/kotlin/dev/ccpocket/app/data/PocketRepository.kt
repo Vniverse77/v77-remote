@@ -358,6 +358,10 @@ internal const val SESSION_OPEN_SILENT_LINK_TIMEOUT_MS = 12_000L
 /** How long the composer's notice explains a greyed-out "+" in the chat header ([PocketRepository.noteNewSessionUnavailable]). */
 internal const val NEW_SESSION_NOTICE_MS = 4_000L
 
+/** A just-created session's empty chat re-reads the session list this often, at most this many times (~3 min). */
+internal const val TMUX_WAIT_STEP_MS = 2_000L
+internal const val TMUX_WAIT_STEPS = 90
+
 /** `target` of new_session_entry / new_session_result: the chat header's "+" — the one entry that reports them. */
 internal const val NEW_SESSION_FROM_HEADER = "header"
 
@@ -1593,12 +1597,40 @@ class PocketRepository(
         }
         switchTmuxModeId(id, wire)
     }
+    /** A just-created tmux session the user opened before its transcript exists: shown as an empty chat that
+     *  becomes the real one the moment the daemon reports its conversation id. Null = none waiting. */
+    val waitingTmux = mutableStateOf<dev.ccpocket.protocol.TmuxSession?>(null)
+    private var tmuxWaitJob: kotlinx.coroutines.Job? = null
+    internal var tmuxWaitStepMs = TMUX_WAIT_STEP_MS // a test shortens it
+
+    /** Leave the empty "waiting" chat (its Back button). */
+    fun closeWaitingTmux() { waitingTmux.value = null; tmuxWaitJob?.cancel(); tmuxWaitJob = null }
+
+    /** Show [s] as an empty chat and re-read the session list every [TMUX_WAIT_STEP_MS] (a bounded loop that
+     *  ends by itself) until the transcript appears; then open it normally. */
+    private fun waitForTmuxTranscript(s: dev.ccpocket.protocol.TmuxSession) {
+        tmuxUnresolved.value = null
+        waitingTmux.value = s
+        tmuxWaitJob?.cancel()
+        tmuxWaitJob = scope.launch {
+            repeat(TMUX_WAIT_STEPS) {
+                if (waitingTmux.value?.id != s.id) return@launch
+                refreshTmux()
+                delay(tmuxWaitStepMs)
+                val ready = tmuxSessions.firstOrNull { it.id == s.id && it.sessionId != null }
+                if (ready != null) { waitingTmux.value = null; openTmux(ready); return@launch }
+            }
+        }
+    }
+
     /** Tap on an agent row: open its conversation in the normal chat screen (read-only tail + typing into the pane). */
     fun openTmux(s: dev.ccpocket.protocol.TmuxSession) {
         val sid = s.sessionId
         val wd = s.workdir ?: s.cwd
-        if (sid == null || wd == null) { tmuxUnresolved.value = s.id; return }
+        if (wd == null) { tmuxUnresolved.value = s.id; return }
+        if (sid == null) { waitForTmuxTranscript(s); return } // brand new: no transcript yet, open it empty
         tmuxUnresolved.value = null
+        waitingTmux.value = null
         openingTmuxSession.value = s
         s.state?.let { if (tmuxLiveStates[s.id] != it) tmuxLiveStates[s.id] = it }
         val agent = when (s.agent) {
