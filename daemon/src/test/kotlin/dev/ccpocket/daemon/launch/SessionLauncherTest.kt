@@ -109,8 +109,9 @@ class SessionLauncherTest {
         fun l(suffix: String) = SessionLauncher(catalog, tmux, { env }, home.path, { false }, { false }, { suffix }, 16, holders = holders)
         // a free conversation resumes; the new agent then PINS it
         assertTrue(l("t001").startBlocking(SessionStart("r1", "claude", proj.path, name = "first", resume = id, keepAlive = false)).ok)
+        // the holder is OUR OWN running RC agent: the second open is that same live session, never a second writer
         val second = l("t002").startBlocking(SessionStart("r2", "claude", proj.path, name = "second", resume = id, keepAlive = false))
-        assertFalse(second.ok); assertEquals("held by first", second.error)
+        assertTrue(second.ok); assertEquals("v77-first:first", second.sessionRef)
         // a live `claude --resume <id>` process holds its conversation too
         val third = l("t003").startBlocking(SessionStart("r3", "claude", proj.path, name = "third", resume = "cafe1234-0000-4000-8000-000000000009", keepAlive = false))
         assertEquals("held by claude process 4242", third.error)
@@ -130,7 +131,8 @@ class SessionLauncherTest {
             Thread { go.await(); results += l.startBlocking(SessionStart("r-$n", "claude", proj.path, name = n, resume = id, keepAlive = false)).ok }.also { it.start() }
         }
         go.countDown(); ts.forEach { it.join() }
-        assertEquals(1, results.count { it }, "two writers on one transcript")
+        assertEquals(2, results.count { it }, "both calls are answered, with the one session")
+        assertEquals(1, RcAgentManager(env) { }.all().size, "two writers on one transcript")
     }
 
     @Test
