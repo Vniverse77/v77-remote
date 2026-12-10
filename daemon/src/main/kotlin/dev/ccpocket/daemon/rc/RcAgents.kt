@@ -119,7 +119,7 @@ object RcAgents {
     val SIGN_IN_COMMAND = mapOf(
         "claude" to "claude auth login",
         "codex" to "codex login",
-        "agy" to "agy",
+        "agy" to "agy login",
         "grok" to "grok login",
     )
 

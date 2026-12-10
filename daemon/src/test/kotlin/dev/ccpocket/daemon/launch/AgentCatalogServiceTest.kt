@@ -108,6 +108,7 @@ class AgentCatalogServiceTest {
         assertTrue(a.first { it.id == "codex" }.installCommands.any { it.command == "npm install -g @openai/codex" })
         assertEquals("codex login", a.first { it.id == "codex" }.signInCommand)
         assertEquals("claude auth login", claude.signInCommand)
+        assertEquals("agy login", a.first { it.id == "agy" }.signInCommand)
         assertTrue(a.all { it.binaryOverridable && it.binaryPath == null })
     }
 

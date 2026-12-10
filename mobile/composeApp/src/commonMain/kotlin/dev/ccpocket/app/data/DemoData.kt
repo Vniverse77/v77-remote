@@ -172,7 +172,7 @@ object DemoData {
             account = "Google account",
             models = listOf("gemini-4-neon", "gemini-3.5-pro", "gemini-3.5-flash"),
             defaultModel = "gemini-4-neon",
-            signInCommand = "agy", binaryPath = "/usr/bin/agy", binaryOverridable = true,
+            signInCommand = "agy login", binaryPath = "/usr/bin/agy", binaryOverridable = true,
         ),
         AgentInfo(
             id = "grok",

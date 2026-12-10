@@ -205,8 +205,6 @@ fun AgentOnboardingScreen(
         tailscale = if (tailscaleSupported) targetRepo.tailscaleStatus.value else null,
         tailscaleLoading = tailscaleSupported && targetRepo.tailscaleLoading.value,
         onRecheckTailscale = { targetRepo.refreshTailscaleStatus() },
-        binaryErrors = targetRepo.agentBinaryError,
-        onSetBinary = { id, path -> targetRepo.setAgentBinaryPath(id, path) },
         onRefresh = {
             targetRepo.refreshAgentCatalog()
             targetRepo.refreshProjectHistory()
@@ -239,8 +237,6 @@ fun AgentOnboardingContent(
     tailscaleLoading: Boolean = false,
     onRecheckTailscale: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    binaryErrors: Map<String, String> = emptyMap(),
-    onSetBinary: (agentId: String, path: String?) -> Unit = { _, _ -> },
     onStartSession: (initialDir: String?) -> Unit = {},
     onSkip: () -> Unit = {},
 ) {
@@ -418,11 +414,8 @@ fun AgentOnboardingContent(
                     else -> {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             sortedAgents.forEach { agent ->
-                                AgentProviderCard(
-                                    agent,
-                                    binaryError = binaryErrors[agent.id],
-                                    onSetBinary = if (agent.binaryOverridable) { path -> onSetBinary(agent.id, path) } else null,
-                                )
+                                // the binary-path editor lives in Settings > Providers only: not for a newcomer's first screen
+                                AgentProviderCard(agent)
                             }
                         }
                     }

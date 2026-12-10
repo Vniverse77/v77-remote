@@ -90,8 +90,7 @@ class AgentProviderOnboardingUiTest {
         val withOverride = signIn.copy(binaryOverride = "/opt/codex")
         setContent {
             PocketTheme(dark = true) {
-                AgentOnboardingContent("studio", listOf(withOverride), projects = emptyList(),
-                    binaryErrors = mapOf("codex" to "not an executable file"), onSetBinary = { id, p -> calls += id to p })
+                AgentProviderCard(withOverride, binaryError = "not an executable file", onSetBinary = { p -> calls += "codex" to p })
             }
         }
         advanceFrameAndWait()
@@ -106,8 +105,18 @@ class AgentProviderOnboardingUiTest {
     }
 
     @Test
-    fun overrideEditorIsHiddenWhenDaemonCannotDoIt() = runComposeUiTest {
-        setContent { PocketTheme(dark = true) { AgentOnboardingContent("studio", listOf(unknown), projects = emptyList()) } }
+    fun firstRunScreenNeverShowsTheBinaryPathRow() = runComposeUiTest {
+        setContent { PocketTheme(dark = true) { AgentOnboardingContent("studio", listOf(ready, signIn, missing), projects = emptyList()) } }
+        advanceFrameAndWait()
+        assertTrue(onAllNodesWithTagCount("binary-toggle-claude") == 0)
+        assertTrue(onAllNodesWithTagCount("binary-toggle-codex") == 0)
+        assertTrue(onAllNodesWithTagCount("binary-toggle-grok") == 0)
+        assertFalse(present("Binary path"))
+    }
+
+    @Test
+    fun settingsCardHidesEditorWhenDaemonCannotDoIt() = runComposeUiTest {
+        setContent { PocketTheme(dark = true) { AgentProviderCard(unknown, onSetBinary = {}) } }
         advanceFrameAndWait()
         assertTrue(onAllNodesWithTagCount("binary-toggle-agy") == 0)
     }
