@@ -435,7 +435,7 @@ private fun AgentFilterPicker(repo: PocketRepository) {
         options.forEach { agent ->
             // while All is on, the individual chips read UNselected: "All" is the one carrying the state,
             // and lighting every chip too would leave "tap Claude" looking like a no-op
-            AgentFilterChoice(agentName(agent), agentColor(agent), !all && agent in selected) {
+            AgentFilterChoice(agentName(agent), agent.name.lowercase(), !all && agent in selected) {
                 repo.setAgentFilter(toggleAgentFilter(selected, agent))
             }
         }
@@ -444,7 +444,7 @@ private fun AgentFilterPicker(repo: PocketRepository) {
 
 /** One chip in [AgentFilterPicker]: dot + label, sized by its own text so nothing ever truncates. */
 @Composable
-private fun AgentFilterChoice(label: String, dot: Color?, sel: Boolean, onClick: () -> Unit) {
+private fun AgentFilterChoice(label: String, logoId: String?, sel: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(999.dp))
             .background(if (sel) Tok.accent else Tok.surface)
@@ -454,9 +454,8 @@ private fun AgentFilterChoice(label: String, dot: Color?, sel: Boolean, onClick:
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        dot?.let {
-            // the dot inverts to Tok.base on the accent fill so the Claude dot (itself accent) stays visible
-            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (sel) Tok.base else it))
+        logoId?.let {
+            AgentLogo(it, 18.dp)
             Spacer(Modifier.width(6.dp))
         }
         Text(

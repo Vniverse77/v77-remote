@@ -395,10 +395,8 @@ class DesktopShellSidebarUiTest {
         advanceFrameAndWait()
         assertPresent("Audit CLI exit codes")
 
-        // Bottom bar buttons work (including stub feedback)
-        onNodeWithTag("sidebar-btn-source-control").performClick()
-        advanceFrameAndWait()
-        assertTrue(onAllNodes(hasTestTag("sidebar-stub-notice")).fetchSemanticsNodes().isNotEmpty())
+        // Bottom bar buttons work; there is no source control button
+        assertTrue(onAllNodes(hasTestTag("sidebar-btn-source-control")).fetchSemanticsNodes().isEmpty())
         onNodeWithTag("sidebar-btn-settings").performClick()
         onNodeWithTag("sidebar-btn-usage").performClick()
         onNodeWithTag("sidebar-btn-refresh").performClick()

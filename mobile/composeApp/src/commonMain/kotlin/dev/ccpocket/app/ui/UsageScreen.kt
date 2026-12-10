@@ -171,7 +171,7 @@ fun UsageScreen(repo: PocketRepository, onBack: () -> Unit, embedded: Boolean = 
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     AgentChip(stringResource(Res.string.usage_agent_all), Tok.accent, agent == null) { agent = null }
-                    for (a in agents) AgentChip(agentName(a), agentColor(a), agent == a) { agent = a }
+                    for (a in agents) AgentChip(agentName(a), agentColor(a), agent == a, logoId = a.name.lowercase()) { agent = a }
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.hair))
@@ -596,14 +596,17 @@ internal fun peakLabel(day: UsageDay): String = day.date?.substringAfter('-') ?:
  * bar color its rows will wear below.
  */
 @Composable
-private fun AgentChip(label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
-    Box(
+private fun AgentChip(label: String, color: Color, selected: Boolean, logoId: String? = null, onClick: () -> Unit) {
+    Row(
         Modifier.clip(RoundedCornerShape(999.dp))
             .background(if (selected) color.agentTintFill() else Tok.surface)
             .border(1.dp, if (selected) color.agentTintBorder() else Tok.hair, RoundedCornerShape(999.dp))
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        logoId?.let { AgentLogo(it, 16.dp) }
         Text(
             label, color = if (selected) color else Tok.tx2,
             fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tightCenter(11.5.sp),

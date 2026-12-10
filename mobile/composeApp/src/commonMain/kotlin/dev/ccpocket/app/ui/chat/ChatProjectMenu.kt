@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.chat_project_add_script
 import dev.ccpocket.app.resources.chat_project_host_local
-import dev.ccpocket.app.resources.chat_project_init_git
 import dev.ccpocket.app.resources.chat_project_menu_cd
 import dev.ccpocket.app.resources.chat_project_open_folder
 import dev.ccpocket.app.theme.Metric
@@ -100,7 +98,7 @@ fun ProjectInitialsBadge(projectName: String, modifier: Modifier = Modifier) {
 
 /**
  * Header trigger + popover menu for project-level actions:
- * host name header, "Open folder" stub, "Add project script" stub, divider, "Initialize Git" stub.
+ * host name header, "Open folder" stub and "Add project script" stub.
  */
 @Composable
 fun ChatProjectMenuButton(
@@ -115,7 +113,6 @@ fun ChatProjectMenuButton(
     val menuDesc = stringResource(Res.string.chat_project_menu_cd)
     val openFolderLabel = stringResource(Res.string.chat_project_open_folder)
     val addScriptLabel = stringResource(Res.string.chat_project_add_script)
-    val initGitLabel = stringResource(Res.string.chat_project_init_git)
 
     Box(modifier) {
         if (wide) {
@@ -176,7 +173,6 @@ fun ChatProjectMenuButton(
                 hostName = resolvedHost,
                 onOpenFolder = { expanded = false; onStubAction(openFolderLabel) },
                 onAddScript = { expanded = false; onStubAction(addScriptLabel) },
-                onInitGit = { expanded = false; onStubAction(initGitLabel) },
                 framed = false,
             )
         }
@@ -191,7 +187,6 @@ fun ChatProjectMenuCard(
     hostName: String,
     onOpenFolder: () -> Unit,
     onAddScript: () -> Unit,
-    onInitGit: () -> Unit,
     modifier: Modifier = Modifier,
     framed: Boolean = true,
 ) {
@@ -244,20 +239,6 @@ fun ChatProjectMenuCard(
             onClick = onAddScript,
         )
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp)
-                .height(1.dp)
-                .background(Tok.hair),
-        )
-
-        ProjectMenuRow(
-            icon = Icons.Rounded.AccountTree,
-            label = stringResource(Res.string.chat_project_init_git),
-            trailingChevron = false,
-            onClick = onInitGit,
-        )
     }
 }
 

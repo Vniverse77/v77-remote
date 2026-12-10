@@ -52,7 +52,7 @@ class SettingsRedesignUiTest {
                     AgentInfo("claude", "Claude", true, "2.1.4", true, "Claude Pro subscription"),
                     AgentInfo("codex", "Codex", true, "0.42.0", false),
                     AgentInfo("agy", "Antigravity", true, "1.8.0", true, "Google account"),
-                    AgentInfo("grok", "Grok", false, installHint = "npm install -g @example/grok-cli"),
+                    AgentInfo("grok", "Grok", false, installHint = "install the Grok Build CLI: https://x.ai/cli"),
                 ),
             ),
         )
@@ -88,12 +88,12 @@ class SettingsRedesignUiTest {
             waitForIdle()
             assertPresent("Claude Pro subscription")
             assertPresent(str(Res.string.agent_ob_status_not_installed))
-            assertPresent("npm install -g @example/grok-cli")
+            assertPresent("install the Grok Build CLI: https://x.ai/cli")
             onNodeWithTag("nav-PROJECTS").performClick()
             waitForIdle()
             assertPresent("web-app")
             assertPresent("/home/alex/projects/api-server")
-            onNodeWithTag("nav-DIFFS").performClick()
+            onNodeWithTag("nav-KEYBINDINGS").performClick()
             waitForIdle()
             assertPresent(str(Res.string.set2_coming_soon))
             // restore opens a DIALOG (never a bottom sheet) and cancel keeps everything
@@ -124,9 +124,9 @@ class SettingsRedesignUiTest {
                 }
             }
             waitForIdle()
-            onNodeWithTag("settings-search").performTextInput("worktree")
+            onNodeWithTag("settings-search").performTextInput("provider")
             waitForIdle()
-            assertPresent(str(Res.string.set2_result_in, str(Res.string.set2_p_worktrees)))
+            assertPresent(str(Res.string.set2_result_in, str(Res.string.set2_p_providers)))
             assertFalse(present(str(Res.string.set2_no_results)))
         } finally {
             scope.cancel()

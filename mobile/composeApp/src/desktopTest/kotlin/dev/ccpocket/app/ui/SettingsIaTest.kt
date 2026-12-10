@@ -186,9 +186,6 @@ class SettingsIaTest {
         assertPresent(str(Res.string.context_window_section))
         onNodeWithTag("settings-search").performTextClearance()
         waitForIdle()
-        onNodeWithTag("page-DIFFS").performClick()
-        waitForIdle()
-        assertPresent(str(Res.string.set2_coming_soon))
     }
 
     /** Each page renders the controls the old map claims for it. */

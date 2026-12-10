@@ -85,7 +85,6 @@ import dev.ccpocket.app.resources.sb_age_minutes
 import dev.ccpocket.app.resources.sb_age_now
 import dev.ccpocket.app.resources.sb_bottom_activity
 import dev.ccpocket.app.resources.sb_bottom_refresh
-import dev.ccpocket.app.resources.sb_bottom_source_control
 import dev.ccpocket.app.resources.sb_bottom_usage
 import dev.ccpocket.app.resources.sb_clear_filter
 import dev.ccpocket.app.resources.sb_ctx_archive
@@ -979,7 +978,7 @@ internal fun SettledSessionRow(
 }
 
 /**
- * Bottom icon bar: settings, source control (stub), activity (stub / inbox), usage, and right-aligned refresh.
+ * Bottom icon bar: settings, activity (stub / inbox), usage, and right-aligned refresh.
  */
 @Composable
 internal fun SidebarBottomBar(
@@ -987,7 +986,6 @@ internal fun SidebarBottomBar(
     versionBehind: Boolean,
     refreshing: Boolean,
     onSettings: () -> Unit,
-    onSourceControl: () -> Unit,
     onActivity: () -> Unit,
     onUsage: () -> Unit,
     onRefresh: () -> Unit,
@@ -1028,15 +1026,6 @@ internal fun SidebarBottomBar(
                         )
                     }
                 }
-            }
-
-            // 2. Source control (stub)
-            SidebarBottomIconButton(
-                description = stringResource(Res.string.sb_bottom_source_control),
-                tag = "sidebar-btn-source-control",
-                onClick = onSourceControl,
-            ) {
-                SourceControlGlyph(color = Tok.tx2)
             }
 
             // 3. Activity (stub / approvals inbox)
@@ -1104,27 +1093,6 @@ private fun SidebarBottomIconButton(
         contentAlignment = Alignment.Center,
     ) {
         content()
-    }
-}
-
-@Composable
-private fun SourceControlGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val s = 1.4.dp.toPx()
-        val r = 2.dp.toPx()
-        val leftX = 4.5.dp.toPx()
-        val rightX = 11.5.dp.toPx()
-        val topY = 3.5.dp.toPx()
-        val botY = 12.5.dp.toPx()
-        drawCircle(color, radius = r, center = Offset(leftX, topY), style = Stroke(width = s))
-        drawCircle(color, radius = r, center = Offset(leftX, botY), style = Stroke(width = s))
-        drawCircle(color, radius = r, center = Offset(rightX, topY + 2.dp.toPx()), style = Stroke(width = s))
-        drawLine(color, Offset(leftX, topY + r), Offset(leftX, botY - r), strokeWidth = s, cap = StrokeCap.Round)
-        val branch = androidx.compose.ui.graphics.Path().apply {
-            moveTo(rightX, topY + 2.dp.toPx() + r)
-            cubicTo(rightX, botY - 2.dp.toPx(), leftX, botY - 4.dp.toPx(), leftX, botY - r)
-        }
-        drawPath(branch, color, style = Stroke(width = s, cap = StrokeCap.Round))
     }
 }
 

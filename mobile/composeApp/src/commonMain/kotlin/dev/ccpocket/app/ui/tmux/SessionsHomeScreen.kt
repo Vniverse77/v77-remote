@@ -56,9 +56,7 @@ import dev.ccpocket.app.resources.Res
 import dev.ccpocket.app.resources.home_machine_offline
 import dev.ccpocket.app.resources.home_no_sessions
 import dev.ccpocket.app.resources.sb_bottom_activity
-import dev.ccpocket.app.resources.sb_bottom_source_control
 import dev.ccpocket.app.resources.sb_search_empty
-import dev.ccpocket.app.resources.sb_desktop_only
 import dev.ccpocket.app.resources.sb_stub_coming_soon
 import dev.ccpocket.app.resources.sb_ctx_rename
 import dev.ccpocket.app.resources.sb_ctx_archive
@@ -268,10 +266,7 @@ internal fun SidebarHomeContent(
     val anyFilterActive = searchQuery.isNotBlank() || selectedProjectPath != null
     val allFilteredEmpty = anyFilterActive && filteredGroups.all { it.working.isEmpty() && it.settled.isEmpty() }
 
-    val sourceControlLabel = stringResource(Res.string.sb_bottom_source_control)
     val activityLabel = stringResource(Res.string.sb_bottom_activity)
-    val sourceControlOpener = dev.ccpocket.app.ui.LocalSourceControlOpener.current
-    val sourceControlStub = stringResource(Res.string.sb_desktop_only, sourceControlLabel)
     val activityStub = stringResource(Res.string.sb_stub_coming_soon, activityLabel)
 
     Column(Modifier.fillMaxSize().background(Tok.base).testTag("sidebar-home-root")) {
@@ -547,13 +542,12 @@ internal fun SidebarHomeContent(
         // ── Optional docked quota strip (zero height when no quota snapshot) ──
         quotaStripSlot()
 
-        // ── Bottom icon bar: settings · source control · activity · usage · refresh ──
+        // ── Bottom icon bar: settings · activity · usage · refresh ──
         SidebarBottomBar(
             approvalCount = approvalCount,
             versionBehind = versionBehind,
             refreshing = refreshing,
             onSettings = onSettings,
-            onSourceControl = { sourceControlOpener?.invoke() ?: run { stubNotice = sourceControlStub } },
             onActivity = {
                 if (approvalCount > 0) onOpenInbox() else stubNotice = activityStub
             },

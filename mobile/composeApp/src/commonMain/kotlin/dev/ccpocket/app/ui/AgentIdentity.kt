@@ -55,13 +55,6 @@ fun agentName(agent: AgentKind): String = when (agent) {
     AgentKind.AGY -> "Antigravity"
     AgentKind.CLAUDE -> "Claude"
 }
-/** A 2-letter code for the compact list-row badge (#211) — keeps the agent legible where the full
- *  name-pill ("OpenCode") crowded the session title out. Color still carries the identity. */
-fun agentAbbrev(agent: AgentKind): String = when (agent) {
-    AgentKind.CODEX -> "CX"
-    AgentKind.AGY -> "AG"
-    AgentKind.CLAUDE -> "CC"
-}
 
 /** The two standard agent-color tints — a 12% fill + a 42% border — shared by the chip and the selection cards. */
 internal fun Color.agentTintFill(): Color = copy(alpha = 0.12f)
@@ -77,39 +70,21 @@ fun AgentGlyph(agent: AgentKind, color: Color = agentColor(agent), size: Int = 1
     AgentLogo(agent.name.lowercase(), size.dp)
 }
 
-/** The agent chip used app-wide: a rounded tinted pill with the glyph + name in the agent's color. */
+/** The agent mark used app-wide: the real brand logo ([AgentLogo]) — never a text pill. [small] picks the size. */
 @Composable
 fun AgentTag(agent: AgentKind, small: Boolean = true) {
-    val c = agentColor(agent)
-    Row(
-        Modifier
-            // hard ceiling so the chip can never crowd a weighted title out of a list row (#179): the longest
-            // name ("OpenCode") fits comfortably under this cap, so it only bites an extreme-narrow row.
-            .widthIn(max = if (small) 96.dp else 116.dp)
-            .background(c.agentTintFill(), RoundedCornerShape(999.dp))
-            .border(1.dp, c.agentTintBorder(), RoundedCornerShape(999.dp))
-            .padding(horizontal = if (small) 7.dp else 9.dp, vertical = if (small) 2.dp else 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AgentLogo(agent.name.lowercase(), if (small) 14.dp else 16.dp)
-        // trim the text's asymmetric ascent/descent so the glyph optically centers against the letters;
-        // single-line + ellipsis so a squeezed chip degrades gracefully instead of wrapping the name
-        Text(agentName(agent), color = c, fontSize = if (small) 10.5.sp else 12.sp, fontWeight = FontWeight.SemiBold, style = tightCenter(if (small) 10.5.sp else 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    AgentLogo(agent.name.lowercase(), if (small) 18.dp else 24.dp)
 }
 
 /**
- * The compact list-row badge (#211): just the agent's 2-letter code in its tint, no name. In dense
- * sidebar rows the full "OpenCode" name-pill crowded the session title to unreadable; the code + color
- * still say which backend drives the row, while the full [AgentTag] stays in headers / session info.
+ * The compact list-row badge (#211): the agent's brand logo ([AgentLogo]) at list-row size.
  */
 @Composable
 fun AgentTagCompact(agent: AgentKind) {
     AgentLogo(agent.name.lowercase(), 16.dp)
 }
 
-/** Header / list-row badge: the DEFAULT Claude stays unmarked; every other agent (Codex, OpenCode, …) shows its tag, with a leading [gap]. Pass [compact] in dense rows to swap the name-pill for the 2-letter code (#211). */
+/** Header / list-row badge: the DEFAULT Claude stays unmarked; every other agent shows its brand logo, with a leading [gap]. */
 @Composable
 fun AgentBadge(agent: AgentKind?, gap: Dp = 6.dp, compact: Boolean = false) {
     if (agent != null && agent != AgentKind.CLAUDE) {

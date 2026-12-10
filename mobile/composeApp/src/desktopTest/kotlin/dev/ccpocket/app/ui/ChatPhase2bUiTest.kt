@@ -47,7 +47,6 @@ import dev.ccpocket.app.resources.chat_code_wrap_off
 import dev.ccpocket.app.resources.chat_code_wrap_on
 import dev.ccpocket.app.resources.chat_composer_placeholder
 import dev.ccpocket.app.resources.chat_project_add_script
-import dev.ccpocket.app.resources.chat_project_init_git
 import dev.ccpocket.app.resources.chat_project_open_folder
 import dev.ccpocket.app.resources.jump_to_latest
 import dev.ccpocket.app.str
@@ -308,7 +307,6 @@ class ChatPhase2bUiTest {
             assertPresent(demoHost, substring = true)
             assertPresent(str(Res.string.chat_project_open_folder))
             assertPresent(str(Res.string.chat_project_add_script))
-            assertPresent(str(Res.string.chat_project_init_git))
 
             // Tapping a stub shows toast
             onAllNodes(hasText(str(Res.string.chat_project_open_folder))).onFirst().performClick()
@@ -634,7 +632,6 @@ class ChatPhase2bUiTest {
                         hostName = demoHost,
                         onOpenFolder = {},
                         onAddScript = {},
-                        onInitGit = {},
                         modifier = Modifier.align(Alignment.TopEnd).padding(top = 54.dp, end = 16.dp),
                     )
                 }

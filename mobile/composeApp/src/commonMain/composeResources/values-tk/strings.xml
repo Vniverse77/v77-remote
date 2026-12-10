@@ -599,10 +599,10 @@
     <string name="quota_refresh">Täzele</string>
     <string name="terminal_open">Terminal</string>
     <string name="terminal_title">Terminal</string>
-    <string name="terminal_hint">git status</string>
+    <string name="terminal_hint">ls -la</string>
     <string name="terminal_run">Işlet</string>
     <string name="terminal_clear">Arassala</string>
-    <string name="terminal_empty">Gurşawy barlamak üçin bu sessiýanyň bukjasynda shell buýrugyny işlediň (meselem git status, node -v). Her buýruk ilki tassyklamaňyzy soraýar.</string>
+    <string name="terminal_empty">Gurşawy barlamak üçin bu sessiýanyň bukjasynda shell buýrugyny işlediň (meselem ls, node -v). Her buýruk ilki tassyklamaňyzy soraýar.</string>
     <string name="terminal_denied">ret edildi</string>
     <string name="terminal_timed_out">wagt gutardy</string>
 
@@ -647,13 +647,6 @@
     <!-- ── changed files v2: line-level diffs ────────────────────── -->
     <string name="files_stale_banner">Setir derejesindäki tapawutlary görmek üçin kompýuteriňizdäki daemon-y täzeläň.</string>
     <string name="files_copy_full_path">Doly ýoly göçür</string>
-    <string name="files_copy_rel_path">Otnositel ýoly göçür</string>
-    <string name="files_insert_path">Ýoly habara goş</string>
-    <string name="files_open_default">Adaty programma bilen aç</string>
-    <string name="files_open_terminal">Terminaly şu ýerde aç</string>
-    <string name="files_reveal_explorer">Explorer-de görkez</string>
-    <string name="files_reveal_finder">Finder-de görkez</string>
-    <string name="files_reveal_generic">Faýl dolandyryjysynda görkez</string>
     <string name="diff_tab">Diff</string>
     <string name="file_tab">Faýl</string>
     <string name="html_preview">Deslapky görnüş</string>
@@ -670,14 +663,6 @@
     <string name="diff_soft_wrap">Ýumşak geçiş</string>
 
     <!-- ── file viewer hover tooltips (issue #393) ────────── -->
-    <string name="file_tip_wrap_on">Ýumşak geçiş açyk — uzyn setirleriň gyradan çykmagy üçin basyň</string>
-    <string name="file_tip_wrap_off">Ýumşak geçiş ýapyk — uzyn setirleri geçirmek üçin basyň</string>
-    <string name="file_tip_view_diff">Bu sessiýanyň üýtgeşmeleri görkezilýär — doly faýl üçin Faýl düwmesine basyň</string>
-    <string name="file_tip_view_file">Doly faýl görkezilýär — bu sessiýanyň üýtgeşmeleri üçin Diff düwmesine basyň</string>
-    <string name="file_tip_status_write">Bu sessiýada döredildi</string>
-    <string name="file_tip_status_edit">Bu sessiýada redaktirlendi</string>
-    <string name="file_tip_status_delete">Bu sessiýada pozuldy</string>
-    <string name="file_tip_status_notebook">Noutbuk bu sessiýada redaktirlendi</string>
 
     <!-- ── paired devices (multi-device) ─────────────────────────── -->
     <string name="devices_section">JÜBÜTLENEN ENJAMLAR</string>
@@ -1120,8 +1105,6 @@
     <string name="key_navigate">gezmek</string>
     <string name="key_close">ýap</string>
     <string name="key_switch_entry">ýazgyny çalyş</string>
-    <string name="key_switch_file">faýly çalyş</string>
-    <string name="key_collapse_hunk">bölegi ýygna</string>
     <string name="copy_path">ýoly göçür</string>
     <string name="file_failed_retry">ýüklemek şowsuz · täzeden</string>
 
@@ -1504,109 +1487,7 @@
     <string name="rewind_err_first">Bu birinji habar — onuň ýerine täze sessiýa başladyň.</string>
     <string name="rewind_err_generic">Bu sessiýany yza gaýtaryp bolmady.</string>
 
-    <!-- Git panel (issue #280) — the third tab beside Files and Diff -->
-    <string name="git_tab">Git</string>
-    <string name="git_files_tab">Faýllar</string>
-    <string name="git_refresh">Ýagdaýy täzele</string>
-    <string name="git_switch_branch">Şahany çalyş</string>
-    <string name="git_in_sync">sinhron</string>
-    <string name="git_sec_conflicts">Gapma-garşylyklar</string>
-    <string name="git_sec_staged">Stage edilen</string>
-    <string name="git_sec_changes">Üýtgeşmeler</string>
-    <string name="git_sec_untracked">Yzarlanmaýan</string>
-    <string name="git_stage">Stage et</string>
-    <string name="git_unstage">Stage-den aýyr</string>
-    <string name="git_commit">Commit</string>
-    <string name="git_commit_hint">Commit habary…</string>
-    <string name="git_commit_blocked_conflicts">Commit etmezden öň %1$d gapma-garşylygy çözüň.</string>
-    <string name="git_commit_blocked_detached">HEAD aýrylan — commit etmezden öň şahany saýlaň.</string>
-    <string name="git_fetch">Fetch</string>
-    <string name="git_fetching">Fetch edilýär</string>
-    <string name="git_pull">Pull</string>
-    <string name="git_pulling">Pull edilýär</string>
-    <string name="git_pull_tail">--ff-only</string>
-    <string name="git_push">Push</string>
-    <string name="git_pushing">Push edilýär</string>
-    <string name="git_fetch_note_up_to_date">Fetch edildi — eýýäm täze</string>
-    <string name="git_fetch_note_behind">Fetch edildi — remote %1$d öňde, birleşdirmäge taýyn</string>
-    <string name="git_fetch_note_diverged">Fetch edildi — aýrylyşdy: %1$d girýär, %2$d çykýar. Kompýuterde birleşdiriň</string>
-    <string name="git_fetch_note_done">Remote-dan fetch edildi</string>
-    <string name="git_push_rejected_hint">Remote-da täze commit-ler bar — ilki fetch edip birleşdiriň ýa-da muny kompýuterde tamamlaň.</string>
-    <string name="git_clean_title">Commit ediljek zat ýok — iş agajy arassa</string>
-    <string name="git_clean_caption">%1$s bilen sinhron.</string>
-    <string name="git_clean_caption_plain">Stage edilen zat ýok, üýtgeşme ýok.</string>
-    <string name="git_truncated">Uzyn sanaw — käbir ýollar çykarylyp goýuldy.</string>
-    <string name="git_not_a_repo">Bu bukja git repozitoriýasy däl.</string>
-    <string name="git_unavailable">Bu kompýuter entek Git soraglaryna jogap berip bilmeýär — iş stoly programmasyny täzeläň.</string>
-    <string name="git_push_rejected">Push ret edildi</string>
-    <string name="git_pull_refused">Birleşdirme gerek — muny kompýuterde tamamlaň</string>
-    <string name="git_action_failed">Bu geçmedi</string>
-    <string name="git_dismiss">Ýap</string>
-    <string name="git_conflict_both_modified">Ikisi hem üýtgedildi</string>
-    <string name="git_conflict_both_added">Ikisi hem goşuldy</string>
-    <string name="git_conflict_both_deleted">Ikisi hem pozuldy</string>
-    <string name="git_conflict_added_by_us">Biz tarapyndan goşuldy</string>
-    <string name="git_conflict_added_by_them">Olar tarapyndan goşuldy</string>
-    <string name="git_conflict_deleted_by_us">Biz tarapyndan pozuldy</string>
-    <string name="git_conflict_deleted_by_them">Olar tarapyndan pozuldy</string>
-    <string name="git_conflict_resolve_hint">kompýuterde çözüň</string>
-    <string name="git_branch_title">Şaha</string>
-    <string name="git_branch_count">%1$d ýerli</string>
-    <string name="git_new_branch">Täze şaha…</string>
-    <string name="git_new_branch_from">%1$s şahasyndan täze şaha</string>
-    <string name="git_new_branch_hint">şahanyň ady</string>
-    <string name="git_create">Döret</string>
-    <string name="git_branch_current">häzirki</string>
-    <string name="git_working">Iş</string>
-    <string name="git_staged">Stage edilen</string>
-    <string name="git_hunks">%1$d bölek</string>
-    <string name="git_hunk_one">1 bölek</string>
-    <string name="git_open_terminal">Terminalda aç</string>
-    <string name="git_revert_file">Faýly yza gaýtar…</string>
-    <string name="git_discard_title">%1$d faýlyň üýtgeşmeleri taşlansynmy?</string>
-    <string name="git_discard_body">Iş agajynyň üýtgeşmeleri hemişelik taşlanar. Stage edilen mazmun saklanýar.</string>
-    <string name="git_discard_confirm">Üýtgeşmeleri taşla</string>
-    <string name="git_checkout_title">%1$s üýtgeşmeleriňiziň üstünden checkout edilsinmi?</string>
-    <string name="git_new_file">täze</string>
 
-    <!-- Worktree management (issue #281) — every checkout of one repository -->
-    <string name="wt_title">Worktree-ler</string>
-    <string name="wt_rescan">Täzeden skaner et</string>
-    <string name="wt_count">%1$d worktree</string>
-    <string name="wt_count_one">1 worktree</string>
-    <string name="wt_new">Täze worktree</string>
-    <string name="wt_hint_single">Worktree bu repozitoriýanyň ikinji checkout-y. Agentiň bu şahany bozman başga şahada işlemegi üçin birini goşuň.</string>
-    <string name="wt_chip_clean">arassa</string>
-    <string name="wt_chip_dirty">hapa · %1$d</string>
-    <string name="wt_chip_unknown">ýagdaý nämälim</string>
-    <string name="wt_chip_session">sessiýa işjeň</string>
-    <string name="wt_foot_unknown">Ýagdaý worktree açylanda okalýar. Çal entek seretmändigimizi aňladýar — bu ýerdäki hemme zat henizem işleýär.</string>
-    <string name="wt_main_badge">esasy</string>
-    <string name="wt_menu_open">Şu ýerde sessiýa aç</string>
-    <string name="wt_menu_remove">Aýyr…</string>
-    <string name="wt_new_title">Täze worktree</string>
-    <string name="wt_seg_existing">Bar bolan şaha</string>
-    <string name="wt_seg_new">Täze şaha</string>
-    <string name="wt_search_branches">Şahalarda gözle</string>
-    <string name="wt_created_title">Worktree döredildi</string>
-    <string name="wt_created_later">Soňra</string>
-    <string name="wt_branch_name">Şahanyň ady</string>
-    <string name="wt_branched_from">%1$s şahasyndan şahalandy · entek ýok</string>
-    <string name="wt_in_use">ulanylýar · %1$s</string>
-    <string name="wt_location">Ýerleşýän ýeri</string>
-    <string name="wt_location_note">Repozitoriýanyň ýanynda döredilýär</string>
-    <string name="wt_create">Worktree döret</string>
-    <string name="wt_remove_title">%1$s worktree aýyrylsynmy?</string>
-    <string name="wt_remove_lost">%1$d commit edilmedik üýtgeşme ýitiler</string>
-    <string name="wt_remove_blocked">Bu ýerde sessiýa işleýär. Ilki ony duruzyň.</string>
-    <string name="wt_remove_note_dirty">Bukja pozulýar we ondaky commit edilmedik iş onuň bilen gidýär. Şahanyň özi saklanýar.</string>
-    <string name="wt_remove_note_clean">Diňe bu checkout bukjasy pozulýar. Şaha we onuň commit-lerine hiç wagt degilmeýär.</string>
-    <string name="wt_remove">Aýyr</string>
-    <string name="wt_part_of">%1$s bölegi</string>
-    <string name="wt_unavailable">Bu kompýuter entek worktree soraglaryna jogap berip bilmeýär — iş stoly programmasyny täzeläň.</string>
-    <string name="wt_creating">Worktree döredilýär…</string>
-    <string name="wt_removing">Worktree aýrylýar…</string>
-    <string name="wt_search">Worktree-lerde gözle</string>
 
     <!-- One-time data disclosure gate (App Review 5.1.2(i)) -->
     <string name="privacy_gate_title">Başlamazdan öň</string>
@@ -1659,8 +1540,6 @@
     <string name="menu_hide_sidebar">Gapdal paneli gizle</string>
     <string name="menu_show_terminal">Terminaly görkez</string>
     <string name="menu_hide_terminal">Terminaly gizle</string>
-    <string name="menu_files">Faýllar…</string>
-    <string name="menu_git">Git…</string>
     <string name="menu_enter_fullscreen">Doly ekrana geç</string>
     <string name="menu_exit_fullscreen">Doly ekrandan çyk</string>
     <string name="menu_pin_session">Sessiýany berkit</string>
@@ -2385,8 +2264,6 @@
     <string name="set2_lang_note">V77 Remote enjamyňyzyň dilini ulanýar. Goldanylýar: English, Türkçe, Türkmençe.</string>
     <string name="set2_open_archived">Arhiwlenen sessiýalar</string>
     <string name="set2_open_archived_sub">Gözden geçir we dikelt</string>
-    <string name="set2_open_worktrees">Iş agaçlaryny aç</string>
-    <string name="set2_open_worktrees_sub">Git iş agaçlaryny sanaw, döret, aýyr</string>
     <string name="set2_restore_title">Başlangyç sazlamalar dikeldilsinmi?</string>
     <string name="set2_restore_body">Tema, ýazgy ölçegi we adaty rugsat rejimi başlangyç ýagdaýyna gaýdýar. Jübüt kompýuterler we sessiýalar üýtgemeýär.</string>
     <string name="set2_restore_confirm">Dikelt</string>
@@ -2405,8 +2282,6 @@
     <string name="set2_d_appearance">Tema we ýazgy ölçegi</string>
     <string name="set2_p_chat">Çat</string>
     <string name="set2_d_chat">Adaty ajan, model, rejim we kontekst penjiresi</string>
-    <string name="set2_p_diffs">Tapawutlar we pull request-ler</string>
-    <string name="set2_d_diffs">Üýtgeşmeleriň we pull request-leriň görkezilişi</string>
     <string name="set2_p_keybindings">Klawiş bellikleri</string>
     <string name="set2_d_keybindings">Klawiatura gysga ýollary (stol we web)</string>
     <string name="set2_p_voice">Ses</string>
@@ -2421,10 +2296,6 @@
     <string name="set2_d_scheduled">Soňrak ýa-da gaýtalanýan tabşyryklar</string>
     <string name="set2_p_projects">Taslamalar</string>
     <string name="set2_d_projects">Ajanlaryňyzdaky soňky taslamalar</string>
-    <string name="set2_p_source">Çeşme dolandyryşy</string>
-    <string name="set2_d_source">Şahalar, commit-ler we meseleler</string>
-    <string name="set2_p_worktrees">Iş agaçlary</string>
-    <string name="set2_d_worktrees">Parallel iş üçin git iş agaçlary</string>
     <string name="set2_p_computers">Kompýuterler</string>
     <string name="set2_d_computers">Jübüt kompýuterler: goş ýa-da aýyr</string>
     <string name="set2_p_sharing">Paýlaşmak we elýeterlilik</string>
@@ -2435,7 +2306,6 @@
     <string name="set2_d_support">Gollanma, wersiýalar, gizlinlik we çykyş</string>
     <string name="shell_toggle_main_panel">Esasy paneli aç/ýap</string>
     <string name="shell_toggle_bottom_panel">Aşaky paneli aç/ýap</string>
-    <string name="shell_toggle_right_panel">Sag paneli aç/ýap</string>
     <string name="shell_window_minimize">Kiçelt</string>
     <string name="shell_window_maximize">Ulalt</string>
     <string name="shell_window_restore">Dikelt</string>
@@ -2455,7 +2325,6 @@
     <string name="sb_age_minutes">%1$dmin</string>
     <string name="sb_age_hours">%1$ds</string>
     <string name="sb_age_days">%1$dg</string>
-    <string name="sb_bottom_source_control">Çeşme gözegçiligi</string>
     <string name="sb_bottom_activity">Işjeňlik</string>
     <string name="sb_bottom_usage">Ulanylyş</string>
     <string name="sb_bottom_refresh">Täzele</string>
@@ -2465,7 +2334,6 @@
     <string name="chat_project_menu_cd">Taslama menýusy</string>
     <string name="chat_project_open_folder">Bukjany aç</string>
     <string name="chat_project_add_script">Taslama skriptini goş</string>
-    <string name="chat_project_init_git">Git başlat</string>
     <string name="chat_project_host_local">Ýerli</string>
     <string name="chat_stub_coming_soon">%1$s — ýakynda</string>
     <string name="chat_code_wrap">Bük</string>
@@ -2478,47 +2346,7 @@
     <string name="sb_ctx_archive">Arhiwle</string>
     <string name="sb_ctx_copy_path">Ýoly göçür</string>
     <string name="empty_recent_projects">Soňky taslamalar</string>
-    <string name="sb_desktop_only">%1$s — diňe iş stoly programmasynda</string>
     <string name="empty_start_hint">Täze sessiýa başlaň ýa-da gapdal setirden birini saýlaň.</string>
-    <string name="gitflow_title">Git</string>
-    <string name="gitflow_branch_cd">%1$s şahasy, git amallaryny aç</string>
-    <string name="gitflow_worktree_tag">worktree</string>
-    <string name="gitflow_files_count">%1$d üýtgeşme</string>
-    <string name="gitflow_clean">Iş ýeri arassa</string>
-    <string name="gitflow_select_all">Hemmesini saýla</string>
-    <string name="gitflow_message_hint">Commit habary</string>
-    <string name="gitflow_commit_all">Hemmesini commit et</string>
-    <string name="gitflow_commit_n">%1$d faýly commit et</string>
-    <string name="gitflow_push">Push</string>
-    <string name="gitflow_push_upstream">Push et we upstream goý</string>
-    <string name="gitflow_pr">PR döret</string>
-    <string name="gitflow_pr_open">PR-y aç</string>
-    <string name="gitflow_ahead">%1$d öňde</string>
-    <string name="gitflow_behind">%1$d yzda</string>
-    <string name="gitflow_remove_worktree">Worktree-ni aýyr</string>
-    <string name="gitflow_remove_force">Ýene-de aýyr</string>
-    <string name="gitflow_working">Işleýär…</string>
-    <string name="gitflow_not_repo">Bu bukja git ammary däl.</string>
-    <string name="gitflow_unsupported">Git amallary üçin kompýuter programmasyny täzele.</string>
-    <string name="gitflow_err_message">Ilki commit habaryny ýaz.</string>
-    <string name="gitflow_err_nothing">Commit etmeli zat ýok.</string>
-    <string name="gitflow_err_no_remote">Bu ammarda uzak salgy ýok.</string>
-    <string name="gitflow_err_gh_missing">GitHub CLI (gh) kompýuterde gurlan däl.</string>
-    <string name="gitflow_err_gh_auth">gh girilmedik. Kompýuterde gh auth login işlet.</string>
-    <string name="gitflow_err_push_first">Ilki şahany push et.</string>
-    <string name="gitflow_err_dirty">Commit edilmedik üýtgeşmeler bar. Ilki commit et ýa-da ýene-de aýyr.</string>
-    <string name="gitflow_err_main">Bu esasy bukja, worktree däl.</string>
-    <string name="gitflow_err_conflict">Commit etmezden ozal gapma-garşylyklary çöz.</string>
-    <string name="gitflow_err_timeout">Gaty uzak wagt aldy we duruzyldy.</string>
-    <string name="gitflow_done_commit">Commit edildi.</string>
-    <string name="gitflow_done_push">Push edildi.</string>
-    <string name="gitflow_done_pr">Pull request döredildi.</string>
-    <string name="gitflow_done_remove">Worktree aýryldy.</string>
-    <string name="gitflow_new_worktree">Täze worktree-de işlet</string>
-    <string name="gitflow_new_worktree_hint">Öz bukjasy we şahasy (v77/…) bolýar, esasy bukja degilmeýär.</string>
-    <string name="gitflow_err_not_repo_start">Bukja git ammary däl, worktree açyp bolmaýar.</string>
-    <string name="gitflow_err_branch_exists">Bu worktree şahasy eýýäm bar.</string>
-    <string name="gitflow_err_worktree_failed">Worktree döredip bolmady.</string>
     <string name="ts_headline_signin">Tailscale-e girişiň.</string>
     <string name="ts_headline_install">Tailscale guruň.</string>
     <string name="ts_login_hint">Linux-da sudo bilen işlediň ýa-da soňra sudo gerek bolmaz ýaly bir gezek sudo tailscale set --operator=$USER işlediň.</string>

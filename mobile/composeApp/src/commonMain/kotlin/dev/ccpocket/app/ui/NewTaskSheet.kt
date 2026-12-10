@@ -297,8 +297,7 @@ private fun TaskChip(
 private fun FolderGlyph(tint: Color) = Icon(Icons.Outlined.Folder, null, tint = tint, modifier = Modifier.size(13.dp))
 
 @Composable
-private fun AgentDot(agent: AgentKind) =
-    Box(Modifier.size(10.dp).clip(CircleShape).background(agentColor(agent)))
+private fun AgentDot(agent: AgentKind) = AgentLogo(agent.name.lowercase(), 18.dp)
 
 /** 12dp chevron-down (drawn, not a text glyph, so the open-state 180° flip stays optically centered —
  *  the same construction as the model chip's, pointing the other way). */
@@ -490,7 +489,7 @@ private fun AgentPanel(
                         .padding(vertical = Metric.gapS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(agentColor(a)))
+                    AgentLogo(a.name.lowercase(), 20.dp)
                     Spacer(Modifier.width(Metric.gap))
                     Text(
                         agentName(a), color = if (a == selected && usable) Tok.tx else Tok.tx2,

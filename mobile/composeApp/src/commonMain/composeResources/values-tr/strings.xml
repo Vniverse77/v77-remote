@@ -599,10 +599,10 @@
     <string name="quota_refresh">Yenile</string>
     <string name="terminal_open">Terminal</string>
     <string name="terminal_title">Terminal</string>
-    <string name="terminal_hint">git status</string>
+    <string name="terminal_hint">ls -la</string>
     <string name="terminal_run">Çalıştır</string>
     <string name="terminal_clear">Temizle</string>
-    <string name="terminal_empty">Ortamı kontrol etmek için bu oturumun klasöründe bir kabuk komutu çalıştır (ör. git status, node -v). Her komut önce onayını ister.</string>
+    <string name="terminal_empty">Ortamı kontrol etmek için bu oturumun klasöründe bir kabuk komutu çalıştır (ör. ls, node -v). Her komut önce onayını ister.</string>
     <string name="terminal_denied">reddedildi</string>
     <string name="terminal_timed_out">zaman aşımı</string>
 
@@ -647,13 +647,6 @@
     <!-- ── changed files v2: line-level diffs ────────────────────── -->
     <string name="files_stale_banner">Satır düzeyinde farkları görmek için bilgisayarındaki daemon'u güncelle.</string>
     <string name="files_copy_full_path">Tam yolu kopyala</string>
-    <string name="files_copy_rel_path">Göreli yolu kopyala</string>
-    <string name="files_insert_path">Yolu mesaja ekle</string>
-    <string name="files_open_default">Varsayılan uygulamayla aç</string>
-    <string name="files_open_terminal">Terminali burada aç</string>
-    <string name="files_reveal_explorer">Gezgin'de göster</string>
-    <string name="files_reveal_finder">Finder'da göster</string>
-    <string name="files_reveal_generic">Dosya yöneticisinde göster</string>
     <string name="diff_tab">Fark</string>
     <string name="file_tab">Dosya</string>
     <string name="html_preview">Önizleme</string>
@@ -670,14 +663,6 @@
     <string name="diff_soft_wrap">Satır kaydırma</string>
 
     <!-- ── file viewer hover tooltips (issue #393) ────────── -->
-    <string name="file_tip_wrap_on">Satır kaydırma açık — uzun satırların taşması için tıkla</string>
-    <string name="file_tip_wrap_off">Satır kaydırma kapalı — uzun satırları kaydırmak için tıkla</string>
-    <string name="file_tip_view_diff">Bu oturumun değişiklikleri gösteriliyor — dosyanın tamamı için Dosya'ya tıkla</string>
-    <string name="file_tip_view_file">Dosyanın tamamı gösteriliyor — bu oturumun değişiklikleri için Fark'a tıkla</string>
-    <string name="file_tip_status_write">Bu oturumda oluşturuldu</string>
-    <string name="file_tip_status_edit">Bu oturumda düzenlendi</string>
-    <string name="file_tip_status_delete">Bu oturumda silindi</string>
-    <string name="file_tip_status_notebook">Not defteri bu oturumda düzenlendi</string>
 
     <!-- ── paired devices (multi-device) ─────────────────────────── -->
     <string name="devices_section">EŞLEŞTİRİLEN CİHAZLAR</string>
@@ -1120,8 +1105,6 @@
     <string name="key_navigate">gezin</string>
     <string name="key_close">kapat</string>
     <string name="key_switch_entry">öğe değiştir</string>
-    <string name="key_switch_file">dosya değiştir</string>
-    <string name="key_collapse_hunk">bloğu daralt</string>
     <string name="copy_path">yolu kopyala</string>
     <string name="file_failed_retry">yükleme başarısız · tekrar dene</string>
 
@@ -1504,109 +1487,7 @@
     <string name="rewind_err_first">Bu ilk mesaj — bunun yerine yeni oturum başlat.</string>
     <string name="rewind_err_generic">Bu oturum geri sarılamadı.</string>
 
-    <!-- Git panel (issue #280) — the third tab beside Files and Diff -->
-    <string name="git_tab">Git</string>
-    <string name="git_files_tab">Dosyalar</string>
-    <string name="git_refresh">Durumu yenile</string>
-    <string name="git_switch_branch">Dal değiştir</string>
-    <string name="git_in_sync">senkronize</string>
-    <string name="git_sec_conflicts">Çakışmalar</string>
-    <string name="git_sec_staged">Hazırlananlar</string>
-    <string name="git_sec_changes">Değişiklikler</string>
-    <string name="git_sec_untracked">İzlenmeyenler</string>
-    <string name="git_stage">Hazırla</string>
-    <string name="git_unstage">Hazırlıktan çıkar</string>
-    <string name="git_commit">Commit</string>
-    <string name="git_commit_hint">Commit mesajı…</string>
-    <string name="git_commit_blocked_conflicts">Commit'ten önce %1$d çakışmayı çöz.</string>
-    <string name="git_commit_blocked_detached">HEAD ayrık — commit'ten önce bir dala geç.</string>
-    <string name="git_fetch">Fetch</string>
-    <string name="git_fetching">Fetch ediliyor</string>
-    <string name="git_pull">Pull</string>
-    <string name="git_pulling">Pull ediliyor</string>
-    <string name="git_pull_tail">--ff-only</string>
-    <string name="git_push">Push</string>
-    <string name="git_pushing">Push ediliyor</string>
-    <string name="git_fetch_note_up_to_date">Fetch edildi — zaten güncel</string>
-    <string name="git_fetch_note_behind">Fetch edildi — uzak %1$d önde, birleştirmeye hazır</string>
-    <string name="git_fetch_note_diverged">Fetch edildi — ayrıştı: %1$d gelen, %2$d giden. Bilgisayarda birleştir</string>
-    <string name="git_fetch_note_done">Uzaktan fetch edildi</string>
-    <string name="git_push_rejected_hint">Uzakta yeni commit'ler var — önce fetch edip birleştir ya da bunu bilgisayarda bitir.</string>
-    <string name="git_clean_title">Commit edilecek bir şey yok — çalışma ağacı temiz</string>
-    <string name="git_clean_caption">%1$s ile senkronize.</string>
-    <string name="git_clean_caption_plain">Hazırlanan yok, değişen yok.</string>
-    <string name="git_truncated">Liste uzun — bazı yollar dışarıda bırakıldı.</string>
-    <string name="git_not_a_repo">Bu klasör bir git deposu değil.</string>
-    <string name="git_unavailable">Bu bilgisayar henüz Git'e yanıt veremiyor — masaüstü uygulamayı güncelle.</string>
-    <string name="git_push_rejected">Push reddedildi</string>
-    <string name="git_pull_refused">Birleştirme gerekiyor — bunu bilgisayarda bitir</string>
-    <string name="git_action_failed">İşlem tamamlanmadı</string>
-    <string name="git_dismiss">Kapat</string>
-    <string name="git_conflict_both_modified">İkisi de değiştirdi</string>
-    <string name="git_conflict_both_added">İkisi de ekledi</string>
-    <string name="git_conflict_both_deleted">İkisi de sildi</string>
-    <string name="git_conflict_added_by_us">Bizim tarafımızca eklendi</string>
-    <string name="git_conflict_added_by_them">Onların tarafından eklendi</string>
-    <string name="git_conflict_deleted_by_us">Bizim tarafımızca silindi</string>
-    <string name="git_conflict_deleted_by_them">Onların tarafından silindi</string>
-    <string name="git_conflict_resolve_hint">bilgisayarda çöz</string>
-    <string name="git_branch_title">Dal</string>
-    <string name="git_branch_count">%1$d yerel</string>
-    <string name="git_new_branch">Yeni dal…</string>
-    <string name="git_new_branch_from">%1$s üzerinden yeni dal</string>
-    <string name="git_new_branch_hint">dal adı</string>
-    <string name="git_create">Oluştur</string>
-    <string name="git_branch_current">geçerli</string>
-    <string name="git_working">Çalışma</string>
-    <string name="git_staged">Hazırlandı</string>
-    <string name="git_hunks">%1$d parça</string>
-    <string name="git_hunk_one">1 parça</string>
-    <string name="git_open_terminal">Terminalde aç</string>
-    <string name="git_revert_file">Dosyayı geri al…</string>
-    <string name="git_discard_title">%1$d dosyadaki değişiklikler silinsin mi?</string>
-    <string name="git_discard_body">Çalışma ağacındaki değişiklikler kalıcı olarak silinecek. Hazırlanan içerik korunur.</string>
-    <string name="git_discard_confirm">Değişiklikleri sil</string>
-    <string name="git_checkout_title">%1$s, değişikliklerinin üzerine checkout edilsin mi?</string>
-    <string name="git_new_file">yeni</string>
 
-    <!-- Worktree management (issue #281) — every checkout of one repository -->
-    <string name="wt_title">Worktree'ler</string>
-    <string name="wt_rescan">Yeniden tara</string>
-    <string name="wt_count">%1$d worktree</string>
-    <string name="wt_count_one">1 worktree</string>
-    <string name="wt_new">Yeni worktree</string>
-    <string name="wt_hint_single">Worktree, bu deponun ikinci bir checkout'udur. Bir ajanın bunu bozmadan başka bir dalda çalışması için bir tane ekle.</string>
-    <string name="wt_chip_clean">temiz</string>
-    <string name="wt_chip_dirty">kirli · %1$d</string>
-    <string name="wt_chip_unknown">durum bilinmiyor</string>
-    <string name="wt_chip_session">oturum etkin</string>
-    <string name="wt_foot_unknown">Durum, worktree açıldığında okunur. Gri, henüz bakmadığımız anlamına gelir — buradaki her şey yine de çalışır.</string>
-    <string name="wt_main_badge">ana</string>
-    <string name="wt_menu_open">Burada oturum aç</string>
-    <string name="wt_menu_remove">Kaldır…</string>
-    <string name="wt_new_title">Yeni worktree</string>
-    <string name="wt_seg_existing">Mevcut dal</string>
-    <string name="wt_seg_new">Yeni dal</string>
-    <string name="wt_search_branches">Dallarda ara</string>
-    <string name="wt_created_title">Worktree oluşturuldu</string>
-    <string name="wt_created_later">Sonra</string>
-    <string name="wt_branch_name">Dal adı</string>
-    <string name="wt_branched_from">%1$s üzerinden dallandı · henüz yok</string>
-    <string name="wt_in_use">kullanımda · %1$s</string>
-    <string name="wt_location">Konum</string>
-    <string name="wt_location_note">Deponun yanında oluşturulur</string>
-    <string name="wt_create">Worktree oluştur</string>
-    <string name="wt_remove_title">%1$s worktree'si kaldırılsın mı?</string>
-    <string name="wt_remove_lost">%1$d commit edilmemiş değişiklik kaybolacak</string>
-    <string name="wt_remove_blocked">Burada bir oturum çalışıyor. Önce durdur.</string>
-    <string name="wt_remove_note_dirty">Dizin silinir ve içindeki commit edilmemiş iş de onunla gider. Dalın kendisi korunur.</string>
-    <string name="wt_remove_note_clean">Yalnızca bu checkout dizini silinir. Dala ve commit'lerine asla dokunulmaz.</string>
-    <string name="wt_remove">Kaldır</string>
-    <string name="wt_part_of">%1$s parçası</string>
-    <string name="wt_unavailable">Bu bilgisayar henüz worktree'lere yanıt veremiyor — masaüstü uygulamayı güncelle.</string>
-    <string name="wt_creating">Worktree oluşturuluyor…</string>
-    <string name="wt_removing">Worktree kaldırılıyor…</string>
-    <string name="wt_search">Worktree'lerde ara</string>
 
     <!-- One-time data disclosure gate (App Review 5.1.2(i)) -->
     <string name="privacy_gate_title">Başlamadan önce</string>
@@ -1659,8 +1540,6 @@
     <string name="menu_hide_sidebar">Kenar çubuğunu gizle</string>
     <string name="menu_show_terminal">Terminali göster</string>
     <string name="menu_hide_terminal">Terminali gizle</string>
-    <string name="menu_files">Dosyalar…</string>
-    <string name="menu_git">Git…</string>
     <string name="menu_enter_fullscreen">Tam ekrana geç</string>
     <string name="menu_exit_fullscreen">Tam ekrandan çık</string>
     <string name="menu_pin_session">Oturumu sabitle</string>
@@ -2385,8 +2264,6 @@
     <string name="set2_lang_note">V77 Remote cihaz dilini izler. Desteklenen: English, Türkçe, Türkmençe.</string>
     <string name="set2_open_archived">Arşivlenmiş oturumlar</string>
     <string name="set2_open_archived_sub">Göz at ve geri yükle</string>
-    <string name="set2_open_worktrees">Çalışma ağaçlarını aç</string>
-    <string name="set2_open_worktrees_sub">Git çalışma ağaçlarını listele, oluştur, kaldır</string>
     <string name="set2_restore_title">Varsayılanlar geri yüklensin mi?</string>
     <string name="set2_restore_body">Tema, yazı boyutu ve varsayılan izin modu varsayılana döner. Eşleşmiş bilgisayarlar ve oturumlar etkilenmez.</string>
     <string name="set2_restore_confirm">Geri yükle</string>
@@ -2405,8 +2282,6 @@
     <string name="set2_d_appearance">Tema ve yazı boyutu</string>
     <string name="set2_p_chat">Sohbet</string>
     <string name="set2_d_chat">Varsayılan ajan, model, mod ve bağlam penceresi</string>
-    <string name="set2_p_diffs">Farklar ve çekme istekleri</string>
-    <string name="set2_d_diffs">Değişikliklerin ve çekme isteklerinin gösterimi</string>
     <string name="set2_p_keybindings">Tuş atamaları</string>
     <string name="set2_d_keybindings">Klavye kısayolları (masaüstü ve web)</string>
     <string name="set2_p_voice">Ses</string>
@@ -2421,10 +2296,6 @@
     <string name="set2_d_scheduled">Sonra ya da tekrarlı çalışan görevler</string>
     <string name="set2_p_projects">Projeler</string>
     <string name="set2_d_projects">Ajanlarındaki son projeler</string>
-    <string name="set2_p_source">Kaynak denetimi</string>
-    <string name="set2_d_source">Dallar, commit\'ler ve sorunlar</string>
-    <string name="set2_p_worktrees">Çalışma ağaçları</string>
-    <string name="set2_d_worktrees">Paralel çalışma için git çalışma ağaçları</string>
     <string name="set2_p_computers">Bilgisayarlar</string>
     <string name="set2_d_computers">Eşleşmiş bilgisayarlar: ekle veya kaldır</string>
     <string name="set2_p_sharing">Paylaşım ve erişim</string>
@@ -2435,7 +2306,6 @@
     <string name="set2_d_support">Kılavuz, sürümler, gizlilik ve çıkış</string>
     <string name="shell_toggle_main_panel">Ana paneli aç/kapat</string>
     <string name="shell_toggle_bottom_panel">Alt paneli aç/kapat</string>
-    <string name="shell_toggle_right_panel">Sağ paneli aç/kapat</string>
     <string name="shell_window_minimize">Simge durumuna küçült</string>
     <string name="shell_window_maximize">Ekranı kapla</string>
     <string name="shell_window_restore">Geri yükle</string>
@@ -2455,7 +2325,6 @@
     <string name="sb_age_minutes">%1$ddk</string>
     <string name="sb_age_hours">%1$dsa</string>
     <string name="sb_age_days">%1$dg</string>
-    <string name="sb_bottom_source_control">Kaynak denetimi</string>
     <string name="sb_bottom_activity">Etkinlik</string>
     <string name="sb_bottom_usage">Kullanım</string>
     <string name="sb_bottom_refresh">Yenile</string>
@@ -2465,7 +2334,6 @@
     <string name="chat_project_menu_cd">Proje menüsü</string>
     <string name="chat_project_open_folder">Klasörü aç</string>
     <string name="chat_project_add_script">Proje betiği ekle</string>
-    <string name="chat_project_init_git">Git başlat</string>
     <string name="chat_project_host_local">Yerel</string>
     <string name="chat_stub_coming_soon">%1$s — yakında</string>
     <string name="chat_code_wrap">Kaydır</string>
@@ -2478,47 +2346,7 @@
     <string name="sb_ctx_archive">Arşivle</string>
     <string name="sb_ctx_copy_path">Yolu kopyala</string>
     <string name="empty_recent_projects">Son projeler</string>
-    <string name="sb_desktop_only">%1$s — yalnızca masaüstü uygulamasında</string>
     <string name="empty_start_hint">Yeni bir oturum başlat ya da kenar çubuğundan birini seç.</string>
-    <string name="gitflow_title">Git</string>
-    <string name="gitflow_branch_cd">%1$s dalı, git işlemlerini aç</string>
-    <string name="gitflow_worktree_tag">worktree</string>
-    <string name="gitflow_files_count">%1$d değişiklik</string>
-    <string name="gitflow_clean">Çalışma alanı temiz</string>
-    <string name="gitflow_select_all">Tümünü seç</string>
-    <string name="gitflow_message_hint">Commit mesajı</string>
-    <string name="gitflow_commit_all">Hepsini commit et</string>
-    <string name="gitflow_commit_n">%1$d dosyayı commit et</string>
-    <string name="gitflow_push">Push</string>
-    <string name="gitflow_push_upstream">Push et ve upstream ayarla</string>
-    <string name="gitflow_pr">PR oluştur</string>
-    <string name="gitflow_pr_open">PR\'yi aç</string>
-    <string name="gitflow_ahead">%1$d ileride</string>
-    <string name="gitflow_behind">%1$d geride</string>
-    <string name="gitflow_remove_worktree">Worktree\'yi kaldır</string>
-    <string name="gitflow_remove_force">Yine de kaldır</string>
-    <string name="gitflow_working">Çalışıyor…</string>
-    <string name="gitflow_not_repo">Bu klasör bir git deposu değil.</string>
-    <string name="gitflow_unsupported">Git işlemleri için bilgisayar uygulamasını güncelle.</string>
-    <string name="gitflow_err_message">Önce bir commit mesajı yaz.</string>
-    <string name="gitflow_err_nothing">Commit edilecek bir şey yok.</string>
-    <string name="gitflow_err_no_remote">Bu depoda uzak adres tanımlı değil.</string>
-    <string name="gitflow_err_gh_missing">GitHub CLI (gh) bilgisayarda kurulu değil.</string>
-    <string name="gitflow_err_gh_auth">gh oturumu açık değil. Bilgisayarda gh auth login çalıştır.</string>
-    <string name="gitflow_err_push_first">Önce dalı push et.</string>
-    <string name="gitflow_err_dirty">Commit edilmemiş değişiklikler var. Önce commit et ya da yine de kaldır.</string>
-    <string name="gitflow_err_main">Bu ana klasör, bir worktree değil.</string>
-    <string name="gitflow_err_conflict">Commit etmeden önce çakışmaları çöz.</string>
-    <string name="gitflow_err_timeout">Çok uzun sürdü ve durduruldu.</string>
-    <string name="gitflow_done_commit">Commit edildi.</string>
-    <string name="gitflow_done_push">Push edildi.</string>
-    <string name="gitflow_done_pr">Pull request oluşturuldu.</string>
-    <string name="gitflow_done_remove">Worktree kaldırıldı.</string>
-    <string name="gitflow_new_worktree">Yeni bir worktree\'de çalıştır</string>
-    <string name="gitflow_new_worktree_hint">Kendi klasörü ve dalı (v77/…) olur, ana klasöre dokunulmaz.</string>
-    <string name="gitflow_err_not_repo_start">Klasör bir git deposu değil, worktree açılamaz.</string>
-    <string name="gitflow_err_branch_exists">Bu worktree dalı zaten var.</string>
-    <string name="gitflow_err_worktree_failed">Worktree oluşturulamadı.</string>
     <string name="ts_headline_signin">Tailscale oturumu açın.</string>
     <string name="ts_headline_install">Tailscale kurun.</string>
     <string name="ts_login_hint">Linux\'ta sudo ile çalıştırın veya sonradan sudo gerekmemesi için bir kez sudo tailscale set --operator=$USER çalıştırın.</string>

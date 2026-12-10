@@ -272,12 +272,6 @@ private fun Modifier.listPaneWidth(): Modifier = layout { measurable, constraint
 }
 
 /**
- * Desktop/web hook for the sidebar's Source Control button: the desktop shell provides the Git overlay,
- * the web build leaves it null and the button shows a "desktop app only" notice.
- */
-val LocalSourceControlOpener = staticCompositionLocalOf<(() -> Unit)?> { null }
-
-/**
  * The right pane with nothing open: a centered V77 mark, a New session button (with its Ctrl+N hint) and up to three
  * recent projects from the daemon's project history. Quiet on purpose: the sidebar is where the next tap usually is.
  */

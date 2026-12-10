@@ -343,7 +343,10 @@ private fun AgentChip(agent: AgentKind, selected: Boolean, onClick: () -> Unit) 
             .padding(horizontal = Metric.gapL, vertical = Metric.gapS),
         contentAlignment = Alignment.Center,
     ) {
-        Text(agentName(agent), color = if (selected) c else Tok.tx2, style = TypeRole.action)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metric.gap)) {
+            dev.ccpocket.app.ui.AgentLogo(agent.name.lowercase(), 18.dp)
+            Text(agentName(agent), color = if (selected) c else Tok.tx2, style = TypeRole.action)
+        }
     }
 }
 

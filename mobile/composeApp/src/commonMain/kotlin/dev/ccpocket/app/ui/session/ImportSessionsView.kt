@@ -195,17 +195,23 @@ private fun AgentFilter(state: ImportSessionsState, onSelect: (dev.ccpocket.prot
         state.agents.forEach { agent ->
             val selected = agent == state.agent
             val shape = RoundedCornerShape(999.dp)
-            Text(
-                agentName(agent),
-                color = if (selected) Tok.base else Tok.tx2,
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                style = tightCenter(12.sp),
-                modifier = Modifier.clip(shape)
+            Row(
+                Modifier.clip(shape)
                     .background(if (selected) Tok.accent else Tok.surface)
                     .border(1.dp, if (selected) Tok.accent else Tok.hair, shape)
                     .clickable { onSelect(agent) }
                     .padding(horizontal = 12.dp, vertical = 5.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                dev.ccpocket.app.ui.AgentLogo(agent.name.lowercase(), 16.dp)
+                Text(
+                    agentName(agent),
+                    color = if (selected) Tok.base else Tok.tx2,
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    style = tightCenter(12.sp),
+                )
+            }
         }
     }
 }
