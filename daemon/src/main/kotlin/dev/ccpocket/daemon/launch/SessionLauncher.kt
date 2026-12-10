@@ -37,6 +37,7 @@ class SessionLauncher(
     private val suffix: () -> String = { UUID.randomUUID().toString().take(4) },
     private val maxAgents: Int = RcAgents.MAX_AGENTS,
     private val gitFlow: GitFlowService = GitFlowService(home),
+    private val fallbackId: () -> String = { UUID.randomUUID().toString().take(8) },
 ) {
     /** agent name -> the worktree its start created, so an undeliverable result can remove it again. */
     private val worktrees = java.util.concurrent.ConcurrentHashMap<String, GitFlowService.Created>()
@@ -68,9 +69,23 @@ class SessionLauncher(
         }
     }
 
+    /**
+     * Kill/disable must not run on an interrupted thread: [SystemExec] rethrows, and a swallowed interrupt
+     * still leaves the flag set, so `waitFor` dies immediately and the unit or tmux session is left behind.
+     * The claim name is kept so this still removes exactly the agent this call created.
+     */
     private fun rollbackClaim(claim: Claim) {
-        claim.name?.let { n -> runCatching { RcAgentManager(envFactory()) { }.remove(n) } }
-        claim.worktree?.let { gitFlow.rollbackWorktree(it); claim.worktree = null }
+        val task = Runnable {
+            claim.name?.let { n -> runCatching { RcAgentManager(envFactory()) { }.remove(n) } }
+            claim.worktree?.let { gitFlow.rollbackWorktree(it); claim.worktree = null }
+        }
+        if (Thread.interrupted()) {
+            val worker = Thread(task, "v77-session-rollback")
+            worker.start()
+            worker.join()
+        } else {
+            task.run()
+        }
     }
 
     /** Called when a successful result could not be delivered to the phone: removes the agent that call created. */
@@ -109,7 +124,7 @@ class SessionLauncher(
                 if (!RcAgents.validName(it)) return fail(req, "invalid name")
                 if (RcAgents.socketFor(it, req.agent) in RESERVED_SOCKETS) return fail(req, "name is reserved")
                 if (taken(it)) return fail(req, "name already in use")
-            } ?: generateName(req.agent, dir, ::taken)
+            } ?: generateName(req.agent, dir, ::taken) ?: return fail(req, "could not allocate a name")
 
             claim.name = name // from here on, a failure removes exactly this name
             if (req.newWorktree) {
@@ -125,9 +140,9 @@ class SessionLauncher(
             val systemd = req.keepAlive && systemdAvailable(env)
             val ok = mgr.add(req.agent, name, dir, if (systemd) RcAgentManager.Mode.Systemd else RcAgentManager.Mode.Foreground, model = model, resume = resume)
             val cfg = mgr.load(name)
-            if (!ok || cfg == null) { runCatching { mgr.remove(name) }; claim.name = null; claim.worktree?.let { gitFlow.rollbackWorktree(it) }; claim.worktree = null; return fail(req, "launch failed") }
+            if (!ok || cfg == null) return failedLaunch(mgr, claim, name, req)
             val up = env.exec.run(listOf(RcAgents.which("tmux", env.path) ?: "tmux", "-L", cfg.socket, "has-session", "-t", "=${cfg.session}")).ok
-            if (!up) { runCatching { mgr.remove(name) }; claim.name = null; claim.worktree?.let { gitFlow.rollbackWorktree(it) }; claim.worktree = null; return fail(req, "launch failed") }
+            if (!up) return failedLaunch(mgr, claim, name, req)
             claim.worktree?.let { worktrees[name] = it }
             return SessionStartResult(
                 req.requestId, ok = true, sessionRef = "${cfg.socket}:${cfg.session}",
@@ -148,13 +163,30 @@ class SessionLauncher(
         return canon.takeIf { it == h || it.startsWith("$h/") }
     }
 
-    private fun generateName(agent: String, dir: String, taken: (String) -> Boolean): String {
+    /** Null when every candidate, including the fallback, is already taken. Never returns a name [taken] rejected. */
+    internal fun generateName(agent: String, dir: String, taken: (String) -> Boolean): String? {
         val slug = File(dir).name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(12)
         repeat(20) {
             val n = listOf(agent, slug.ifEmpty { "home" }, suffix()).joinToString("-").take(32)
             if (RcAgents.validName(n) && !taken(n)) return n
         }
-        return "$agent-${UUID.randomUUID().toString().take(8)}"
+        val fallback = "$agent-${fallbackId()}".take(32)
+        if (RcAgents.validName(fallback) && !taken(fallback)) return fallback
+        return null
+    }
+
+    /** A real failure removes the agent here. An interrupt keeps [claim] so [rollbackClaim] can do it off this thread. */
+    private fun failedLaunch(mgr: RcAgentManager, claim: Claim, name: String, req: SessionStart): SessionStartResult {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("session start interrupted")
+        val removed = runCatching { mgr.remove(name) }
+        if (removed.exceptionOrNull() is InterruptedException || Thread.currentThread().isInterrupted) {
+            Thread.currentThread().interrupt()
+            throw InterruptedException("session start interrupted")
+        }
+        claim.name = null
+        claim.worktree?.let { gitFlow.rollbackWorktree(it) }
+        claim.worktree = null
+        return fail(req, "launch failed")
     }
 
     suspend fun setModel(req: SessionSetModel): SessionSetModelResult = try {

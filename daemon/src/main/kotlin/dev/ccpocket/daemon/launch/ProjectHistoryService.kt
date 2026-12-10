@@ -29,17 +29,31 @@ class ProjectHistoryService(
     private val maxTranscriptBytes: Long = 256 * 1024,
 ) {
     @Volatile private var cached: Pair<Long, List<ProjectEntry>>? = null
+    private val cacheLock = Any()
 
     private class Acc(var last: Long = 0, val agents: MutableSet<String> = linkedSetOf(), var threads: Int = 0)
 
-    /** Scans at most every [ttlMs]; repeated phone requests are served from the cache (each scan reads many files). */
+    /** Scans at most every [ttlMs]; repeated phone requests are served from the cache (each scan reads many files).
+     *  The store is locked and stamped when the scan finishes, so an older scan cannot overwrite a newer one.
+     *  A hit re-checks that each path still exists as a real directory under home. */
     fun get(limit: Int): List<ProjectEntry> {
         val n = limit.coerceIn(1, 200)
-        val now = clock()
-        cached?.takeIf { now - it.first in 0 until ttlMs }?.let { return it.second.take(n) }
-        val all = scan()
-        cached = now to all
-        return all.take(n)
+        synchronized(cacheLock) {
+            val now = clock()
+            cached?.takeIf { now - it.first in 0 until ttlMs }?.let { return it.second.filter(::stillUnderHome).take(n) }
+            val all = scan()
+            cached = clock() to all
+            return all.take(n)
+        }
+    }
+
+    /** A directory deleted or replaced by a symlink (or whose real path left home) is not served from the cache. */
+    private fun stillUnderHome(entry: ProjectEntry): Boolean {
+        val homeCanon = runCatching { File(home()).canonicalPath }.getOrNull() ?: return false
+        val p = Path.of(entry.path)
+        if (!Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) return false
+        val canon = runCatching { File(entry.path).canonicalPath }.getOrNull() ?: return false
+        return canon == homeCanon || canon.startsWith("$homeCanon/")
     }
 
     private fun scan(): List<ProjectEntry> {

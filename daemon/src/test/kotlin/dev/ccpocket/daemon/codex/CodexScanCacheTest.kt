@@ -252,4 +252,39 @@ class CodexScanCacheTest {
         assertEquals(resumed, found)
         assertEquals("post-branch turn", CodexTranscriptReplay.read(found!!).single().text)
     }
+
+    @Test
+    fun sessionFiles_stats_at_most_the_cap_and_does_not_follow_symlinks() {
+        val root = Files.createDirectory(tmp.resolve("cap-root"))
+        val day = root.resolve("2026/08/25")
+        Files.createDirectories(day)
+        fun roll(name: String, mtime: Long) {
+            val p = day.resolve(name)
+            p.writeText("""{"timestamp":"t0","type":"session_meta","payload":{"id":"x","cwd":"/repo"}}""")
+            Files.setLastModifiedTime(p, FileTime.fromMillis(mtime))
+        }
+        // Oldest name, newest mtime: a stat-everything-then-take(2) walk would keep this file.
+        roll("rollout-2026-08-25T00-00-00-aaa.jsonl", 9_000)
+        roll("rollout-2026-08-25T00-00-00-mmm.jsonl", 2_000)
+        roll("rollout-2026-08-25T00-00-00-zzz.jsonl", 3_000)
+        val outside = tmp.resolve("outside-target.jsonl")
+        outside.writeText("not a rollout")
+        Files.setLastModifiedTime(outside, FileTime.fromMillis(99_000))
+        Files.createSymbolicLink(day.resolve("rollout-2026-08-25T00-00-00-link.jsonl"), outside)
+
+        val names = { n: Int -> CodexPaths.sessionFiles(limit = n, root = root).map { it.fileName.toString() } }
+        // Name order descending is zzz, mmm, link, aaa. Only the first two are stat'd.
+        assertEquals(
+            listOf("rollout-2026-08-25T00-00-00-zzz.jsonl", "rollout-2026-08-25T00-00-00-mmm.jsonl"),
+            names(2),
+        )
+        assertEquals(
+            listOf(
+                "rollout-2026-08-25T00-00-00-aaa.jsonl",
+                "rollout-2026-08-25T00-00-00-zzz.jsonl",
+                "rollout-2026-08-25T00-00-00-mmm.jsonl",
+            ),
+            names(10),
+        )
+    }
 }

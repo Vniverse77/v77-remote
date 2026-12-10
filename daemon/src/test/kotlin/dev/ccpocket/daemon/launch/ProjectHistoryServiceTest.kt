@@ -93,6 +93,42 @@ class ProjectHistoryServiceTest {
     }
 
     @Test
+    fun cache_hit_rechecks_existence_and_home_prefix() {
+        var now = 1_000_000L
+        val s = svc({ now }, ttl = 30_000)
+        val keep = proj("keep")
+        val gone = proj("gone")
+        val linked = proj("linked")
+        claudeSession(keep, 3_000)
+        claudeSession(gone, 2_000)
+        claudeSession(linked, 1_000)
+        assertEquals(listOf(keep, gone, linked), s.get(10).map { it.path })
+        assertTrue(File(gone).delete())
+        val outside = Files.createTempDirectory("v77-hist-out").toFile()
+        try {
+            assertTrue(File(linked).delete())
+            Files.createSymbolicLink(File(linked).toPath(), outside.toPath())
+            now += 1_000
+            assertEquals(listOf(keep), s.get(10).map { it.path })
+        } finally {
+            File(linked).delete()
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cache_is_stamped_after_the_scan() {
+        // One tick per clock() call. A stamp taken before the scan is already outside the ttl by the next get;
+        // a stamp taken when the scan returns is still inside it, so the project added in between stays hidden.
+        var ticks = 0L
+        val s = svc({ ticks += 1; ticks }, ttl = 3)
+        claudeSession(proj("a"), 1_000)
+        assertEquals(1, s.get(10).size)
+        claudeSession(proj("b"), 2_000)
+        assertEquals(1, s.get(10).size)
+    }
+
+    @Test
     fun dir_cap_applies_before_stat() {
         repeat(5) { claudeSession(proj("p$it"), 1_000L + it) }
         assertTrue(svc(maxDirs = 2).get(50).size <= 2)

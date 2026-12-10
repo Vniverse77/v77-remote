@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SessionLauncherTest {
@@ -193,6 +194,52 @@ class SessionLauncherTest {
         assertEquals(null, r)
         assertEquals(null, RcAgentManager(env) { }.load("slow"))
         assertFalse(File(env.agentsDir, "slow.sh").exists())
+    }
+
+    @Test
+    fun timeout_cleanup_runs_with_the_interrupt_cleared_and_keeps_the_claim() {
+        fake("claude", "sleep 300")
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<Boolean, List<String>>>()
+        val slow = object : RcExec {
+            override fun run(argv: List<String>): RcExecResult {
+                if ("new-session" in argv) {
+                    try {
+                        Thread.sleep(60_000)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return RcExecResult(130, "")
+                    }
+                }
+                seen += Thread.currentThread().isInterrupted to argv
+                return IsolatedExec().run(argv)
+            }
+        }
+        val e = env.copy(exec = slow)
+        val l = SessionLauncher(catalog, tmux, { e }, home.path, { false }, { false }, { "t001" }, 16)
+        val r = runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { l.start(SessionStart("r", "claude", proj.path, name = "slow")) } }
+        assertEquals(null, r)
+        val kills = seen.filter { (_, argv) -> "kill-session" in argv }
+        assertTrue(kills.isNotEmpty(), "rollback must still kill the session this call claimed: $seen")
+        assertTrue(kills.all { (interrupted, _) -> !interrupted }, "kill ran while the thread was still interrupted: $kills")
+        assertEquals(null, RcAgentManager(env) { }.load("slow"))
+        assertFalse(File(env.agentsDir, "slow.sh").exists())
+    }
+
+    @Test
+    fun generateName_refuses_a_taken_fallback_instead_of_reusing_it() {
+        fake("claude", "sleep 300")
+        assertNull(launcher().generateName("claude", proj.path) { true })
+        val l = SessionLauncher(
+            catalog, tmux, { env }, home.path, { false }, { false }, { "t001" }, 16,
+            fallbackId = { "t001" },
+        )
+        assertTrue(l.startBlocking(SessionStart("r", "claude", proj.path, name = "claude-proj-t001", keepAlive = false)).ok)
+        assertTrue(l.startBlocking(SessionStart("r", "claude", proj.path, name = "claude-t001", keepAlive = false)).ok)
+        val refused = l.startBlocking(SessionStart("r2", "claude", proj.path, keepAlive = false))
+        assertEquals("could not allocate a name", refused.error)
+        assertEquals(listOf("claude-proj-t001", "claude-t001"), RcAgentManager(env) { }.all().map { it.name }.sorted())
+        assertTrue(env.exec.run(listOf("tmux", "-L", "v77-claude-proj-t001", "has-session", "-t", "=claude-proj-t001")).ok)
+        assertTrue(env.exec.run(listOf("tmux", "-L", "v77-claude-t001", "has-session", "-t", "=claude-t001")).ok)
     }
 
     @Test

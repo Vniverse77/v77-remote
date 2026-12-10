@@ -62,6 +62,28 @@ class ProjectPathsTest {
     }
 
     @Test
+    fun homeCwd_byte_cap_counts_each_byte_once() {
+        val root = Files.createTempDirectory("ccp-cap")
+        try {
+            val max = 4_000L
+            val file = root.resolve("nomatch").createDirectories().resolve("a.jsonl")
+            val head = "x".repeat((max / 2).toInt() + 200) + "\n" + """{"cwd":"/w/late"}""" + "\n"
+            assertTrue(head.length < max, "the cwd line sits past halfway and still inside the budget")
+            val text = head + "y".repeat((max - head.length).toInt()) + "\n" +
+                """{"type":"relocated","relocatedCwd":"/w/escaped"}""" + "\n"
+            assertTrue(text.length > max)
+            file.writeText(text)
+            assertEquals(
+                "/w/late",
+                ProjectPaths.homeCwd(file, max, { false }, followLinks = true),
+                "bytes past half the budget must count, and a record past the budget must not",
+            )
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun dirForUnder_uses_fast_dirkey_path_when_that_dir_exists() {
         val root = Files.createTempDirectory("ccp-proj")
         try {
