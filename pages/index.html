@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>V77 Remote – Drive your Linux coding agents from phone, desktop, or browser</title>
 <meta name="description" content="Drive Claude Code, Codex, Antigravity and Grok on your Linux machine from Android, Linux desktop, or web browser. No telemetry. No cloud. No account. Tailscale only. MIT.">
-<meta name="theme-color" content="#050d26">
+<meta name="theme-color" content="#111112">
 <link rel="canonical" href="https://v77remote.vniverse77.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
@@ -21,6 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/JetBrainsMono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("v77remote.theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="light"?"#f4f2ea":"#111112";}}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,9 +29,11 @@
   <header class="top">
     <a class="brand" href="./"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28">V77<span>/</span>Remote</a>
     <nav class="nav" aria-label="Primary">
+      <a class="link eco" href="https://vniverse77.com/">Vniverse77 ↗</a>
       <a class="link" href="#install">Install</a>
       <a class="link" href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">v0.4.4</a>
       <a class="link" href="https://github.com/Vniverse77/v77-remote">GitHub</a>
+      <button type="button" class="theme-pill" id="themeToggle" aria-label="Toggle light and dark theme" title="Toggle light and dark theme"><span class="dot" aria-hidden="true"></span><span id="themeLabel">OFF</span></button>
     </nav>
   </header>
 </div>
@@ -46,6 +49,7 @@
         <div class="actions">
           <a class="btn" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-0.4.4-android.apk">Download APK v0.4.4</a>
           <a class="btn btn-secondary" href="https://github.com/Vniverse77/v77-remote/releases/download/v0.4.4/v77-remote-desktop-0.4.4-linux-x86_64.AppImage">Desktop AppImage</a>
+          <a class="btn btn-star" href="https://github.com/Vniverse77/v77-remote" target="_blank" rel="noopener noreferrer" aria-label="Star V77 Remote on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5z"/></svg><span>Star</span></a>
         </div>
         <div class="dl-row" aria-label="Linux packages and release files">
           <span>Linux v0.4.4:</span>
@@ -177,8 +181,31 @@ bin/v77-remote pair</code></pre>
 <div class="wrap">
   <footer>
     <p>MIT licence. No telemetry. No cloud. No account. Based on <a href="https://github.com/heypandax/pairlet">Pairlet</a> by its authors; thank you.</p>
-    <p><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a> &middot; <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">v0.4.4 Release</a></p>
+    <p class="foot-links"><a href="https://github.com/Vniverse77/v77-remote">github.com/Vniverse77/v77-remote</a> &middot; <a href="https://github.com/Vniverse77/v77-remote/releases/tag/v0.4.4">v0.4.4 Release</a> &middot; <a href="https://vniverse77.com/">Vniverse77</a> &middot; <a href="https://miga.vniverse77.com/">MIGA</a> &middot; <a href="https://forum.vniverse77.com/">Forum</a></p>
   </footer>
 </div>
+<script>
+(function(){
+  var btn = document.getElementById("themeToggle");
+  var lbl = document.getElementById("themeLabel");
+  if (!btn || !lbl) return;
+  function isLight() {
+    return document.documentElement.dataset.theme === "light";
+  }
+  function sync() {
+    var light = isLight();
+    lbl.textContent = light ? "ON" : "OFF";
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = light ? "#f4f2ea" : "#111112";
+  }
+  btn.addEventListener("click", function(){
+    var next = isLight() ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("v77remote.theme", next); } catch(e) {}
+    sync();
+  });
+  sync();
+})();
+</script>
 </body>
 </html>
